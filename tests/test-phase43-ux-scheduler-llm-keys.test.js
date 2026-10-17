@@ -7,14 +7,10 @@ const settingsHelper = require('../scripts/core/settings-helper');
 const { isJobRoleRelevant } = require('../scripts/core/geo-helper');
 
 test('Phase 43 - Score Threshold Locking to 60 Floor', async (t) => {
-  await t.test('verifies settings UI contains locked 60+ badge and hidden input', () => {
+  await t.test('verifies settings UI contains locked 60 hidden input', () => {
     const htmlPath = path.join(__dirname, '..', 'public', 'index.html');
     const content = fs.readFileSync(htmlPath, 'utf8');
 
-    assert.ok(
-      content.includes('60+ Qualified'),
-      'index.html should display locked 60+ Qualified badge'
-    );
     assert.ok(
       content.includes('id="cfg-score" value="60"'),
       'index.html should have locked cfg-score input with value 60'

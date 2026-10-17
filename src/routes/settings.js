@@ -173,7 +173,7 @@ router.post('/', (req, res) => {
     }
     const updated = settingsHelper.updateSettings(newSettings);
 
-    res.json({ success: true, settings: updated });
+    res.json({ success: true, ...updated, settings: updated });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -209,7 +209,7 @@ router.post('/reset', async (req, res) => {
       // 2. Restore default settings (preserve user's titles/locations)
       const current = settingsHelper.getSettings();
       const defaultPrefs = {
-        score_threshold: 70,
+        score_threshold: 60,
         commute_radius_km: 25,
         freshness_hours: 24,
         work_type: 'Open to All',
@@ -236,7 +236,7 @@ router.post('/reset', async (req, res) => {
         }
       };
       updatedSettings = settingsHelper.updateSettings(defaultPrefs);
-      message = 'Preferences reset to defaults (70% score, 25 km radius, 24h freshness, all boards enabled).';
+      message = 'Preferences reset to defaults (60% score, 25 km radius, 24h freshness, all boards enabled).';
     } else if (action === 'fresh_start') {
       // 3. Full factory reset
       jobsDb.clearAllTrackingData();

@@ -457,3 +457,17 @@ updated: 2026-10-08T17:36:00Z
 - [x] [Plan 44.3: Multi-Time Daily Scheduler (Up to 5 Custom Times / 24h Clock)](.planning/phases/44/44-PLAN.md)
 - [x] [Plan 44.4: Automated Test Suite & Multi-Theme Verification](.planning/phases/44/44-PLAN.md)
 
+---
+
+### Phase 45: Minimalist Responsive Settings Redesign, Plain Language Simplification & 60% Score Floor Alignment
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** Redesign Settings into an ultra-minimal, user-friendly interface optimized across Mobile, iPad/Tablet, and Laptop/Desktop; purge confusing technical jargon across the website; remove the redundant "Minimum Match Threshold" card; and permanently eliminate the 65% bug so that the Opportunities filter button consistently displays "60%+ Qualified".
+
+**Plans:**
+- [x] [Plan 45.1: 60% Score Floor Bug Elimination & Opportunities Filter Fix](.planning/phases/45/45-PLAN.md)
+- [x] [Plan 45.2: Remove Minimum Match Threshold Card & Rebalance Grid](.planning/phases/45/45-PLAN.md)
+- [x] [Plan 45.3: Minimalist Responsive Settings Redesign (Mobile, iPad/Tablet, Laptop/Desktop)](.planning/phases/45/45-PLAN.md)
+- [x] [Plan 45.4: Plain Everyday Language Overhaul Across All Settings & Site Copy](.planning/phases/45/45-PLAN.md)
+- [x] [Plan 45.5: Automated Verification & Responsive Layout Testing](.planning/phases/45/45-PLAN.md)
+
+

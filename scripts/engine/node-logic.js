@@ -710,8 +710,8 @@ function runParseScore(item, profileObj = null, settingsObj = null) {
     ? Number(settings.score_threshold)
     : ((typeof process !== 'undefined' && process.env?.MIN_SCORE_THRESHOLD) ? Number(process.env.MIN_SCORE_THRESHOLD) : 60);
   const shouldApply = overall >= minThreshold && disqs.length === 0 && gateRes.pass;
-  const priorityLevel = overall >= 80 ? 'High' : overall >= 65 ? 'Medium' : 'Low';
-  const safetyTier = overall >= 80 ? 'Strongest Application' : overall >= 65 ? 'Safe Opportunity' : 'Stretch Opportunity';
+  const priorityLevel = overall >= 80 ? 'High' : overall >= 60 ? 'Medium' : 'Low';
+  const safetyTier = overall >= 80 ? 'Strongest Application' : overall >= 60 ? 'Safe Opportunity' : 'Stretch Opportunity';
 
   const merged = {
     ...parsed,

@@ -269,7 +269,7 @@ function renderPendingJobs(jobs, isFilterZero = false) {
             <span class="hidden sm:inline text-[#3D444D]">•</span>
             <span class="flex items-center gap-1.5">
               <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-              <span id="opp-empty-threshold-label">Scoring Threshold: ${(window.activeScoreThreshold || 65)}+ Match</span>
+              <span id="opp-empty-threshold-label">Scoring Threshold: ${(window.activeScoreThreshold || 60)}+ Match</span>
             </span>
           </div>
         </div>
@@ -494,7 +494,7 @@ async function loadPendingJobs(silent = false) {
         const sRes = await fetch('/api/settings');
         if (sRes.ok) {
           const sData = await sRes.json();
-          const th = Number(sData?.settings?.score_threshold) || 65;
+          const th = Number(sData?.score_threshold ?? sData?.settings?.score_threshold) || 60;
           window.activeScoreThreshold = th;
           updateThresholdFilterButtons(th);
         }

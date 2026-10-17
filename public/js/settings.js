@@ -1927,7 +1927,7 @@ function onSchedulerToggleChange() {
   if (!toggle) return;
 
   const isEnabled = toggle.checked;
-  if (label) label.innerText = isEnabled ? 'Automatic Scanning Active' : 'Automatic Scanning Paused';
+  if (label) label.innerText = isEnabled ? 'Automatic Search Active' : 'Automatic Search Paused';
 
   if (track && thumb) {
     if (isEnabled) {
