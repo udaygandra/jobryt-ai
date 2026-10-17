@@ -386,3 +386,15 @@ updated: 2026-10-08T17:36:00Z
 - [x] [Plan 38.1: UI/UX Componentry & Styling for Sort, Board Filter & Pagination (Opportunities & Applied)](.planning/phases/38/38-PLAN.md)
 - [x] [Plan 38.2: Client-side Engine for Multi-Criteria Sorting, Board Filtering & Page Navigation](.planning/phases/38/38-PLAN.md)
 - [x] [Plan 38.3: QA Automated Test Suite & Multi-Device Responsive Verification](.planning/phases/38/38-PLAN.md)
+
+---
+
+### Phase 39: Authentic Contract Type Detection, Holistic Workplace Filtering & High-Performance Streaming Scan UX
+**Status:** 📋 Ready for Execution (Milestone v1.2)
+**Objective:** Eliminate generic hardcoded 'Full-time' contract type defaults with authentic multi-tier detection; overhaul client-side Remote and Hybrid workplace filtering so remote opportunities are accurately surfaced without 0-result collapse; replace the disruptive scan popup modal with a sleek, non-blocking inline streaming progress banner that progressively hydrates page 1 while scans run in the background.
+
+**Plans:**
+- [ ] [Plan 39.1: Authentic Contract Type Detection & Extraction Engine](.planning/phases/39/39-PLAN.md)
+- [ ] [Plan 39.2: Holistic Remote & Hybrid Workplace Filter Alignment](.planning/phases/39/39-PLAN.md)
+- [ ] [Plan 39.3: Non-Blocking Optimistic Streaming Scan UX](.planning/phases/39/39-PLAN.md)
+- [ ] [Plan 39.4: Automated Test Suite & Multi-Country Verification](.planning/phases/39/39-PLAN.md)
