@@ -398,3 +398,14 @@ updated: 2026-10-08T17:36:00Z
 - [x] [Plan 39.2: Holistic Remote & Hybrid Workplace Filter Alignment](.planning/phases/39/39-PLAN.md)
 - [x] [Plan 39.3: Non-Blocking Optimistic Streaming Scan UX](.planning/phases/39/39-PLAN.md)
 - [x] [Plan 39.4: Automated Test Suite & Multi-Country Verification](.planning/phases/39/39-PLAN.md)
+
+---
+
+### Phase 40: Autonomous Background Scan Lifecycle, Persistent Polling & Live Card Stream Hydration
+**Status:** 📋 Ready for Execution (Milestone v1.2)
+**Objective:** Completely eliminate the need for manual page refreshes during and after pipeline scans. Refactor the scan lifecycle so scanning runs non-blocking in the background with persistent, modal-independent polling, live delta hydration of opportunities cards and metric badges, smooth entrance animations, and automatic post-scan synchronization.
+
+**Plans:**
+- [ ] [Plan 40.1: Client-Side Non-Blocking Dispatch & Independent Scan Watcher](.planning/phases/40/40-PLAN.md)
+- [ ] [Plan 40.2: Smooth Card Entry Micro-Animations & Real-Time Badge Sync](.planning/phases/40/40-PLAN.md)
+- [ ] [Plan 40.3: Automated Test Suite & Multi-Scenario Verification](.planning/phases/40/40-PLAN.md)
