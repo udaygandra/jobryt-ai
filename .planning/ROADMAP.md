@@ -424,12 +424,24 @@ updated: 2026-10-08T17:36:00Z
 ---
 
 ### Phase 42: Instant Live Hydration Sync, Strict Role & Category Relevance Enforcement, Settings/Profile Auto-Save & Public Data Sanitization
-**Status:** 📋 Ready for Execution (Milestone v1.2)
+**Status:** ✅ Complete (Milestone v1.2)
 **Objective:** Deliver real-time progressive job card hydration without requiring page reloads (`F5`) or suffering from LLM scoring stalls; enforce strict semantic role and category matching against candidate target roles (eliminating cross-domain analyst leakage like Financial/Credit/Tax); implement debounced auto-save and dirty state indicators across Profile and Settings; and sanitize all personal data placeholders across user-editable fields for public deployment.
 
 **Plans:**
-- [ ] [Plan 42.1: Instant Live Hydration Sync & High-Speed Pipeline Evaluation](.planning/phases/42/42-PLAN.md)
-- [ ] [Plan 42.2: Strict Role Category Relevance Enforcement](.planning/phases/42/42-PLAN.md)
-- [ ] [Plan 42.3: Debounced Auto-Save & Dirty State Indicators](.planning/phases/42/42-PLAN.md)
-- [ ] [Plan 42.4: Personal Data Sanitization & Automated Regression Suite](.planning/phases/42/42-PLAN.md)
+- [x] [Plan 42.1: Instant Live Hydration Sync & High-Speed Pipeline Evaluation](.planning/phases/42/42-PLAN.md)
+- [x] [Plan 42.2: Strict Role Category Relevance Enforcement](.planning/phases/42/42-PLAN.md)
+- [x] [Plan 42.3: Debounced Auto-Save & Dirty State Indicators](.planning/phases/42/42-PLAN.md)
+- [x] [Plan 42.4: Personal Data Sanitization & Automated Regression Suite](.planning/phases/42/42-PLAN.md)
+
+---
+
+### Phase 43: Universal 60%+ Score Floor, Unified Score-Tier Filter Tabs, Human-Centric Scheduler & In-App LLM Provider Key Management
+**Status:** 📋 Ready for Execution (Milestone v1.2)
+**Objective:** Lock minimum match qualification to 60/100 and remove arbitrary score slider from Settings; synchronize score-tier filter tabs across Opportunities and My Applications (`ALL`, `85%+ Top`, `75%+ Strong`, `60%+ Qualified`); provide optimal job board scanning presets with dynamic candidate timezone detection; redesign the Automatic Scanning toggle switch with distinct active color and conditional visibility; and implement in-app LLM provider key management (Gemini, Claude, OpenAI) with live probe verification for non-technical users.
+
+**Plans:**
+- [ ] [Plan 43.1: Universal 60+ Score Floor & Settings Slider Removal](.planning/phases/43/43-PLAN.md)
+- [ ] [Plan 43.2: Score-Tier Filter Tabs in Opportunities & My Applications](.planning/phases/43/43-PLAN.md)
+- [ ] [Plan 43.3: Human-Centric Scheduler, Timezone Dropdown & Distinct Conditional Toggle](.planning/phases/43/43-PLAN.md)
+- [ ] [Plan 43.4: In-App LLM Provider API Key Management & Test Suite](.planning/phases/43/43-PLAN.md)
 

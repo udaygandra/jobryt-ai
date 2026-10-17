@@ -48,8 +48,9 @@
 - [x] **Phase 40: Autonomous Background Scan Lifecycle, Persistent Polling & Live Card Stream Hydration** (Milestone v1.2)
 - [x] **Phase 41: Resilient Resume Parsing Engine, LLM Circuit Breaker & Non-Blocking Upload UX** (Milestone v1.2)
 - [x] **Phase 42: Instant Live Hydration Sync, Strict Role & Category Relevance Enforcement, Settings/Profile Auto-Save & Public Data Sanitization** (Milestone v1.2)
+- [ ] **Phase 43: Universal 60%+ Score Floor, Unified Score-Tier Filter Tabs, Human-Centric Scheduler & In-App LLM Provider Key Management** (Milestone v1.2)
 
 ## Next Recommended Action
-Phase 42 is complete and verified with 100% test pass rate across all suites. The pipeline and user experience are fully synchronized, strict role filtering is active, settings and profile auto-save seamlessly, and all personal data placeholders are sanitized. Ready for production verification or next milestone scope.
+Phase 43 is planned with [43-RESEARCH.md](file:///c:/Users/udays/Documents/jobryt-ai/.planning/phases/43/43-RESEARCH.md) and [43-PLAN.md](file:///c:/Users/udays/Documents/jobryt-ai/.planning/phases/43/43-PLAN.md) ready for execution. Run `/gsd-execute-phase 43` to implement all 4 plans.
 
 
