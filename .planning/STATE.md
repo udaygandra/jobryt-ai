@@ -49,8 +49,9 @@
 - [x] **Phase 41: Resilient Resume Parsing Engine, LLM Circuit Breaker & Non-Blocking Upload UX** (Milestone v1.2)
 - [x] **Phase 42: Instant Live Hydration Sync, Strict Role & Category Relevance Enforcement, Settings/Profile Auto-Save & Public Data Sanitization** (Milestone v1.2)
 - [x] **Phase 43: Universal 60%+ Score Floor, Unified Score-Tier Filter Tabs, Human-Centric Scheduler & In-App LLM Provider Key Management** (Milestone v1.2)
+- [ ] **Phase 44: Settings Tabbed Sub-Menus, Polished Dual-Theme Toggle & Multi-Time Daily Scheduler (Up to 5 Custom Times)** (Milestone v1.2)
 
 ## Next Recommended Action
-Phase 43 is executed, tested, and verified with 100% test pass rate across all suites. Score floor is locked to 60+, filter tabs are synchronized, the background scheduler features prime job posting windows with timezone selection, the toggle is vibrant with conditional visibility, and in-app LLM key management is live. Ready for user testing or production deployment.
+Phase 44 is planned with [44-RESEARCH.md](file:///c:/Users/udays/Documents/jobryt-ai/.planning/phases/44/44-RESEARCH.md) and [44-PLAN.md](file:///c:/Users/udays/Documents/jobryt-ai/.planning/phases/44/44-PLAN.md) ready for execution. Run `/gsd-execute-phase 44` to implement the modular sub-menus, toggle overhaul, and multi-time scheduler.
 
 
