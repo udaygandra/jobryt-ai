@@ -61,15 +61,15 @@ const DEFAULT_SETTINGS = Object.freeze({
 });
 
 // ── Schedule Presets ────────────────────────────────────────────────────────
-// Pre-defined cron schedules users can pick from Telegram buttons.
+// Pre-defined cron schedules users can pick from settings UI and Telegram buttons.
 const SCHEDULE_PRESETS = Object.freeze({
+  'DAILY':    { cron: '30 8 * * *',              desc: 'Daily Morning Sweep (8:30 AM)' },
+  'TWICE':    { cron: '30 8,17 * * *',           desc: 'Morning & Evening (8:30 AM & 5:30 PM)' },
+  '3X':       { cron: '30 8,13,17 * * *',        desc: 'Workday Pulse (3x - 8:30 AM, 1 PM, 5:30 PM)' },
+  '4H':       { cron: '0 */4 * * *',             desc: 'Every 4 Hours' },
   '5X':       { cron: '30 8,11,14,17,20 * * *', desc: '5 times daily (8:30 AM, 11:30 AM, 2:30 PM, 5:30 PM, 8:30 PM)' },
-  '3X':       { cron: '0 8,13,18 * * *',        desc: '3 times daily (8:00 AM, 1:00 PM, 6:00 PM)' },
-  'DAILY':    { cron: '0 9 * * *',               desc: 'Daily at 9:00 AM' },
-  '2H':       { cron: '0 */2 * * *',             desc: 'Every 2 hours' },
   'HOURLY':   { cron: '0 * * * *',               desc: 'Every hour' },
-  'TWICE':    { cron: '0 9,17 * * *',            desc: 'Twice daily (9:00 AM, 5:00 PM)' },
-  'WEEKDAYS': { cron: '0 9 * * 1-5',             desc: 'Weekdays at 9:00 AM (Mon-Fri)' },
+  'WEEKDAYS': { cron: '30 8 * * 1-5',            desc: 'Weekdays at 8:30 AM (Mon-Fri)' },
 });
 
 // ── Work Mode Options ───────────────────────────────────────────────────────

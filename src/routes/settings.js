@@ -474,4 +474,100 @@ router.post('/validate-key', async (req, res) => {
   }
 });
 
+// POST /api/settings/llm-key - Test, verify, and connect Gemini, Claude, or OpenAI API key directly from UI
+router.post('/llm-key', async (req, res) => {
+  try {
+    const { provider = 'gemini', apiKey } = req.body;
+    const cleanKey = (apiKey || '').trim();
+
+    if (!cleanKey) {
+      return res.status(400).json({ success: false, error: 'API key cannot be empty.' });
+    }
+
+    // 1. Lightweight live validation probe
+    if (provider === 'gemini') {
+      try {
+        const probeUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${cleanKey}`;
+        const probeRes = await fetch(probeUrl, { signal: AbortSignal.timeout(6000) });
+        if (!probeRes.ok) {
+          const errBody = await probeRes.text().catch(() => '');
+          return res.status(400).json({
+            success: false,
+            error: `Google Gemini API rejected this key (HTTP ${probeRes.status}). Please verify your key at https://aistudio.google.com/`
+          });
+        }
+      } catch (probeErr) {
+        return res.status(400).json({
+          success: false,
+          error: `Could not reach Google Gemini API: ${probeErr.message}`
+        });
+      }
+      process.env.GEMINI_API_KEY = cleanKey;
+    } else if (provider === 'openai') {
+      try {
+        const probeRes = await fetch('https://api.openai.com/v1/models', {
+          headers: { 'Authorization': `Bearer ${cleanKey}` },
+          signal: AbortSignal.timeout(6000)
+        });
+        if (!probeRes.ok) {
+          return res.status(400).json({
+            success: false,
+            error: `OpenAI API rejected this key (HTTP ${probeRes.status}). Please verify at https://platform.openai.com/api-keys`
+          });
+        }
+      } catch (probeErr) {
+        return res.status(400).json({
+          success: false,
+          error: `Could not reach OpenAI API: ${probeErr.message}`
+        });
+      }
+      process.env.OPENAI_API_KEY = cleanKey;
+    } else if (provider === 'claude' || provider === 'anthropic') {
+      if (!cleanKey.startsWith('sk-ant-')) {
+        return res.status(400).json({
+          success: false,
+          error: 'Anthropic Claude keys must start with sk-ant-. Please check your console at https://console.anthropic.com/'
+        });
+      }
+      process.env.ANTHROPIC_API_KEY = cleanKey;
+    }
+
+    // 2. Persist to .env for container & terminal persistence
+    const rootDir = path.resolve(__dirname, '../../');
+    const envPath = path.join(rootDir, '.env');
+    const envVarName = provider === 'openai' ? 'OPENAI_API_KEY' : (provider === 'claude' || provider === 'anthropic' ? 'ANTHROPIC_API_KEY' : 'GEMINI_API_KEY');
+
+    try {
+      let lines = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8').split('\n') : [];
+      let found = false;
+      for (let i = 0; i < lines.length; i++) {
+        if (lines[i].startsWith(`${envVarName}=`)) {
+          lines[i] = `${envVarName}=${cleanKey}`;
+          found = true;
+          break;
+        }
+      }
+      if (!found) lines.push(`${envVarName}=${cleanKey}`);
+      fs.writeFileSync(envPath, lines.join('\n'), 'utf8');
+    } catch (writeErr) {
+      console.warn(`[Settings] Notice: Could not write to .env (${writeErr.message}), key preserved in memory.`);
+    }
+
+    // 3. Persist provider selection in settings.json
+    const currSettings = settingsHelper.getSettings();
+    currSettings.llm_provider = provider;
+    settingsHelper.updateSettings(currSettings);
+
+    const maskedKey = cleanKey.length > 8 ? `${cleanKey.slice(0, 6)}...${cleanKey.slice(-4)}` : '••••••••';
+    return res.json({
+      success: true,
+      message: `${provider.toUpperCase()} API key verified and connected successfully!`,
+      provider,
+      maskedKey
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 module.exports = { router };

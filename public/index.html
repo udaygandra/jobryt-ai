@@ -925,13 +925,13 @@
             <div class="flex items-center gap-1 bg-[#111317] p-1 rounded-lg border border-[#2B3036]"
               id="opp-score-filter">
               <button type="button" onclick="setScoreFilter('all')" data-score="all"
-                class="opp-score-btn px-2.5 py-1 rounded text-[11px] font-medium bg-[#242830] text-[#E8E6E1] transition-all">All</button>
+                class="opp-score-btn px-2.5 py-1 rounded text-[11px] font-medium bg-[#242830] text-[#E8E6E1] transition-all">ALL</button>
               <button type="button" onclick="setScoreFilter(85)" data-score="85"
                 class="opp-score-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#9AA0A6] hover:text-[#E8E6E1] transition-all">85%+ Top</button>
               <button type="button" onclick="setScoreFilter(75)" data-score="75"
                 class="opp-score-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#9AA0A6] hover:text-[#E8E6E1] transition-all">75%+ Strong</button>
-              <button type="button" onclick="setScoreFilter(65)" data-score="65" id="opp-threshold-filter-btn"
-                class="opp-score-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#9AA0A6] hover:text-[#E8E6E1] transition-all">65%+ Qualified</button>
+              <button type="button" onclick="setScoreFilter(60)" data-score="60" id="opp-threshold-filter-btn"
+                class="opp-score-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#9AA0A6] hover:text-[#E8E6E1] transition-all">60%+ Qualified</button>
             </div>
 
             <!-- Workplace Mode Filter -->
@@ -1209,15 +1209,19 @@
             </div>
 
             <!-- Scoring Threshold & Freshness Window -->
-            <div class="grid grid-cols-2 gap-4 pt-2">
-              <div>
-                <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1.5">Min Match:
-                  <span id="lbl-score" class="font-bold text-[#D9A441] tabular-nums">60</span>/100</label>
-                <input type="range" id="cfg-score" min="40" max="95" step="5" value="60"
-                  oninput="document.getElementById('lbl-score').innerText = this.value"
-                  class="w-full h-2 bg-[#242830] rounded-lg appearance-none cursor-pointer accent-[#D9A441]">
-                <div class="flex justify-between text-[10px] text-[#9AA0A6] mt-1 font-mono"><span>40
-                    (Relaxed)</span><span>95 (Strict)</span></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+              <div class="p-3 rounded-lg bg-[#111317] border border-[#2B3036] flex items-center justify-between">
+                <div>
+                  <div class="text-xs font-semibold text-[#E8E6E1]">Minimum Match Threshold</div>
+                  <div class="text-[11px] text-[#9AA0A6] mt-0.5">Fixed floor for verified opportunities</div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span class="px-2.5 py-1 rounded bg-[#D9A441]/10 text-[#D9A441] border border-[#D9A441]/30 font-mono font-bold text-xs flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5 text-[#D9A441]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                    60+ Qualified
+                  </span>
+                  <input type="hidden" id="cfg-score" value="60">
+                </div>
               </div>
 
               <div>
@@ -1268,15 +1272,7 @@
             <span class="text-emerald-400 font-semibold">Background Crawler Schedule</span>
           </div>
           <h3 class="text-base font-bold text-[#E8E6E1] tracking-tight">
-            Autonomous Job Finder Schedule
-          </h3>
-          <p class="text-xs text-[#9AA0A6] mt-0.5">
-            Configure how frequently Jobryt automatically searches job boards in the background for new openings
-            matching your criteria.
-          </p>
-        </div>
-
-        <!-- Simplified Background Scanner (Scheduler) Card at bottom of Settings -->
+            Autonomous Job Finder Schedul        <!-- Simplified Background Scanner (Scheduler) Card at bottom of Settings -->
         <div id="scheduler-card" class="mt-4 p-5 rounded-xl bg-[#181B20] border border-[#2B3036] shadow-sm space-y-4">
           <div
             class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-[#2B3036]/70 pb-4">
@@ -1297,142 +1293,249 @@
                   </span>
                 </div>
                 <p class="text-[12px] text-[#9AA0A6] mt-0.5">
-                  Choose how often Jobryt should automatically sweep job boards in the background for new openings.
+                  Schedule automatic background sweeps for high-match opportunities matching your target preferences.
                 </p>
               </div>
             </div>
 
-            <!-- Enable/Disable Switch -->
+            <!-- Enable/Disable Switch with Vibrant High-Contrast Colors -->
             <div class="flex items-center gap-3 shrink-0">
-              <label class="flex items-center gap-2 cursor-pointer select-none">
+              <label class="flex items-center gap-2.5 cursor-pointer select-none">
                 <input type="checkbox" id="sched-enabled" onchange="onSchedulerToggleChange()" class="sr-only peer"
                   checked>
                 <div
-                  class="w-11 h-6 bg-[#2B3036] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[#E8E6E1] after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#D9A441] relative">
+                  class="w-12 h-6.5 bg-[#2B3036] border border-[#3D444D] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#D9A441] peer-checked:border-[#D9A441] peer-checked:shadow-[0_0_12px_rgba(217,164,65,0.4)] relative">
                 </div>
-                <span id="sched-enabled-label" class="text-xs font-semibold text-[#E8E6E1]">Automatic Scanning</span>
+                <span id="sched-enabled-label" class="text-xs font-semibold text-[#E8E6E1]">Automatic Scanning Active</span>
               </label>
             </div>
           </div>
 
-          <!-- Plain-English Schedule Frequency Selector (4 Visual Cards) -->
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-2">How often should we
-              look for new jobs?</label>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="scheduler-preset-grid">
-
-              <!-- Card 1: Daily -->
-              <div onclick="selectSchedulerPreset('DAILY')" id="sched-card-DAILY"
-                class="sched-preset-card p-3 rounded-lg border border-[#D9A441] bg-[#111317] hover:border-[#D9A441] cursor-pointer transition-all flex flex-col justify-between gap-2 shadow-sm ring-1 ring-[#D9A441]/30">
-                <div class="flex items-center gap-2">
-                  <span class="text-base">🌅</span>
-                  <div class="font-bold text-xs text-[#E8E6E1]">Once a Day</div>
-                </div>
-                <p class="text-[11px] text-[#9AA0A6] leading-snug">Every morning at 9:00 AM. Great for daily reviews
-                  without clutter.</p>
-                <div class="text-[10px] font-mono text-[#5FA8A0] mt-1 font-semibold">9:00 AM daily</div>
-              </div>
-
-              <!-- Card 2: Twice Daily -->
-              <div onclick="selectSchedulerPreset('TWICE')" id="sched-card-TWICE"
-                class="sched-preset-card p-3 rounded-lg border border-[#2B3036] bg-[#111317] hover:border-[#D9A441]/50 cursor-pointer transition-all flex flex-col justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <span class="text-base">🌤️</span>
-                  <div class="font-bold text-xs text-[#E8E6E1]">Twice a Day</div>
-                </div>
-                <p class="text-[11px] text-[#9AA0A6] leading-snug">At 9:00 AM & 5:00 PM. Catches both morning and
-                  afternoon postings.</p>
-                <div class="text-[10px] font-mono text-[#5FA8A0] mt-1 font-semibold">Morning & Evening</div>
-              </div>
-
-              <!-- Card 3: Every 4 Hours -->
-              <div onclick="selectSchedulerPreset('4H')" id="sched-card-4H"
-                class="sched-preset-card p-3 rounded-lg border border-[#2B3036] bg-[#111317] hover:border-[#D9A441]/50 cursor-pointer transition-all flex flex-col justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <span class="text-base">⚡</span>
-                  <div class="font-bold text-xs text-[#E8E6E1]">Every 4 Hours</div>
-                </div>
-                <p class="text-[11px] text-[#9AA0A6] leading-snug">Active search mode. Be among the first to apply to
-                  freshly listed jobs.</p>
-                <div class="text-[10px] font-mono text-[#5FA8A0] mt-1 font-semibold">Frequent sweeps</div>
-              </div>
-
-              <!-- Card 4: Manual Only -->
-              <div onclick="selectSchedulerPreset('MANUAL')" id="sched-card-MANUAL"
-                class="sched-preset-card p-3 rounded-lg border border-[#2B3036] bg-[#111317] hover:border-[#D9A441]/50 cursor-pointer transition-all flex flex-col justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <span class="text-base">⏸️</span>
-                  <div class="font-bold text-xs text-[#E8E6E1]">Manual Only</div>
-                </div>
-                <p class="text-[11px] text-[#9AA0A6] leading-snug">Don't scan automatically. Search only when you click
-                  "Trigger Now".</p>
-                <div class="text-[10px] font-mono text-[#9AA0A6] mt-1 font-semibold">On-demand only</div>
-              </div>
-
-            </div>
+          <!-- Notice when Scheduler is Disabled (Replaces configurations when toggled off) -->
+          <div id="scheduler-disabled-notice" class="hidden p-4 rounded-lg bg-[#111317] border border-[#2B3036] text-center space-y-1.5">
+            <div class="text-xs font-semibold text-[#E8E6E1]">⏸️ Automatic background scanning is paused</div>
+            <p class="text-[11px] text-[#9AA0A6]">
+              Job boards will only be searched when you click <b>"Trigger Now"</b> or perform manual scans. Turn on <b>Automatic Scanning</b> above to schedule periodic sweeps.
+            </p>
           </div>
 
-          <!-- Bottom Action Bar & Status Info -->
-          <div
-            class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-[#2B3036]/50">
-            <div class="flex items-center gap-3 text-[11px] font-mono text-[#9AA0A6]">
-              <span id="sched-human-summary" class="text-[#E8E6E1] font-sans font-medium">⏰ Scanning: Once daily at 9:00
-                AM</span>
-              <span class="text-[#3D444D]" aria-hidden="true">•</span>
-              <span id="sched-last-run-label">Last scan: Idle</span>
-              <span class="text-[#3D444D]" aria-hidden="true">•</span>
-              <span id="sched-found-label" class="text-[#5FA8A0]">0 qualified found</span>
+          <!-- Conditional Scheduler Configuration Panel (Visible only when Automatic Scanning is ON) -->
+          <div id="scheduler-config-panel" class="space-y-4">
+            <!-- Row: Timezone & Scheduling Window -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 p-3 rounded-lg bg-[#111317] border border-[#2B3036]">
+              <div>
+                <label for="sched-timezone" class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">
+                  Candidate Timezone
+                </label>
+                <select id="sched-timezone" onchange="onSchedulerTimezoneChange(this.value)"
+                  class="w-full px-3 py-1.5 rounded bg-[#16191E] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none font-medium">
+                  <option value="AUTO">🤖 Auto-Detect (Location Country & City)</option>
+                  <option value="America/New_York">🇺🇸 Eastern Time (New York, Toronto, Miami)</option>
+                  <option value="America/Chicago">🇺🇸 Central Time (Chicago, Dallas, Winnipeg)</option>
+                  <option value="America/Denver">🇺🇸 Mountain Time (Denver, Calgary, Phoenix)</option>
+                  <option value="America/Los_Angeles">🇺🇸 Pacific Time (Los Angeles, Vancouver, Seattle)</option>
+                  <option value="Europe/London">🇬🇧 London, Dublin (GMT / BST)</option>
+                  <option value="Europe/Berlin">🇪🇺 Central European (Berlin, Paris, Amsterdam, Rome)</option>
+                  <option value="Asia/Dubai">🇦🇪 Gulf Standard Time (Dubai, Abu Dhabi)</option>
+                  <option value="Asia/Kolkata">🇮🇳 India Standard Time (IST)</option>
+                  <option value="Asia/Singapore">🇸🇬 Singapore, Hong Kong (SGT / HKT)</option>
+                  <option value="Asia/Tokyo">🇯🇵 Japan Standard Time (Tokyo, Seoul)</option>
+                  <option value="Australia/Sydney">🇦🇺 Australian Eastern (Sydney, Melbourne)</option>
+                  <option value="UTC">🌐 Coordinated Universal Time (UTC)</option>
+                </select>
+                <span id="sched-tz-helper" class="text-[10px] text-[#5FA8A0] font-mono mt-1 block">Local time sync active</span>
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">
+                  Optimal Search Strategy
+                </label>
+                <div class="text-[11px] text-[#9AA0A6] leading-relaxed">
+                  Job boards release heavy batches at <b>8:30 AM</b> and <b>5:30 PM</b>. Scanning during these prime posting windows maximizes your application speed and recruiter visibility.
+                </div>
+              </div>
             </div>
 
-            <div class="flex items-center gap-2 w-full sm:w-auto">
-              <button type="button" onclick="saveSchedulerSettings()" id="btn-save-scheduler"
-                class="flex-1 sm:flex-initial py-2 px-4 rounded-md text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] flex items-center justify-center gap-1.5 active:scale-[0.98]">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                </svg>
-                <span>Save Schedule</span>
-              </button>
-              <button type="button" onclick="triggerBackgroundScanNow()" id="btn-trigger-scheduler"
-                class="flex-1 sm:flex-initial py-2 px-3 rounded-md text-xs font-medium bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] flex items-center justify-center gap-1.5 active:scale-[0.98]"
-                title="Run one scan in background right now">
-                <svg class="w-3.5 h-3.5 text-[#5FA8A0]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span>Trigger Now</span>
-              </button>
-            </div>
-          </div>
+            <!-- Plain-English Schedule Frequency Selector (4 Visual Cards) -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-2">How often should we look for new jobs?</label>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="scheduler-preset-grid">
 
-          <!-- Advanced Collapsible Drawer for Technical Users (Custom Cron) -->
-          <details class="pt-1 text-xs text-[#9AA0A6] group">
-            <summary
-              class="cursor-pointer hover:text-[#E8E6E1] font-medium flex items-center gap-1.5 select-none text-[11px]">
-              <svg class="w-3.5 h-3.5 transition-transform group-open:rotate-90 text-[#D9A441]" fill="none"
-                stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-              </svg>
-              <span>⚙️ Advanced: Custom Cron Expression</span>
-            </summary>
+                <!-- Card 1: Morning Prime (8:30 AM) -->
+                <div onclick="selectSchedulerPreset('DAILY')" id="sched-card-DAILY"
+                  class="sched-preset-card p-3 rounded-lg border border-[#D9A441] bg-[#111317] hover:border-[#D9A441] cursor-pointer transition-all flex flex-col justify-between gap-2 shadow-sm ring-1 ring-[#D9A441]/30">
+                  <div class="flex items-center gap-2">
+                    <span class="text-base">🌅</span>
+                    <div class="font-bold text-xs text-[#E8E6E1]">Daily Morning Sweep</div>
+                  </div>
+                  <p class="text-[11px] text-[#9AA0A6] leading-snug">Every morning at 8:30 AM local. Catches fresh overnight & morning listings.</p>
+                  <div class="text-[10px] font-mono text-[#5FA8A0] mt-1 font-semibold">8:30 AM daily</div>
+                </div>
+
+                <!-- Card 2: Twice Daily (Morning & Evening) -->
+                <div onclick="selectSchedulerPreset('TWICE')" id="sched-card-TWICE"
+                  class="sched-preset-card p-3 rounded-lg border border-[#2B3036] bg-[#111317] hover:border-[#D9A441]/50 cursor-pointer transition-all flex flex-col justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="text-base">🌤️</span>
+                    <div class="font-bold text-xs text-[#E8E6E1]">Morning & Evening</div>
+                  </div>
+                  <p class="text-[11px] text-[#9AA0A6] leading-snug">At 8:30 AM & 5:30 PM. Catches both morning and end-of-day corporate releases.</p>
+                  <div class="text-[10px] font-mono text-[#5FA8A0] mt-1 font-semibold">Twice daily</div>
+                </div>
+
+                <!-- Card 3: 3x Workday Pulse -->
+                <div onclick="selectSchedulerPreset('3X')" id="sched-card-3X"
+                  class="sched-preset-card p-3 rounded-lg border border-[#2B3036] bg-[#111317] hover:border-[#D9A441]/50 cursor-pointer transition-all flex flex-col justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="text-base">💼</span>
+                    <div class="font-bold text-xs text-[#E8E6E1]">Workday Pulse (3x)</div>
+                  </div>
+                  <p class="text-[11px] text-[#9AA0A6] leading-snug">At 8:30 AM, 1:00 PM, and 5:30 PM. Recommended for active job seekers.</p>
+                  <div class="text-[10px] font-mono text-[#5FA8A0] mt-1 font-semibold">3x daily (Peak)</div>
+                </div>
+
+                <!-- Card 4: Every 4 Hours -->
+                <div onclick="selectSchedulerPreset('4H')" id="sched-card-4H"
+                  class="sched-preset-card p-3 rounded-lg border border-[#2B3036] bg-[#111317] hover:border-[#D9A441]/50 cursor-pointer transition-all flex flex-col justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="text-base">⚡</span>
+                    <div class="font-bold text-xs text-[#E8E6E1]">Every 4 Hours</div>
+                  </div>
+                  <p class="text-[11px] text-[#9AA0A6] leading-snug">High-frequency sweeps around the clock. Be among the first to apply.</p>
+                  <div class="text-[10px] font-mono text-[#5FA8A0] mt-1 font-semibold">Every 4 hours</div>
+                </div>
+
+              </div>
+            </div>
+
+            <!-- Bottom Action Bar & Status Info -->
             <div
-              class="mt-3 p-3 rounded-md bg-[#111317] border border-[#2B3036] flex flex-col sm:flex-row items-center gap-3">
-              <div class="flex-1 w-full">
-                <div class="flex items-center justify-between mb-1">
-                  <span class="text-[10px] uppercase font-semibold text-[#9AA0A6]">Cron Syntax (UTC/Local)</span>
-                  <span id="sched-cron-helper" class="text-[10px] text-[#5FA8A0] font-mono">min hr dom mon dow</span>
-                </div>
-                <input type="text" id="sched-cron-input"
-                  class="w-full px-3 py-1.5 rounded bg-[#16191E] border border-[#2B3036] text-xs font-mono text-[#E8E6E1] outline-none focus:border-[#D9A441]"
-                  placeholder="0 9 * * *" value="0 9 * * *">
+              class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-[#2B3036]/50">
+              <div class="flex items-center gap-3 text-[11px] font-mono text-[#9AA0A6]">
+                <span id="sched-human-summary" class="text-[#E8E6E1] font-sans font-medium">⏰ Scanning: Daily at 8:30 AM</span>
+                <span class="text-[#3D444D]" aria-hidden="true">•</span>
+                <span id="sched-last-run-label">Last scan: Idle</span>
+                <span class="text-[#3D444D]" aria-hidden="true">•</span>
+                <span id="sched-found-label" class="text-[#5FA8A0]">0 qualified found</span>
               </div>
-              <input type="hidden" id="sched-preset-select" value="DAILY">
-            </div>
-          </details>
 
-          <!-- Section: Maintenance & Reset Options -->
-          <div class="border-t border-[#2B3036] pt-6 mt-6">
+              <div class="flex items-center gap-2 w-full sm:w-auto">
+                <button type="button" onclick="saveSchedulerSettings()" id="btn-save-scheduler"
+                  class="flex-1 sm:flex-initial py-2 px-4 rounded-md text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] flex items-center justify-center gap-1.5 active:scale-[0.98]">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>Save Schedule</span>
+                </button>
+                <button type="button" onclick="triggerBackgroundScanNow()" id="btn-trigger-scheduler"
+                  class="flex-1 sm:flex-initial py-2 px-3 rounded-md text-xs font-medium bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] flex items-center justify-center gap-1.5 active:scale-[0.98]"
+                  title="Run one scan in background right now">
+                  <svg class="w-3.5 h-3.5 text-[#5FA8A0]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <span>Trigger Now</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Advanced Collapsible Drawer for Technical Users (Custom Cron) -->
+            <details class="pt-1 text-xs text-[#9AA0A6] group">
+              <summary
+                class="cursor-pointer hover:text-[#E8E6E1] font-medium flex items-center gap-1.5 select-none text-[11px]">
+                <svg class="w-3.5 h-3.5 transition-transform group-open:rotate-90 text-[#D9A441]" fill="none"
+                  stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                </svg>
+                <span>⚙️ Advanced: Custom Cron Expression</span>
+              </summary>
+              <div
+                class="mt-3 p-3 rounded-md bg-[#111317] border border-[#2B3036] flex flex-col sm:flex-row items-center gap-3">
+                <div class="flex-1 w-full">
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="text-[10px] uppercase font-semibold text-[#9AA0A6]">Cron Syntax</span>
+                    <span id="sched-cron-helper" class="text-[10px] text-[#5FA8A0] font-mono">min hr dom mon dow</span>
+                  </div>
+                  <input type="text" id="sched-cron-input"
+                    class="w-full px-3 py-1.5 rounded bg-[#16191E] border border-[#2B3036] text-xs font-mono text-[#E8E6E1] outline-none focus:border-[#D9A441]"
+                    placeholder="30 8 * * *" value="30 8 * * *">
+                </div>
+                <input type="hidden" id="sched-preset-select" value="DAILY">
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- Section: In-App AI Brain & LLM API Key Configuration (Non-technical user friendly) -->
+        <div id="llm-key-card" class="mt-4 p-5 rounded-xl bg-[#181B20] border border-[#2B3036] shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-[#2B3036]/70 pb-4">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-lg bg-[#5FA8A0]/10 border border-[#5FA8A0]/25 flex items-center justify-center text-[#5FA8A0] shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 class="text-sm font-bold text-[#E8E6E1] tracking-tight">AI Evaluation Engine & API Key</h3>
+                  <span id="llm-active-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
+                    ● Connected
+                  </span>
+                </div>
+                <p class="text-[12px] text-[#9AA0A6] mt-0.5">
+                  Connect your AI model provider to score job postings and tailor ATS resumes in real time.
+                </p>
+              </div>
+            </div>
+            <a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer"
+              class="text-[11px] text-[#D9A441] hover:underline flex items-center gap-1 shrink-0">
+              <span>Get Free Gemini Key ↗</span>
+            </a>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <!-- Provider Selector -->
+            <div>
+              <label for="llm-provider-select" class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">
+                AI Provider
+              </label>
+              <select id="llm-provider-select" onchange="onLlmProviderChange(this.value)"
+                class="w-full px-3 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none font-medium">
+                <option value="gemini">Google Gemini (Recommended / Free Tier)</option>
+                <option value="openai">OpenAI (GPT-4o / GPT-4o-mini)</option>
+                <option value="claude">Anthropic Claude (Sonnet / Haiku)</option>
+              </select>
+            </div>
+
+            <!-- API Key Input -->
+            <div class="md:col-span-2">
+              <label for="llm-api-key-input" class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">
+                API Key
+              </label>
+              <div class="flex items-center gap-2">
+                <div class="relative flex-1">
+                  <input type="password" id="llm-api-key-input"
+                    class="w-full px-3 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs font-mono text-[#E8E6E1] outline-none"
+                    placeholder="Paste your API key here (e.g. AIzaSy... or sk-...)">
+                  <button type="button" onclick="toggleLlmKeyVisibility()" title="Toggle visibility"
+                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9AA0A6] hover:text-[#E8E6E1] text-xs">
+                    👁️
+                  </button>
+                </div>
+                <button type="button" onclick="verifyAndSaveLlmKey()" id="btn-save-llm-key"
+                  class="py-2 px-3.5 rounded-md text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] shrink-0 flex items-center gap-1.5 active:scale-[0.98]">
+                  <span>Verify & Connect</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="llm-key-feedback" class="hidden text-xs p-2.5 rounded-md border font-medium"></div>
+        </div>
+
+        <!-- Section: Maintenance & Reset Options -->
+        <div class="border-t border-[#2B3036] pt-6 mt-6">
             <div class="flex items-center justify-between mb-4">
               <div>
                 <h3 class="text-xs font-semibold uppercase tracking-wider text-[#E8E6E1] flex items-center gap-2">
@@ -1990,33 +2093,49 @@
           </div>
         </div>
 
-        <!-- Row 2: Stage Filter Pills + Result Counter -->
-        <div class="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-[#2B3036]/50">
-          <div class="flex items-center gap-2 overflow-x-auto pb-0.5 no-scrollbar">
-            <button onclick="filterAppliedJobs('all')" data-filter="all"
-              class="btn-applied-filter shrink-0 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#D9A441] text-[#14161A] shadow-xs cursor-pointer">
-              All Stages
-            </button>
-            <button onclick="filterAppliedJobs('applied')" data-filter="applied"
-              class="btn-applied-filter shrink-0 px-3 py-1.5 rounded-md text-xs font-medium bg-[#1C1F24] text-[#9AA0A6] hover:text-[#E8E6E1] border border-[#2B3036] cursor-pointer">
-              🚀 Applied (Submitted)
-            </button>
-            <button onclick="filterAppliedJobs('tailored')" data-filter="tailored"
-              class="btn-applied-filter shrink-0 px-3 py-1.5 rounded-md text-xs font-medium bg-[#1C1F24] text-[#9AA0A6] hover:text-[#E8E6E1] border border-[#2B3036] cursor-pointer">
-              📝 Tailored (Ready)
-            </button>
-            <button onclick="filterAppliedJobs('interviewing')" data-filter="interviewing"
-              class="btn-applied-filter shrink-0 px-3 py-1.5 rounded-md text-xs font-medium bg-[#1C1F24] text-[#9AA0A6] hover:text-[#E8E6E1] border border-[#2B3036] cursor-pointer">
-              💬 Interviewing
-            </button>
-            <button onclick="filterAppliedJobs('offer')" data-filter="offer"
-              class="btn-applied-filter shrink-0 px-3 py-1.5 rounded-md text-xs font-medium bg-[#1C1F24] text-[#9AA0A6] hover:text-[#E8E6E1] border border-[#2B3036] cursor-pointer">
-              🏆 Offer Received
-            </button>
-            <button onclick="filterAppliedJobs('rejected')" data-filter="rejected"
-              class="btn-applied-filter shrink-0 px-3 py-1.5 rounded-md text-xs font-medium bg-[#1C1F24] text-[#9AA0A6] hover:text-[#E8E6E1] border border-[#2B3036] cursor-pointer">
-              🚫 Archived
-            </button>
+        <!-- Row 2: Score Filter Pills + Stage Filter Pills + Result Counter -->
+        <div class="flex items-center justify-between gap-2.5 flex-wrap pt-1 border-t border-[#2B3036]/50">
+          <div class="flex items-center gap-2 flex-wrap">
+            <!-- Applied Score Filter Pills -->
+            <div class="flex items-center gap-1 bg-[#111317] p-1 rounded-lg border border-[#2B3036]"
+              id="applied-score-filter">
+              <button type="button" onclick="setAppliedScoreFilter('all')" data-applied-score="all"
+                class="applied-score-btn px-2.5 py-1 rounded text-[11px] font-medium bg-[#242830] text-[#E8E6E1] transition-all">ALL</button>
+              <button type="button" onclick="setAppliedScoreFilter(85)" data-applied-score="85"
+                class="applied-score-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#9AA0A6] hover:text-[#E8E6E1] transition-all">85%+ Top</button>
+              <button type="button" onclick="setAppliedScoreFilter(75)" data-applied-score="75"
+                class="applied-score-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#9AA0A6] hover:text-[#E8E6E1] transition-all">75%+ Strong</button>
+              <button type="button" onclick="setAppliedScoreFilter(60)" data-applied-score="60"
+                class="applied-score-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#9AA0A6] hover:text-[#E8E6E1] transition-all">60%+ Qualified</button>
+            </div>
+
+            <!-- Stage Filter Pills -->
+            <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+              <button onclick="filterAppliedJobs('all')" data-filter="all"
+                class="btn-applied-filter shrink-0 px-2.5 py-1 rounded-md text-xs font-semibold bg-[#D9A441] text-[#14161A] shadow-xs cursor-pointer">
+                All Stages
+              </button>
+              <button onclick="filterAppliedJobs('applied')" data-filter="applied"
+                class="btn-applied-filter shrink-0 px-2.5 py-1 rounded-md text-xs font-medium bg-[#1C1F24] text-[#9AA0A6] hover:text-[#E8E6E1] border border-[#2B3036] cursor-pointer">
+                🚀 Applied
+              </button>
+              <button onclick="filterAppliedJobs('tailored')" data-filter="tailored"
+                class="btn-applied-filter shrink-0 px-2.5 py-1 rounded-md text-xs font-medium bg-[#1C1F24] text-[#9AA0A6] hover:text-[#E8E6E1] border border-[#2B3036] cursor-pointer">
+                📝 Tailored
+              </button>
+              <button onclick="filterAppliedJobs('interviewing')" data-filter="interviewing"
+                class="btn-applied-filter shrink-0 px-2.5 py-1 rounded-md text-xs font-medium bg-[#1C1F24] text-[#9AA0A6] hover:text-[#E8E6E1] border border-[#2B3036] cursor-pointer">
+                💬 Interviewing
+              </button>
+              <button onclick="filterAppliedJobs('offer')" data-filter="offer"
+                class="btn-applied-filter shrink-0 px-2.5 py-1 rounded-md text-xs font-medium bg-[#1C1F24] text-[#9AA0A6] hover:text-[#E8E6E1] border border-[#2B3036] cursor-pointer">
+                🏆 Offer
+              </button>
+              <button onclick="filterAppliedJobs('rejected')" data-filter="rejected"
+                class="btn-applied-filter shrink-0 px-2.5 py-1 rounded-md text-xs font-medium bg-[#1C1F24] text-[#9AA0A6] hover:text-[#E8E6E1] border border-[#2B3036] cursor-pointer">
+                🚫 Archived
+              </button>
+            </div>
           </div>
 
           <!-- Applied Filtered Count Badge -->

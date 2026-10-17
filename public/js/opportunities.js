@@ -510,13 +510,13 @@ async function loadPendingJobs(silent = false) {
 // ── Search, Sort, Board Filter & Pagination State (Phase 38) ───────────────────
 window.currentScoreFilter = 'all';
 window.currentWorktypeFilter = 'all';
-window.activeScoreThreshold = 65;
+window.activeScoreThreshold = 60;
 window.oppBoardFilter = 'all';
 window.oppSortBy = 'relevance';
 window.oppCurrentPage = 1;
 window.oppPageSize = 10;
 
-function updateThresholdFilterButtons(threshold = 65) {
+function updateThresholdFilterButtons(threshold = 60) {
   const btn = document.getElementById('opp-threshold-filter-btn');
   if (btn) {
     btn.setAttribute('data-score', String(threshold));

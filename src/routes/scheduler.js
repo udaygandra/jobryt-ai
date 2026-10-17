@@ -14,13 +14,31 @@ let pipelineScanHandler = null;
 const schedulerState = {
   enabled: true,
   preset: 'DAILY',
-  schedule: '0 9 * * *',
-  description: 'Daily at 9:00 AM',
+  schedule: '30 8 * * *',
+  description: 'Daily Morning Sweep (8:30 AM)',
+  timezone: 'AUTO',
   isRunning: false,
   lastRun: null,
   lastRunStatus: null,
   lastRunQualifiedCount: 0
 };
+
+function getEffectiveTimezone() {
+  if (schedulerState.timezone && schedulerState.timezone !== 'AUTO') {
+    return schedulerState.timezone;
+  }
+  try {
+    const { getSettings } = require('../../scripts/core/settings-helper');
+    const settings = getSettings();
+    if (settings.timezone && settings.timezone !== 'AUTO') return settings.timezone;
+    const { detectCandidateTimezone } = require('../../scripts/core/geo-helper');
+    const { getMasterProfile } = require('../../scripts/core/profile-helper');
+    const profile = getMasterProfile();
+    return detectCandidateTimezone(profile) || 'UTC';
+  } catch (_) {
+    return 'UTC';
+  }
+}
 
 function applyCronSchedule() {
   if (activeCronJob) {
@@ -38,6 +56,12 @@ function applyCronSchedule() {
     return;
   }
 
+  const effectiveTz = getEffectiveTimezone();
+  const cronOptions = {};
+  if (effectiveTz && effectiveTz !== 'AUTO') {
+    cronOptions.timezone = effectiveTz;
+  }
+
   activeCronJob = cron.schedule(schedulerState.schedule, async () => {
     if (schedulerState.isRunning) {
       console.log('⏰ [Scheduler] Previous scan still running, skipping tick.');
@@ -45,7 +69,7 @@ function applyCronSchedule() {
     }
     schedulerState.isRunning = true;
     schedulerState.lastRun = new Date().toISOString();
-    console.log(`⏰ [Scheduler] Running automated background scan (${schedulerState.schedule})...`);
+    console.log(`⏰ [Scheduler] Running automated background scan (${schedulerState.schedule}) [Timezone: ${effectiveTz}]...`);
     try {
       if (typeof pipelineScanHandler === 'function') {
         const result = await pipelineScanHandler({ source: 'cron' });
@@ -59,9 +83,9 @@ function applyCronSchedule() {
     } finally {
       schedulerState.isRunning = false;
     }
-  });
+  }, cronOptions);
 
-  console.log(`⏰ [Scheduler] Background Cron active: "${schedulerState.schedule}" (${schedulerState.description})`);
+  console.log(`⏰ [Scheduler] Background Cron active: "${schedulerState.schedule}" (${schedulerState.description}) [TZ: ${effectiveTz}]`);
 }
 
 function initCronScheduler(scanFn) {
@@ -71,14 +95,16 @@ function initCronScheduler(scanFn) {
   try {
     const settings = settingsHelper.getSettings();
     const isEnabled = settings.cron_enabled !== undefined ? Boolean(settings.cron_enabled) : true;
-    const schedule = settings.cron_schedule || '0 9 * * *';
-    const description = settings.cron_description || 'Daily at 9:00 AM';
+    const schedule = settings.cron_schedule || '30 8 * * *';
+    const description = settings.cron_description || 'Daily Morning Sweep (8:30 AM)';
     const preset = settings.cron_preset || 'DAILY';
+    const timezone = settings.timezone || 'AUTO';
 
     schedulerState.enabled = isEnabled;
     schedulerState.schedule = schedule;
     schedulerState.description = description;
     schedulerState.preset = preset;
+    schedulerState.timezone = timezone;
 
     applyCronSchedule();
   } catch (err) {
@@ -90,6 +116,7 @@ function initCronScheduler(scanFn) {
 router.get('/', (req, res) => {
   res.json({
     ...schedulerState,
+    effectiveTimezone: getEffectiveTimezone(),
     presets: settingsHelper.SCHEDULE_PRESETS
   });
 });
@@ -97,7 +124,7 @@ router.get('/', (req, res) => {
 // POST /api/scheduler
 router.post('/', (req, res) => {
   try {
-    const { enabled, preset, schedule, description } = req.body;
+    const { enabled, preset, schedule, description, timezone } = req.body;
     if (schedule && !cron.validate(schedule)) {
       return res.status(400).json({ error: `Invalid cron expression format: ${schedule}` });
     }
@@ -106,13 +133,15 @@ router.post('/', (req, res) => {
       cron_enabled: enabled !== undefined ? Boolean(enabled) : schedulerState.enabled,
       cron_schedule: schedule || schedulerState.schedule,
       cron_description: description || schedulerState.description,
-      cron_preset: preset || schedulerState.preset
+      cron_preset: preset || schedulerState.preset,
+      timezone: timezone || schedulerState.timezone || 'AUTO'
     });
 
     schedulerState.enabled = updated.cron_enabled;
     schedulerState.schedule = updated.cron_schedule;
     schedulerState.description = updated.cron_description;
     schedulerState.preset = updated.cron_preset;
+    schedulerState.timezone = updated.timezone || 'AUTO';
 
     applyCronSchedule();
 
@@ -121,6 +150,7 @@ router.post('/', (req, res) => {
       message: 'Background scheduler settings saved.',
       scheduler: {
         ...schedulerState,
+        effectiveTimezone: getEffectiveTimezone(),
         presets: settingsHelper.SCHEDULE_PRESETS
       }
     });

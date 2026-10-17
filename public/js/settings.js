@@ -1680,11 +1680,12 @@ async function restartTelegramBridge() {
 }
 
 // ── Autonomous Background Cron Scheduler UI Handlers ───────────────────────
+// ── Autonomous Background Cron Scheduler UI Handlers ───────────────────────
 const SCHEDULER_PRESETS = {
-  DAILY: { cron: '0 9 * * *', label: 'Once a Day (9:00 AM)', desc: '⏰ Scanning: Once daily every morning at 9:00 AM' },
-  TWICE: { cron: '0 9,17 * * *', label: 'Twice a Day (9 AM & 5 PM)', desc: '⏰ Scanning: Twice daily at 9:00 AM & 5:00 PM' },
-  '4H': { cron: '0 */4 * * *', label: 'Every 4 Hours', desc: '⏰ Scanning: Active search mode, every 4 hours' },
-  MANUAL: { cron: '0 9 * * *', label: 'Manual Only', desc: '⏸️ Automatic scanning paused (on-demand only)' }
+  DAILY: { cron: '30 8 * * *', label: 'Daily Morning Sweep (8:30 AM)', desc: '⏰ Scanning: Daily morning sweep at 8:30 AM local' },
+  TWICE: { cron: '30 8,17 * * *', label: 'Morning & Evening (8:30 AM & 5:30 PM)', desc: '⏰ Scanning: Twice daily at 8:30 AM & 5:30 PM' },
+  '3X': { cron: '30 8,13,17 * * *', label: 'Workday Pulse (3x - 8:30 AM, 1 PM, 5:30 PM)', desc: '⏰ Scanning: 3x daily during active recruiter posting hours' },
+  '4H': { cron: '0 */4 * * *', label: 'Every 4 Hours', desc: '⏰ Scanning: Active search mode, every 4 hours' }
 };
 
 let currentSchedulerData = null;
@@ -1694,21 +1695,10 @@ function selectSchedulerPreset(preset) {
   const cronInput = document.getElementById('sched-cron-input');
   const hiddenPreset = document.getElementById('sched-preset-select');
   const humanSummary = document.getElementById('sched-human-summary');
-  const toggle = document.getElementById('sched-enabled');
 
   if (hiddenPreset) hiddenPreset.value = preset;
   if (cronInput) cronInput.value = cfg.cron;
   if (humanSummary) humanSummary.innerText = cfg.desc;
-
-  if (preset === 'MANUAL') {
-    if (toggle) toggle.checked = false;
-    onSchedulerToggleChange();
-  } else {
-    if (toggle && !toggle.checked) {
-      toggle.checked = true;
-      onSchedulerToggleChange();
-    }
-  }
 
   // Highlight active preset card
   document.querySelectorAll('.sched-preset-card').forEach(card => {
@@ -1723,6 +1713,56 @@ function selectSchedulerPreset(preset) {
 }
 window.selectSchedulerPreset = selectSchedulerPreset;
 
+function onSchedulerToggleChange() {
+  const toggle = document.getElementById('sched-enabled');
+  const badge = document.getElementById('sched-badge-status');
+  const label = document.getElementById('sched-enabled-label');
+  const configPanel = document.getElementById('scheduler-config-panel');
+  const disabledNotice = document.getElementById('scheduler-disabled-notice');
+  if (!toggle) return;
+
+  const isEnabled = toggle.checked;
+  if (label) label.innerText = isEnabled ? 'Automatic Scanning Active' : 'Automatic Scanning Paused';
+  if (badge) {
+    if (isEnabled) {
+      badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25';
+      badge.innerHTML = '● Active';
+    } else {
+      badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-slate-500/10 text-slate-400 border border-slate-500/25';
+      badge.innerHTML = '○ Paused';
+    }
+  }
+
+  // Conditional visibility: hide configs when toggle is off, show notice
+  if (configPanel) {
+    if (isEnabled) {
+      configPanel.classList.remove('hidden');
+    } else {
+      configPanel.classList.add('hidden');
+    }
+  }
+  if (disabledNotice) {
+    if (isEnabled) {
+      disabledNotice.classList.add('hidden');
+    } else {
+      disabledNotice.classList.remove('hidden');
+    }
+  }
+}
+window.onSchedulerToggleChange = onSchedulerToggleChange;
+
+function onSchedulerTimezoneChange(tz) {
+  const helper = document.getElementById('sched-tz-helper');
+  if (helper) {
+    if (tz === 'AUTO') {
+      helper.innerText = 'Auto-detecting from location country & city';
+    } else {
+      helper.innerText = `Synchronized to ${tz}`;
+    }
+  }
+}
+window.onSchedulerTimezoneChange = onSchedulerTimezoneChange;
+
 async function loadSchedulerSettings() {
   try {
     const res = await fetch('/api/scheduler');
@@ -1735,9 +1775,10 @@ async function loadSchedulerSettings() {
     const cronInput = document.getElementById('sched-cron-input');
     const lastRunLabel = document.getElementById('sched-last-run-label');
     const foundLabel = document.getElementById('sched-found-label');
+    const tzSelect = document.getElementById('sched-timezone');
 
     if (toggle) toggle.checked = Boolean(data.enabled);
-    if (label) label.innerText = data.enabled ? 'Automatic Scanning' : 'Scanning Paused';
+    if (label) label.innerText = data.enabled ? 'Automatic Scanning Active' : 'Automatic Scanning Paused';
 
     if (badge) {
       if (data.isRunning) {
@@ -1752,21 +1793,29 @@ async function loadSchedulerSettings() {
       }
     }
 
+    if (tzSelect && data.timezone) {
+      tzSelect.value = data.timezone;
+      onSchedulerTimezoneChange(data.timezone);
+    }
+
     if (cronInput && data.schedule) {
       cronInput.value = data.schedule;
     }
 
     let activePreset = data.preset || 'DAILY';
-    if (!data.enabled) {
-      activePreset = 'MANUAL';
-    } else if (data.schedule === '0 9,17 * * *') {
+    if (data.schedule === '30 8,17 * * *' || data.schedule === '0 9,17 * * *') {
       activePreset = 'TWICE';
+    } else if (data.schedule === '30 8,13,17 * * *' || data.schedule === '0 8,13,18 * * *') {
+      activePreset = '3X';
     } else if (data.schedule === '0 */4 * * *') {
       activePreset = '4H';
-    } else if (data.schedule === '0 9 * * *') {
+    } else if (data.schedule === '30 8 * * *' || data.schedule === '0 9 * * *') {
       activePreset = 'DAILY';
     }
     selectSchedulerPreset(activePreset);
+
+    // Apply visibility state
+    onSchedulerToggleChange();
 
     if (lastRunLabel) {
       if (data.lastRun) {
@@ -1792,30 +1841,12 @@ function onSchedulePresetChange() {
   }
 }
 
-function onSchedulerToggleChange() {
-  const toggle = document.getElementById('sched-enabled');
-  const badge = document.getElementById('sched-badge-status');
-  const label = document.getElementById('sched-enabled-label');
-  if (!toggle) return;
-
-  const isEnabled = toggle.checked;
-  if (label) label.innerText = isEnabled ? 'Automatic Scanning' : 'Scanning Paused';
-  if (badge) {
-    if (isEnabled) {
-      badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25';
-      badge.innerHTML = '● Active';
-    } else {
-      badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-slate-500/10 text-slate-400 border border-slate-500/25';
-      badge.innerHTML = '○ Paused';
-    }
-  }
-}
-
 async function saveSchedulerSettings() {
   const btn = document.getElementById('btn-save-scheduler');
   const toggle = document.getElementById('sched-enabled');
   const presetSelect = document.getElementById('sched-preset-select');
   const cronInput = document.getElementById('sched-cron-input');
+  const tzSelect = document.getElementById('sched-timezone');
   const presetKey = presetSelect ? presetSelect.value : 'DAILY';
   const presetInfo = SCHEDULER_PRESETS[presetKey] || SCHEDULER_PRESETS.DAILY;
 
@@ -1823,7 +1854,8 @@ async function saveSchedulerSettings() {
     enabled: toggle ? toggle.checked : true,
     preset: presetKey,
     schedule: cronInput ? cronInput.value.trim() : presetInfo.cron,
-    description: presetInfo.label
+    description: presetInfo.label,
+    timezone: tzSelect ? tzSelect.value : 'AUTO'
   };
 
   if (btn) {
@@ -1839,7 +1871,7 @@ async function saveSchedulerSettings() {
     });
     const data = await res.json();
     if (data.success) {
-      showToast('⏰ Background Cron schedule saved & activated!');
+      showToast('⏰ Background schedule saved & activated!');
       await loadSchedulerSettings();
     } else {
       showToast(`⚠️ Error: ${data.error}`, 'error');
@@ -1985,4 +2017,91 @@ function showFreshStartBanner() {
 window.executeSettingsReset = executeSettingsReset;
 window.handleClearAndRescan = handleClearAndRescan;
 window.showFreshStartBanner = showFreshStartBanner;
+
+// ── In-App LLM Provider API Key Management Handlers ─────────────────────────
+function onLlmProviderChange(provider) {
+  const input = document.getElementById('llm-api-key-input');
+  if (!input) return;
+  if (provider === 'openai') {
+    input.placeholder = 'Paste your OpenAI key (sk-proj-... or sk-...)';
+  } else if (provider === 'claude') {
+    input.placeholder = 'Paste your Anthropic Claude key (sk-ant-...)';
+  } else {
+    input.placeholder = 'Paste your Google Gemini key (AIzaSy...)';
+  }
+}
+window.onLlmProviderChange = onLlmProviderChange;
+
+function toggleLlmKeyVisibility() {
+  const input = document.getElementById('llm-api-key-input');
+  if (!input) return;
+  input.type = input.type === 'password' ? 'text' : 'password';
+}
+window.toggleLlmKeyVisibility = toggleLlmKeyVisibility;
+
+async function verifyAndSaveLlmKey() {
+  const providerSelect = document.getElementById('llm-provider-select');
+  const input = document.getElementById('llm-api-key-input');
+  const btn = document.getElementById('btn-save-llm-key');
+  const feedback = document.getElementById('llm-key-feedback');
+  const statusBadge = document.getElementById('llm-active-status-badge');
+
+  const provider = providerSelect ? providerSelect.value : 'gemini';
+  const apiKey = input ? input.value.trim() : '';
+
+  if (!apiKey) {
+    if (feedback) {
+      feedback.className = 'text-xs p-2.5 rounded-md border font-medium bg-rose-500/10 border-rose-500/30 text-rose-400 block';
+      feedback.innerText = '⚠️ Please enter an API key to test & connect.';
+    }
+    return;
+  }
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = `<span class="animate-spin text-xs">⏳</span> <span>Verifying...</span>`;
+  }
+  if (feedback) {
+    feedback.className = 'hidden';
+  }
+
+  try {
+    const res = await fetch('/api/settings/llm-key', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider, apiKey })
+    });
+    const data = await res.json();
+
+    if (data.success) {
+      if (feedback) {
+        feedback.className = 'text-xs p-2.5 rounded-md border font-medium bg-emerald-500/10 border-emerald-500/30 text-emerald-400 block';
+        feedback.innerHTML = `✅ ${data.message} Connected key: <code class="font-mono text-emerald-300">${data.maskedKey}</code>`;
+      }
+      if (statusBadge) {
+        statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25';
+        statusBadge.innerHTML = `● ${provider.toUpperCase()} Connected`;
+      }
+      showToast(`🎉 ${provider.toUpperCase()} connected successfully!`);
+      if (input) input.value = '';
+    } else {
+      if (feedback) {
+        feedback.className = 'text-xs p-2.5 rounded-md border font-medium bg-rose-500/10 border-rose-500/30 text-rose-400 block';
+        feedback.innerText = `❌ ${data.error || 'Failed to verify API key.'}`;
+      }
+      showToast('API key validation failed', 'error');
+    }
+  } catch (err) {
+    if (feedback) {
+      feedback.className = 'text-xs p-2.5 rounded-md border font-medium bg-rose-500/10 border-rose-500/30 text-rose-400 block';
+      feedback.innerText = `❌ Network error: ${err.message}`;
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = `<span>Verify & Connect</span>`;
+    }
+  }
+}
+window.verifyAndSaveLlmKey = verifyAndSaveLlmKey;
 

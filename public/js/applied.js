@@ -6,11 +6,25 @@
 
 let currentAppliedFilter = 'all';
 let allRawAppliedJobs = [];
+window.appliedScoreFilter = 'all';
 window.appliedBoardFilter = 'all';
 window.appliedSortBy = 'relevance';
 window.appliedCurrentPage = 1;
 window.appliedPageSize = 10;
 const appliedJobsCache = new Map();
+
+function setAppliedScoreFilter(score) {
+  window.appliedScoreFilter = score;
+  window.appliedCurrentPage = 1;
+  document.querySelectorAll('.applied-score-btn').forEach(btn => {
+    const isMatch = btn.getAttribute('data-applied-score') === String(score);
+    btn.className = isMatch
+      ? 'applied-score-btn px-2.5 py-1 rounded text-[11px] font-medium bg-[#242830] text-[#E8E6E1] transition-all'
+      : 'applied-score-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#9AA0A6] hover:text-[#E8E6E1] transition-all';
+  });
+  applyAppliedFiltersAndSort();
+}
+window.setAppliedScoreFilter = setAppliedScoreFilter;
 
 function onAppliedBoardFilterChange(source) {
   window.appliedBoardFilter = source;
@@ -160,6 +174,13 @@ function applyAppliedFiltersAndSort(syncBoards = true) {
       if (!title.includes(query) && !company.includes(query) && !location.includes(query) && !notes.includes(query) && !summary.includes(query)) {
         return false;
       }
+    }
+
+    // Score Threshold Filter
+    if (window.appliedScoreFilter && window.appliedScoreFilter !== 'all') {
+      const minScore = Number(window.appliedScoreFilter);
+      const score = Number(app.match_score ?? app.score ?? app.overall_score) || 0;
+      if (score < minScore) return false;
     }
 
     // Board Source Filter Match
