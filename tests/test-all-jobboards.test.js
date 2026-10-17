@@ -191,6 +191,7 @@ describe('Suite 2: Board Fetchers Ingestion & Payload Normalization', () => {
       created: '2026-10-08T10:00:00Z',
       description: 'Looking for a Senior Data Analyst with strong SQL and Power BI experience.',
       redirect_url: 'https://example.com/jobs/test_12345',
+      contract_time: 'full_time',
       source: 'Adzuna'
     };
 

@@ -850,6 +850,35 @@
         </div>
       </div>
 
+      <!-- Opportunities Live Scan Progress Banner (Optimistic Streaming, No Disruptive Modal) -->
+      <div id="opp-live-scan-banner" class="hidden p-3.5 rounded-xl bg-gradient-to-r from-[#D9A441]/10 via-[#1C1F24] to-[#16191E] border border-[#D9A441]/30 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs transition-all shadow-md">
+        <div class="flex items-center gap-3">
+          <div class="relative flex items-center justify-center">
+            <span class="w-3 h-3 rounded-full bg-[#D9A441] animate-ping absolute opacity-75"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-[#D9A441] relative"></span>
+          </div>
+          <div class="space-y-0.5">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-[#E8E6E1] tracking-tight" id="opp-scan-banner-title">Live Multi-Board Scan in Progress...</span>
+              <span id="opp-scan-banner-chip" class="px-2 py-0.5 rounded text-[10px] font-mono bg-[#D9A441]/20 text-[#D9A441] border border-[#D9A441]/30">Streaming Results</span>
+            </div>
+            <p id="opp-scan-banner-subtitle" class="text-xs text-[#9AA0A6]">
+              Searching 16+ global job boards. Qualified jobs are appearing on Page 1 in real time.
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 shrink-0">
+          <div class="px-2.5 py-1 rounded-lg bg-[#111317] border border-[#2B3036] font-mono text-[11px] text-[#9AA0A6]">
+            Qualified found: <strong id="opp-scan-banner-qualified-count" class="text-[#D9A441] font-bold">0</strong>
+          </div>
+          <button type="button" onclick="openScanModal()"
+            class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] transition-all cursor-pointer">
+            View Live Logs
+          </button>
+        </div>
+      </div>
+
       <!-- Opportunities Search & Filter Toolbar -->
       <div id="opp-filter-bar"
         class="p-3.5 rounded-xl bg-[#16191E] border border-[#2B3036] flex flex-col gap-2.5 text-xs">

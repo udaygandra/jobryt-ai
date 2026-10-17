@@ -1054,4 +1054,18 @@ body {
   border-color: #E2E8F0 !important;
 }
 
+[data-theme="light"] #opp-live-scan-banner {
+  background: linear-gradient(to right, rgba(217, 164, 65, 0.12), #FFFFFF, #FFFFFF) !important;
+  border-color: #E2E8F0 !important;
+  box-shadow: 0 2px 6px -1px rgba(24, 28, 33, 0.06);
+}
+
+[data-theme="light"] #opp-scan-banner-title {
+  color: #0F172A !important;
+}
+
+[data-theme="light"] #opp-scan-banner-subtitle {
+  color: #64748B !important;
+}
+
 

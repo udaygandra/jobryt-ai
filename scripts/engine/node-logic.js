@@ -23,7 +23,59 @@ const GENERIC_COMPANY_PLACEHOLDERS = new Set([
   'usfederalgovernment', 'confidentialemployer', 'recruitingfirm', 'client'
 ]);
 
-// ── 1. Job Normalization ────────────────────────────────────────────────────
+// ── 1. Job Normalization & Authentic Contract Type Detection ─────────────────
+const RE_CONTRACT = /\b(contract|contractor|fixed[- _]term|temp|temporary|freelance|c2c|w2[- _]contract|befristet|contrat[- _]pro|cdd|prestador|pj|aut[ôo]nomo)\b/i;
+const RE_INTERNSHIP = /\b(intern|internship|co-?op|coop|student|trainee|praktikum|werkstudent|stage|alternance|est[áa]gio|estagi[áa]rio|graduate[- _]program)\b/i;
+const RE_PART_TIME = /\b(part[- _]time|parttime|casual|teilzeit|temps[- _]partiel|meio[- _]per[íi]odo)\b/i;
+const RE_FULL_TIME = /\b(full[- _]time|fulltime|permanent|indefinido|vollzeit|festanstellung|cdi|clt)\b/i;
+
+function detectContractType(rawJob) {
+  if (!rawJob) return '';
+
+  // 1. Check raw explicit properties from upstream APIs
+  const rawType = String(
+    rawJob.contractType || 
+    rawJob.contract_time || 
+    rawJob.contract_type || 
+    rawJob.job_type || 
+    rawJob.employment_type || 
+    rawJob.jobType || 
+    rawJob.arbeitszeit || 
+    rawJob.tipo_contrato || 
+    rawJob.work_type || 
+    rawJob.UserArea?.Details?.WorkType || 
+    ''
+  ).trim();
+
+  if (rawType) {
+    if (RE_CONTRACT.test(rawType)) return 'Contract';
+    if (RE_INTERNSHIP.test(rawType)) return 'Internship';
+    if (RE_PART_TIME.test(rawType)) return 'Part-time';
+    if (RE_FULL_TIME.test(rawType)) return 'Full-time';
+    // If upstream sent a clean capitalized label, respect it
+    if (/^(permanent|temporary|freelance|apprenticeship)$/i.test(rawType)) {
+      return rawType.charAt(0).toUpperCase() + rawType.slice(1).toLowerCase();
+    }
+  }
+
+  // 2. Check title heuristics
+  const title = String(rawJob.title || rawJob.job_title || '');
+  if (RE_CONTRACT.test(title)) return 'Contract';
+  if (RE_INTERNSHIP.test(title)) return 'Internship';
+  if (RE_PART_TIME.test(title)) return 'Part-time';
+  if (RE_FULL_TIME.test(title)) return 'Full-time';
+
+  // 3. Check description excerpt (first 600 characters)
+  const desc = String(rawJob.description || rawJob.snippet || rawJob.descriptionHtml || '').substring(0, 600);
+  if (RE_CONTRACT.test(desc)) return 'Contract';
+  if (RE_INTERNSHIP.test(desc)) return 'Internship';
+  if (RE_PART_TIME.test(desc)) return 'Part-time';
+  if (RE_FULL_TIME.test(desc)) return 'Full-time';
+
+  // 4. Default: Unstated (empty string) to prevent false claims
+  return '';
+}
+
 function normalizeJob(rawJob, defaultSource = 'unknown') {
   if (!rawJob) return null;
 
@@ -48,6 +100,8 @@ function normalizeJob(rawJob, defaultSource = 'unknown') {
     }
   }
 
+  const detectedContract = detectContractType(rawJob);
+
   return {
     id: cleanId,
     source,
@@ -55,7 +109,7 @@ function normalizeJob(rawJob, defaultSource = 'unknown') {
     company,
     location,
     created,
-    contract_type: rawJob.contractType || rawJob.contract_time || 'Full-time',
+    contract_type: detectedContract,
     experience_level: rawJob.experienceLevel || rawJob.experience_level || 'Mid-Senior level',
     apply_url: targetUrl,
     job_url: targetUrl,
@@ -670,6 +724,7 @@ function runParseScore(item, profileObj = null, settingsObj = null) {
 }
 
 module.exports = {
+  detectContractType,
   normalizeJob,
   toLightweightJobDTO,
   runFreshnessFilter,

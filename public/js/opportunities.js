@@ -642,13 +642,49 @@ function filterOpportunities(syncBoards = true) {
     const score = Number(job.score ?? job.match_score ?? job.overall_score) || 0;
     if (score < scoreMin) return false;
 
-    // Worktype filter match
+    // Worktype filter match (Universal across all countries & boards)
     if (worktype !== 'all') {
+      const loc = (job.location || '').toLowerCase();
+      const title = (job.title || '').toLowerCase();
       const mode = (job.workplace_type || job.remote_status || '').toLowerCase();
+
+      const isNegRemote = /\b(no remote|not remote|non-remote|not a remote|remote:\s*no|100%\s*on-site|100%\s*in-office|strictly in-office|strictly on-site|on-site only|in-person only|présentiel|presential|vor ort|presencial)\b/i.test(`${loc} ${title} ${mode}`);
+
+      const isHybrid = !isNegRemote && (
+        mode.includes('hybrid') ||
+        loc.includes('hybrid') ||
+        loc.includes('hybride') ||
+        loc.includes('híbrido') ||
+        loc.includes('hibrido') ||
+        title.includes('hybrid') ||
+        title.includes('hybride') ||
+        title.includes('híbrido') ||
+        title.includes('hibrido')
+      );
+
+      const isRemote = !isNegRemote && (
+        job.is_remote === true ||
+        mode.includes('remote') ||
+        loc.includes('remote') ||
+        loc.includes('telecommute') ||
+        loc.includes('anywhere') ||
+        loc.includes('virtual') ||
+        loc.includes('work from home') ||
+        loc.includes('wfh') ||
+        loc.includes('homeoffice') ||
+        loc.includes('télétravail') ||
+        loc.includes('remoto') ||
+        title.includes('remote') ||
+        title.includes('remoto') ||
+        title.includes('homeoffice') ||
+        title.includes('télétravail') ||
+        title.includes('wfh')
+      );
+
       if (worktype === 'remote') {
-        if (!mode.includes('remote') && !job.is_remote) return false;
+        if (!isRemote) return false;
       } else if (worktype === 'hybrid') {
-        if (!mode.includes('hybrid')) return false;
+        if (!isHybrid) return false;
       }
     }
 
@@ -889,6 +925,69 @@ function renderScanDiagnostics(data) {
     navText.textContent = isRunning ? 'Scanning Feeds (Live)...' : 'Scan Insights & Logs';
   }
 
+  // Header Run Scan button state (visual feedback that scan is active)
+  const headerScanBtn = document.getElementById('btn-scan');
+  if (headerScanBtn) {
+    if (isRunning) {
+      headerScanBtn.classList.add('opacity-90', 'cursor-wait');
+      headerScanBtn.innerHTML = `
+        <svg class="w-3.5 h-3.5 animate-spin shrink-0 text-[#14161A]" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+        </svg>
+        <span class="hidden sm:inline font-bold">Scanning...</span>
+        <span class="sm:hidden font-bold">...</span>
+      `;
+    } else {
+      headerScanBtn.classList.remove('opacity-90', 'cursor-wait');
+      headerScanBtn.innerHTML = `
+        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <span class="hidden sm:inline">Run Scan</span>
+        <span class="sm:hidden">Scan</span>
+      `;
+    }
+  }
+
+  // Inline Live Scan Banner State (#opp-live-scan-banner)
+  const banner = document.getElementById('opp-live-scan-banner');
+  const bannerTitle = document.getElementById('opp-scan-banner-title');
+  const bannerChip = document.getElementById('opp-scan-banner-chip');
+  const bannerSubtitle = document.getElementById('opp-scan-banner-subtitle');
+  const bannerQualCount = document.getElementById('opp-scan-banner-qualified-count');
+
+  if (banner) {
+    if (isRunning) {
+      banner.classList.remove('hidden');
+      if (bannerTitle) bannerTitle.textContent = 'Live Multi-Board Scan in Progress...';
+      if (bannerChip) {
+        bannerChip.className = 'px-2 py-0.5 rounded text-[10px] font-mono bg-[#D9A441]/20 text-[#D9A441] border border-[#D9A441]/30';
+        bannerChip.textContent = 'Streaming Results';
+      }
+      if (bannerSubtitle) {
+        bannerSubtitle.textContent = data.currentStep || 'Searching 16+ global job boards. Qualified jobs are appearing on Page 1 in real time.';
+      }
+      if (bannerQualCount) {
+        bannerQualCount.textContent = (data.stats && data.stats.qualifiedCount) || 0;
+      }
+    } else if (banner.dataset.scanActive === 'true') {
+      // Transition from running to completed
+      banner.dataset.scanActive = 'false';
+      if (bannerTitle) bannerTitle.textContent = 'Scan Complete!';
+      if (bannerChip) {
+        bannerChip.className = 'px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+        bannerChip.textContent = 'Complete';
+      }
+      if (bannerSubtitle) {
+        bannerSubtitle.textContent = `All active job boards evaluated. Found ${(data.stats && data.stats.qualifiedCount) || 0} qualified opportunities matching your profile.`;
+      }
+      setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 4000);
+    }
+  }
+
   // Modal header status badge
   if (badge) {
     if (isRunning) {
@@ -1075,7 +1174,37 @@ async function triggerPipelineScan() {
     return;
   }
 
-  openScanModal();
+  // Activate Optimistic Inline Live Scan Banner (Do NOT open disruptive full-screen modal)
+  const banner = document.getElementById('opp-live-scan-banner');
+  if (banner) {
+    banner.classList.remove('hidden');
+    banner.dataset.scanActive = 'true';
+    const bannerTitle = document.getElementById('opp-scan-banner-title');
+    const bannerSubtitle = document.getElementById('opp-scan-banner-subtitle');
+    const bannerChip = document.getElementById('opp-scan-banner-chip');
+    if (bannerTitle) bannerTitle.textContent = 'Live Multi-Board Scan in Progress...';
+    if (bannerChip) {
+      bannerChip.className = 'px-2 py-0.5 rounded text-[10px] font-mono bg-[#D9A441]/20 text-[#D9A441] border border-[#D9A441]/30';
+      bannerChip.textContent = 'Streaming Results';
+    }
+    if (bannerSubtitle) {
+      bannerSubtitle.textContent = 'Searching 16+ global job boards. Qualified jobs will appear on Page 1 in real time.';
+    }
+  }
+
+  // Visual header spinner feedback
+  const headerScanBtn = document.getElementById('btn-scan');
+  if (headerScanBtn) {
+    headerScanBtn.classList.add('opacity-90', 'cursor-wait');
+    headerScanBtn.innerHTML = `
+      <svg class="w-3.5 h-3.5 animate-spin shrink-0 text-[#14161A]" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+      </svg>
+      <span class="hidden sm:inline font-bold">Scanning...</span>
+      <span class="sm:hidden font-bold">...</span>
+    `;
+  }
 
   try {
     const res = await fetch('/api/pipeline/run', {
@@ -1086,7 +1215,7 @@ async function triggerPipelineScan() {
     const data = await res.json();
 
     if (res.status === 422 || data.status === 'validation_failed') {
-      closeScanModal();
+      if (banner) banner.classList.add('hidden');
       showScanValidationModal(data.validationErrors || []);
       return;
     }
@@ -1100,7 +1229,7 @@ async function triggerPipelineScan() {
     if (data.success) {
       await checkScanStatus();
       await loadStatus();
-      await loadPendingJobs();
+      await loadPendingJobs(true);
     } else {
       await checkScanStatus();
     }
