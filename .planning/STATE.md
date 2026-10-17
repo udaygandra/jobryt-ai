@@ -47,7 +47,9 @@
 - [x] **Phase 39: Authentic Contract Type Detection, Holistic Workplace Filtering & High-Performance Streaming Scan UX** (Milestone v1.2)
 - [x] **Phase 40: Autonomous Background Scan Lifecycle, Persistent Polling & Live Card Stream Hydration** (Milestone v1.2)
 - [ ] **Phase 41: Resilient Resume Parsing Engine, LLM Circuit Breaker & Non-Blocking Upload UX** (Milestone v1.2)
+- [ ] **Phase 42: Instant Live Hydration Sync, Strict Role & Category Relevance Enforcement, Settings/Profile Auto-Save & Public Data Sanitization** (Milestone v1.2)
 
 ## Next Recommended Action
-Phase 41 planned. Run `/gsd-execute-phase 41` to implement strict request timeouts, Gemini waterfall quota-exhaustion short-circuiting, 8-second server-side circuit breaker fallback to the local extractor, and client-side safety escape hatches.
+Phase 42 planned. Run `/gsd-execute-phase 42` to implement instant live card hydration, strict role category filtering, debounced auto-save with dirty state indicators, and public personal data placeholder sanitization.
+
 

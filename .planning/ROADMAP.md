@@ -420,3 +420,16 @@ updated: 2026-10-08T17:36:00Z
 - [ ] [Plan 41.1: LLM Waterfall Short-Circuiting & Request Timeout Hardening](.planning/phases/41/41-PLAN.md)
 - [ ] [Plan 41.2: Client-Side Progress Animation, Safety Timeout & Modal Escape Hatch](.planning/phases/41/41-PLAN.md)
 - [ ] [Plan 41.3: Automated Regression & Resilient Fallback Verification](.planning/phases/41/41-PLAN.md)
+
+---
+
+### Phase 42: Instant Live Hydration Sync, Strict Role & Category Relevance Enforcement, Settings/Profile Auto-Save & Public Data Sanitization
+**Status:** 📋 Ready for Execution (Milestone v1.2)
+**Objective:** Deliver real-time progressive job card hydration without requiring page reloads (`F5`) or suffering from LLM scoring stalls; enforce strict semantic role and category matching against candidate target roles (eliminating cross-domain analyst leakage like Financial/Credit/Tax); implement debounced auto-save and dirty state indicators across Profile and Settings; and sanitize all personal data placeholders across user-editable fields for public deployment.
+
+**Plans:**
+- [ ] [Plan 42.1: Instant Live Hydration Sync & High-Speed Pipeline Evaluation](.planning/phases/42/42-PLAN.md)
+- [ ] [Plan 42.2: Strict Role Category Relevance Enforcement](.planning/phases/42/42-PLAN.md)
+- [ ] [Plan 42.3: Debounced Auto-Save & Dirty State Indicators](.planning/phases/42/42-PLAN.md)
+- [ ] [Plan 42.4: Personal Data Sanitization & Automated Regression Suite](.planning/phases/42/42-PLAN.md)
+
