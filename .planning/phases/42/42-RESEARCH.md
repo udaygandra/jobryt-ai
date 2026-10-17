@@ -84,13 +84,21 @@ Because title fit was hardcoded to 90 and function score mirrored seniority (85)
 `0.45 * 70 + 0.30 * 85 + 0.10 * 85 + 0.15 * 80 = 77.5%`, passing the 65% qualification threshold.
 
 ### 2.3 Architectural Fix for Item 2
-1. **Specialized Category Disambiguation (`verifyRoleCategoryRelevance`)**:
-   - Separate the generic functional noun `analyst` from the domain discipline.
-   - For technical Data/BI/Analytics candidates (`Data Analyst`, `BI Analyst`, `Power BI Developer`, `Reporting Analyst`, `SQL Analyst`), enforce that the job title OR job description contains technical data tokens (`data`, `bi`, `business intelligence`, `power bi`, `reporting`, `sql`, `analytics`, `etl`, `database`, `warehouse`, `dbt`, `tableau`).
-   - Disqualify non-data domain analyst roles (`Financial Analyst`, `Credit Analyst`, `Investment Analyst`, `Policy Analyst`, `Chemist Analyst`, `Tax Analyst`, `Behavior Analyst`) unless explicitly listed in candidate `target_titles`.
+1. **Universal Multi-Discipline Career Taxonomy (`UNIVERSAL_CAREER_TAXONOMY`)**:
+   - The application is designed for **ANY career, job type, location, and industry** (Healthcare, Finance, Engineering, Marketing, Education, Legal, Supply Chain, Operations, Tech, Trades).
+   - Rather than hardcoding single-domain checks, `verifyRoleCategoryRelevance` dynamically analyzes candidate target titles across 14 distinct global professional families:
+     - `data_analytics`, `finance_accounting`, `healthcare_medical`, `software_it`, `mechanical_industrial`, `electrical_hardware`, `civil_construction`, `marketing_creative`, `human_resources`, `legal_compliance`, `sales_business_dev`, `supply_logistics`, `education_instruction`, `science_laboratory`.
+   - The engine automatically detects candidate-chosen disciplines. When candidate targets a specific discipline (e.g., Healthcare / Nursing), any job title belonging to an explicitly conflicting discipline (e.g., Software Engineering or Financial Accounting) is immediately disqualified.
+   - Cross-domain false positives are blocked across all professions symmetrically:
+     - Healthcare candidates reject Software, Finance, and Mechanical roles.
+     - Financial candidates reject Laboratory/Chemist, Software, and Civil Engineering roles.
+     - Mechanical Engineers reject Software, Marketing, and Nursing roles.
+     - Data Analysts reject Financial, Credit, Tax, Laboratory, and Clinical roles.
 2. **Early Pipeline Filtering**:
    - In `processMicroBatch`, filter out jobs that fail `verifyRoleCategoryRelevance` before wasting CPU or LLM tokens on scoring.
-3. **Scoring Gate Calibration**:
+3. **Multi-Industry UI Placeholders (5+ Diverse Examples Rule)**:
+   - All input placeholders, helper hints, and quick-add suggestions across `public/index.html` and `public/js/profile.js` must present **more than 5 diverse, multi-industry examples** representing global locations, companies, and careers (never static or single-domain).
+4. **Scoring Gate Calibration**:
    - In `computeHeuristicScore` and `runParseScore`, if `verifyRoleCategoryRelevance` fails, set `function_fit_score` to 15-20 and register a deterministic disqualification reason, ensuring the job does not pass the qualification threshold.
 
 ---

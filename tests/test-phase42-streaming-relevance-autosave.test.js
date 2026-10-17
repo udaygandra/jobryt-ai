@@ -73,6 +73,63 @@ test('Phase 42 - Strict Category Relevance: Data & BI Roles vs Non-Data Analyst 
       );
     }
   });
+
+  await t.test('universal multi-career protection: Healthcare candidate rejects Software & Finance roles', () => {
+    const healthcarePreferences = ['Registered Nurse', 'ICU Nurse', 'Clinical Nurse Specialist', 'Staff Nurse'];
+    const conflictingJobs = [
+      { title: 'Software Engineer', desc: 'Writing Node.js backend microservices and databases.' },
+      { title: 'Senior Financial Analyst', desc: 'Financial accounting, cash flow modeling, and balance sheets.' },
+      { title: 'Mechanical Design Engineer', desc: 'CAD design, solidworks, thermodynamics, and manufacturing.' }
+    ];
+    for (const job of conflictingJobs) {
+      const isRelevant = verifyRoleCategoryRelevance(job.title, job.desc, healthcarePreferences);
+      assert.strictEqual(isRelevant, false, `Healthcare candidate must reject "${job.title}".`);
+    }
+    // And accepts nursing roles
+    assert.strictEqual(
+      verifyRoleCategoryRelevance('Pediatric ICU Nurse', 'Providing pediatric acute patient care.', healthcarePreferences),
+      true,
+      'Healthcare candidate must accept genuine nursing roles.'
+    );
+  });
+
+  await t.test('universal multi-career protection: Mechanical Engineer candidate rejects Software, Marketing & Nurse roles', () => {
+    const mechPreferences = ['Mechanical Engineer', 'HVAC Engineer', 'Manufacturing Engineer'];
+    const conflictingJobs = [
+      { title: 'Full Stack Web Developer', desc: 'React, TypeScript, CSS, Node.js web applications.' },
+      { title: 'Digital Marketing Specialist', desc: 'SEO, SEM, social media campaigns, copy writing.' },
+      { title: 'Registered Nurse', desc: 'Direct patient care in clinical emergency room.' }
+    ];
+    for (const job of conflictingJobs) {
+      const isRelevant = verifyRoleCategoryRelevance(job.title, job.desc, mechPreferences);
+      assert.strictEqual(isRelevant, false, `Mechanical Engineer candidate must reject "${job.title}".`);
+    }
+    // And accepts mechanical engineering roles
+    assert.strictEqual(
+      verifyRoleCategoryRelevance('Senior Mechanical Engineer', 'Designing thermodynamic cooling systems in CAD.', mechPreferences),
+      true,
+      'Mechanical candidate must accept genuine engineering roles.'
+    );
+  });
+
+  await t.test('universal multi-career protection: Financial Analyst candidate rejects Lab/Chemist & Software roles', () => {
+    const finPreferences = ['Financial Analyst', 'Senior Financial Analyst', 'Budget Analyst'];
+    const conflictingJobs = [
+      { title: 'Chemist Analyst', desc: 'HPLC laboratory chemical testing and assays.' },
+      { title: 'Cloud Infrastructure Engineer', desc: 'AWS Kubernetes and terraform DevOps.' },
+      { title: 'Civil Project Engineer', desc: 'Concrete foundation inspection and structural grading.' }
+    ];
+    for (const job of conflictingJobs) {
+      const isRelevant = verifyRoleCategoryRelevance(job.title, job.desc, finPreferences);
+      assert.strictEqual(isRelevant, false, `Financial Analyst candidate must reject "${job.title}".`);
+    }
+    // And accepts finance roles
+    assert.strictEqual(
+      verifyRoleCategoryRelevance('Corporate Financial Analyst', 'Quarterly financial forecast and P&L budgeting.', finPreferences),
+      true,
+      'Finance candidate must accept genuine finance roles.'
+    );
+  });
 });
 
 test('Phase 42 - Node Logic Score Penalty and Disqualification on Category Mismatch', async (t) => {

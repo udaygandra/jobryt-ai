@@ -967,24 +967,23 @@ function isJobRoleRelevant(jobTitle, targetTitles = []) {
   const wantsScientist = targetTitles.some(t => /\b(scientist|machine learning|data science)\b/i.test(t));
   if (isScientistTitle && !wantsScientist) return false;
 
-  // E. Financial / Banking / Accounting / Tax / Underwriting Analyst trap (disqualify non-data finance analysts)
-  const wantsDataAnalytics = targetTitles.some(t => /\b(data|bi\b|business intelligence|analytics?|power bi|reporting|sql|database|warehouse|etl)\b/i.test(t));
+  // E. Financial / Banking / Accounting / Tax / Underwriting Analyst trap
   const wantsFinance = targetTitles.some(t => /\b(finance|financial|accounting|accountant|credit|tax|underwriter|underwriting|banking|actuarial|audit|investment|wealth|fraud)\b/i.test(t));
   const isFinanceAnalystTitle = /\b(financial analyst|credit analyst|tax analyst|underwriting analyst|actuarial analyst|investment analyst|wealth analyst|budget analyst|accounting analyst|billing analyst|claims analyst)\b/i.test(titleLower);
-  if (isFinanceAnalystTitle && wantsDataAnalytics && !wantsFinance && !/\b(data|sql|bi\b|analytics?)\b/i.test(titleLower)) {
+  if (isFinanceAnalystTitle && !wantsFinance && !targetTitles.some(t => expandHyphenatedTokens(t).some(tok => !GENERIC_ROLE_NOUNS.has(tok) && titleLower.includes(tok)))) {
     return false;
   }
 
-  // F. Healthcare / Clinical / Laboratory / Behavior Analyst trap
-  const wantsClinical = targetTitles.some(t => /\b(clinical|medical|lab|laboratory|healthcare|nursing|pharmacy|behavior|behavioral)\b/i.test(t));
-  const isClinicalAnalystTitle = /\b(clinical analyst|behavior analyst|applied behavior|lab analyst|laboratory analyst|chemist analyst|chemistry analyst|pharmacy analyst|pathology analyst)\b/i.test(titleLower);
-  if (isClinicalAnalystTitle && wantsDataAnalytics && !wantsClinical && !/\b(data|sql|bi\b|analytics?)\b/i.test(titleLower)) {
+  // F. Healthcare / Clinical / Laboratory / Science / Behavior Analyst trap
+  const wantsClinicalOrScience = targetTitles.some(t => /\b(clinical|medical|lab|laboratory|healthcare|nursing|pharmacy|behavior|behavioral|chemist|chemistry|biology)\b/i.test(t));
+  const isClinicalOrScienceAnalystTitle = /\b(clinical analyst|behavior analyst|applied behavior|lab analyst|laboratory analyst|chemist analyst|chemistry analyst|pharmacy analyst|pathology analyst|wet lab)\b/i.test(titleLower);
+  if (isClinicalOrScienceAnalystTitle && !wantsClinicalOrScience && !targetTitles.some(t => expandHyphenatedTokens(t).some(tok => !GENERIC_ROLE_NOUNS.has(tok) && titleLower.includes(tok)))) {
     return false;
   }
 
-  // G. Administrative / Sales / Operations / Customer Support / Trades trap
+  // G. Administrative / Retail / Driver / Customer Service trap
   const isGenericAdminOrService = /\b(administrative assistant|customer service|customer support|call center|receptionist|cashier|retail associate|warehouse associate|material handler|driver|security guard|truck driver)\b/i.test(titleLower);
-  const wantsAdminOrService = targetTitles.some(t => /\b(administrative|customer service|support|receptionist|driver|warehouse)\b/i.test(t));
+  const wantsAdminOrService = targetTitles.some(t => /\b(administrative|customer service|support|receptionist|driver|warehouse|cashier)\b/i.test(t));
   if (isGenericAdminOrService && !wantsAdminOrService) {
     return false;
   }
@@ -1043,31 +1042,118 @@ function isJobRoleRelevant(jobTitle, targetTitles = []) {
   return false;
 }
 
+// ── Universal Multi-Discipline Career & Industry Taxonomy ───────────────────
+// Enables category relevance protection across ANY profession, industry, career type, and location.
+const UNIVERSAL_CAREER_TAXONOMY = {
+  data_analytics: {
+    pattern: /\b(data|bi\b|business intelligence|analytics?|power bi|reporting|sql|database|warehouse|etl|dbt|tableau|looker|data engineer|data model)\b/i,
+    requiredTokens: ['data', 'bi', 'business intelligence', 'power bi', 'reporting', 'sql', 'database', 'warehouse', 'etl', 'dbt', 'tableau', 'looker', 'analytics', 'analyst', 'developer', 'engineer']
+  },
+  finance_accounting: {
+    pattern: /\b(financ|accounting|accountant|credit|tax|underwriting|actuarial|investment|wealth|budget|audit|billing|claims|banking|cpa|equity|portfolio|treasury)\b/i,
+    requiredTokens: ['finance', 'financial', 'accounting', 'accountant', 'credit', 'tax', 'underwriting', 'actuarial', 'investment', 'audit', 'banking', 'cpa', 'budget', 'billing', 'wealth']
+  },
+  healthcare_medical: {
+    pattern: /\b(nurs|clinic|medical|health|hospital|pharmacy|physician|patient|doctor|therap|dental|pathology|behavior|behavioral|radiology|pediatric|oncology|icu|er|surgeon|healthcare)\b/i,
+    requiredTokens: ['nurse', 'nursing', 'clinical', 'medical', 'healthcare', 'patient', 'hospital', 'pharmacy', 'physician', 'doctor', 'therapy', 'dental', 'clinic']
+  },
+  software_it: {
+    pattern: /\b(software|full stack|fullstack|frontend|backend|web developer|devops|cloud|cyber|security|infosec|network engineer|systems engineer|programmer|coder|sre|scrum)\b/i,
+    requiredTokens: ['software', 'developer', 'frontend', 'backend', 'fullstack', 'devops', 'cloud', 'cyber', 'security', 'systems', 'network', 'engineer', 'programmer']
+  },
+  mechanical_industrial: {
+    pattern: /\b(mechanical|manufacturing|industrial engineer|automotive|robotics|aerospace|machinist|cad|solidworks|hvac|plant engineer|tooling)\b/i,
+    requiredTokens: ['mechanical', 'manufacturing', 'industrial', 'automotive', 'robotics', 'aerospace', 'cad', 'solidworks', 'engineer', 'hvac', 'machinist']
+  },
+  electrical_hardware: {
+    pattern: /\b(electrical|electronics|hardware|pcb|embedded|firmware|semiconductor|fpga|microcontroller|power systems?|power grid|high voltage)\b/i,
+    requiredTokens: ['electrical', 'electronics', 'hardware', 'embedded', 'firmware', 'pcb', 'semiconductor', 'engineer', 'circuits']
+  },
+  civil_construction: {
+    pattern: /\b(civil engineer|structural|construction|surveyor|geotechnical|site engineer|building inspector|estimator|architecture|architectural)\b/i,
+    requiredTokens: ['civil', 'structural', 'construction', 'surveyor', 'geotechnical', 'building', 'estimator', 'engineer', 'architectural']
+  },
+  marketing_creative: {
+    pattern: /\b(marketing|seo|sem|content|copywriter|social media|brand|communications?|public relations|pr\b|growth|digital marketing|graphic design|ui\/ux|creative)\b/i,
+    requiredTokens: ['marketing', 'seo', 'content', 'social media', 'brand', 'communications', 'growth', 'creative', 'designer', 'copywriter', 'pr']
+  },
+  human_resources: {
+    pattern: /\b(human resources|hr\b|recruiter|recruiting|talent acquisition|people operations|staffing|onboarding|benefits|compensation|hrbp)\b/i,
+    requiredTokens: ['human resources', 'hr', 'recruiter', 'recruiting', 'talent', 'people operations', 'staffing', 'hrbp', 'benefits', 'compensation']
+  },
+  legal_compliance: {
+    pattern: /\b(legal|attorney|lawyer|counsel|paralegal|compliance|regulatory|litigation|contracts? manager|privacy officer)\b/i,
+    requiredTokens: ['legal', 'attorney', 'lawyer', 'counsel', 'paralegal', 'compliance', 'regulatory', 'contracts', 'litigation']
+  },
+  sales_business_dev: {
+    pattern: /\b(sales|account executive|business development|bdr|sdr|account manager|sales rep|client relationship|revenue)\b/i,
+    requiredTokens: ['sales', 'account executive', 'business development', 'bdr', 'sdr', 'account manager', 'revenue', 'quota']
+  },
+  supply_logistics: {
+    pattern: /\b(supply chain|logistics|procurement|inventory|purchasing|buyer|warehouse manager|distribution|freight|shipping|transportation)\b/i,
+    requiredTokens: ['supply chain', 'logistics', 'procurement', 'inventory', 'purchasing', 'warehouse', 'distribution', 'freight']
+  },
+  education_instruction: {
+    pattern: /\b(teacher|teaching|instructor|curriculum|instructional design|professor|educator|academic|tutor|special education)\b/i,
+    requiredTokens: ['teacher', 'instructor', 'curriculum', 'instructional', 'professor', 'educator', 'academic', 'tutor', 'classroom']
+  },
+  science_laboratory: {
+    pattern: /\b(chemist|chemistry|biologist|biology|biochem|lab analyst|laboratory|assay|chromatography|hplc|molecular|scientist)\b/i,
+    requiredTokens: ['chemist', 'chemistry', 'biologist', 'laboratory', 'assay', 'scientist', 'researcher', 'molecular', 'chromatography']
+  }
+};
+
 /**
- * Strict Role & Category Relevance Gate
- * Evaluates both Title and Job Description to verify domain category congruence.
+ * Universal Strict Role & Category Relevance Gate
+ * Evaluates both Title and Job Description to verify domain category congruence for ANY career/industry.
  */
 function verifyRoleCategoryRelevance(jobTitle, jobDescription = '', targetTitles = []) {
   if (!jobTitle) return false;
   if (!Array.isArray(targetTitles) || targetTitles.length === 0) return true;
 
-  // 1. Direct title-level check
+  // 1. Direct title-level check via agnostic decomposition
   const isTitleRelevant = isJobRoleRelevant(jobTitle, targetTitles);
   if (!isTitleRelevant) {
     return false;
   }
 
-  // 2. If candidate targets Data / Analytics / BI / Reporting / SQL
-  const wantsDataAnalytics = targetTitles.some(t => /\b(data|bi\b|business intelligence|analytics?|power bi|reporting|sql|database|warehouse|etl)\b/i.test(t));
-  if (wantsDataAnalytics) {
-    const tLower = (jobTitle || '').toLowerCase();
-    const dLower = (jobDescription || '').toLowerCase();
-    const hasDataInTitle = /\b(data|bi\b|business intelligence|analytics?|power bi|reporting|sql|database|warehouse|etl|dbt|tableau|looker|developer)\b/i.test(tLower);
+  const tLower = (jobTitle || '').toLowerCase();
+  const dLower = (jobDescription || '').toLowerCase();
 
-    // If title has no technical data terms, verify JD contains data tokens
-    if (!hasDataInTitle && dLower) {
-      const hasDataInDesc = /\b(sql|power bi|tableau|database|data analysis|datasets?|reporting|etl|data modeling|business intelligence)\b/i.test(dLower);
-      if (!hasDataInDesc) return false;
+  // 2. Identify candidate's target disciplines from target titles
+  const candidateDisciplines = new Set();
+  for (const [discKey, discMeta] of Object.entries(UNIVERSAL_CAREER_TAXONOMY)) {
+    if (targetTitles.some(t => discMeta.pattern.test(t))) {
+      candidateDisciplines.add(discKey);
+    }
+  }
+
+  // If candidate's target titles belong to known professional disciplines:
+  if (candidateDisciplines.size > 0) {
+    // Check if the incoming job title belongs to an explicitly conflicting discipline
+    for (const [discKey, discMeta] of Object.entries(UNIVERSAL_CAREER_TAXONOMY)) {
+      if (!candidateDisciplines.has(discKey) && discMeta.pattern.test(tLower)) {
+        // Conflicting discipline found in title. Check if job also contains any candidate discipline tokens
+        const hasCandidateDisciplineInTitle = Array.from(candidateDisciplines).some(cd => 
+          UNIVERSAL_CAREER_TAXONOMY[cd].pattern.test(tLower)
+        );
+        if (!hasCandidateDisciplineInTitle) {
+          return false; // Cross-domain collision (e.g. Financial Analyst for Data candidate, or Software for Nurse)
+        }
+      }
+    }
+
+    // If job title is a generic functional noun (e.g. Analyst, Specialist, Consultant) without strong domain prefix:
+    const isGenericFunctionalTitle = /^(senior\s+|lead\s+|associate\s+|junior\s+)?(analyst|specialist|consultant|coordinator|manager|engineer|associate)$/i.test(tLower.trim());
+    if (isGenericFunctionalTitle && dLower) {
+      // Job description MUST mention at least one token from the candidate's target disciplines
+      const hasDisciplineInDesc = Array.from(candidateDisciplines).some(cd => {
+        const tokens = UNIVERSAL_CAREER_TAXONOMY[cd].requiredTokens;
+        return tokens.some(tok => dLower.includes(tok));
+      });
+      if (!hasDisciplineInDesc) {
+        return false;
+      }
     }
   }
 

@@ -238,19 +238,19 @@ function createExperienceCardElement(item = {}) {
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
       <div>
         <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Role / Job Title</label>
-        <input type="text" value="${escapeHtml(role)}" oninput="updateExpCardHeader(this); syncFormToJson();" class="exp-role w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none" placeholder="e.g. Senior Java Developer">
+        <input type="text" value="${escapeHtml(role)}" oninput="updateExpCardHeader(this); syncFormToJson();" class="exp-role w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none" placeholder="e.g. Registered Nurse / Financial Analyst / Data Analyst / Project Manager / Civil Engineer / Software Engineer">
       </div>
       <div>
         <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Company / Organization</label>
-        <input type="text" value="${escapeHtml(company)}" oninput="updateExpCardHeader(this); syncFormToJson();" class="exp-company w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none" placeholder="e.g. Northwind Digital Inc.">
+        <input type="text" value="${escapeHtml(company)}" oninput="updateExpCardHeader(this); syncFormToJson();" class="exp-company w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none" placeholder="e.g. Cleveland Clinic, Morgan Stanley, Siemens, Deloitte, Google, Pfizer">
       </div>
       <div>
         <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Project / Domain (Optional)</label>
-        <input type="text" value="${escapeHtml(project)}" oninput="updateExpCardHeader(this); syncFormToJson();" class="exp-project w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none" placeholder="e.g. Enterprise Analytics Platform">
+        <input type="text" value="${escapeHtml(project)}" oninput="updateExpCardHeader(this); syncFormToJson();" class="exp-project w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none" placeholder="e.g. Acute Patient Care, Portfolio Risk Modeling, Supply Chain Logistics, Infrastructure Bridge Design, Enterprise SaaS">
       </div>
       <div>
         <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Client Name (Optional)</label>
-        <input type="text" value="${escapeHtml(item.client || '')}" oninput="updateExpCardHeader(this); syncFormToJson();" class="exp-client w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none" placeholder="e.g. Global Tech Partners">
+        <input type="text" value="${escapeHtml(item.client || '')}" oninput="updateExpCardHeader(this); syncFormToJson();" class="exp-client w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none" placeholder="e.g. Ministry of Health, Global Financial Corp, Metro Transit, Retail Ventures, Tech Partners">
       </div>
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -264,12 +264,12 @@ function createExperienceCardElement(item = {}) {
       </div>
       <div>
         <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Location</label>
-        <input type="text" value="${escapeHtml(location)}" oninput="syncFormToJson();" class="exp-loc w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none" placeholder="e.g. Austin, TX (Hybrid)">
+        <input type="text" value="${escapeHtml(location)}" oninput="syncFormToJson();" class="exp-loc w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none" placeholder="e.g. New York, London, Toronto, Sydney, Berlin, Tokyo, Remote">
       </div>
     </div>
     <div>
       <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Key Responsibilities & Quantifiable Achievements (1 per line)</label>
-      <textarea rows="3" oninput="syncFormToJson();" class="exp-bullets w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] leading-relaxed placeholder:text-[#5F6B76] outline-none" placeholder="Led engineering of high-throughput payment microservices...&#10;Decreased P99 latency by 35% with Redis caching...">${escapeHtml(bullets)}</textarea>
+      <textarea rows="3" oninput="syncFormToJson();" class="exp-bullets w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] leading-relaxed placeholder:text-[#5F6B76] outline-none" placeholder="Led multi-disciplinary team initiatives delivering 25%+ efficiency gains...&#10;Managed cross-functional stakeholder operations and regulatory compliance...&#10;Delivered key milestones on time with measurable impact on quality and cost...">${escapeHtml(bullets)}</textarea>
     </div>
   `;
   return card;
@@ -349,16 +349,16 @@ function createProjectCardElement(item = {}) {
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
       <div>
         <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Project Name</label>
-        <input type="text" value="${escapeHtml(name)}" oninput="updateProjCardHeader(this); syncFormToJson();" class="proj-name w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none" placeholder="e.g. Job Tracker API">
+        <input type="text" value="${escapeHtml(name)}" oninput="updateProjCardHeader(this); syncFormToJson();" class="proj-name w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none" placeholder="e.g. Patient Triage System / Portfolio Risk Audit / Bridge Seismic Retrofit / E-Commerce Revamp / Renewable Microgrid">
       </div>
       <div>
-        <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Technologies Used (comma separated)</label>
-        <input type="text" value="${escapeHtml(tech)}" oninput="syncFormToJson();" class="proj-tech w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] font-mono outline-none" placeholder="e.g. Spring Boot, PostgreSQL, Kafka">
+        <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Technologies / Tools / Methods Used (comma separated)</label>
+        <input type="text" value="${escapeHtml(tech)}" oninput="syncFormToJson();" class="proj-tech w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] font-mono outline-none" placeholder="e.g. Epic EHR, Bloomberg Terminal, AutoCAD, Python, Google Analytics, Six Sigma">
       </div>
     </div>
     <div>
       <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Project Description & Architecture</label>
-      <textarea rows="2" oninput="syncFormToJson();" class="proj-desc w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] leading-relaxed outline-none" placeholder="Built microservices architecture supporting real-time indexation...">${escapeHtml(desc)}</textarea>
+      <textarea rows="2" oninput="syncFormToJson();" class="proj-desc w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] leading-relaxed outline-none" placeholder="Spearheaded key initiatives delivering measurable improvements in efficiency, quality, or risk reduction...">${escapeHtml(desc)}</textarea>
     </div>
   `;
   return card;
@@ -434,10 +434,10 @@ function createCertificationCardElement(item = {}) {
   card.innerHTML = `
     <div class="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2">
       <div>
-        <input type="text" value="${escapeHtml(name)}" oninput="syncFormToJson();" class="cert-name w-full px-2.5 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none" placeholder="Certificate / License Name">
+        <input type="text" value="${escapeHtml(name)}" oninput="syncFormToJson();" class="cert-name w-full px-2.5 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none" placeholder="Certificate / License Name (e.g. CPA, RN, PMP, AWS, PE, LEED)">
       </div>
       <div>
-        <input type="text" value="${escapeHtml(issuer)}" oninput="syncFormToJson();" class="cert-issuer w-full px-2.5 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none" placeholder="Issuer (e.g. AWS, Oracle, Google)">
+        <input type="text" value="${escapeHtml(issuer)}" oninput="syncFormToJson();" class="cert-issuer w-full px-2.5 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none" placeholder="Issuer (e.g. AICPA, State Nursing Board, PMI, AWS, NCEES, USGBC)">
       </div>
       <div>
         <input type="text" value="${escapeHtml(date)}" oninput="syncFormToJson();" class="cert-date w-full px-2.5 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] font-mono outline-none" placeholder="Date / Year (e.g. 2023)">
@@ -509,11 +509,11 @@ function createEducationCardElement(item = {}) {
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
       <div>
         <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Degree / Qualification</label>
-        <input type="text" value="${escapeHtml(degree)}" oninput="updateEduCardHeader(this); syncFormToJson();" class="edu-degree w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none" placeholder="e.g. B.S. in Computer Science">
+        <input type="text" value="${escapeHtml(degree)}" oninput="updateEduCardHeader(this); syncFormToJson();" class="edu-degree w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none" placeholder="e.g. B.S. in Nursing / B.S. in Mechanical Eng / B.A. in Finance / M.S. in CS / B.A. in Marketing">
       </div>
       <div>
         <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Institution / University</label>
-        <input type="text" value="${escapeHtml(institution)}" oninput="syncFormToJson();" class="edu-inst w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none" placeholder="e.g. Example State University">
+        <input type="text" value="${escapeHtml(institution)}" oninput="syncFormToJson();" class="edu-inst w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none" placeholder="e.g. Johns Hopkins, Oxford, Toronto, MIT, Sydney, Singapore">
       </div>
       <div>
         <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Dates / Year</label>

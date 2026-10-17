@@ -1084,7 +1084,7 @@
                 <div id="roles-badges-list" class="flex flex-wrap items-center gap-1.5"></div>
                 <input type="text" id="input-add-role"
                   class="flex-1 min-w-[170px] bg-transparent text-xs sm:text-sm text-[#E8E6E1] outline-none placeholder:text-[#5F6B76] px-1 py-0.5"
-                  placeholder="e.g. Data Analyst, Python Developer...">
+                  placeholder="e.g. Data Analyst, Financial Analyst, Registered Nurse, Digital Marketing Manager, Mechanical Engineer, Product Manager, Operations Specialist...">
               </div>
               <input type="hidden" id="cfg-roles" value="">
               <p class="text-[11px] text-[#9AA0A6] mt-1">Multi-board searches will look for these titles in priority
@@ -1537,14 +1537,14 @@
                   *</label>
                 <input type="text" id="cust-title"
                   class="w-full px-3.5 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs sm:text-sm text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none"
-                  placeholder="e.g. Senior Data Analyst">
+                  placeholder="e.g. Senior Data Analyst / Financial Controller / Registered Nurse / Project Manager / Civil Engineer / Marketing Specialist">
               </div>
               <div>
                 <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Company Name
                   *</label>
                 <input type="text" id="cust-company"
                   class="w-full px-3.5 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs sm:text-sm text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none"
-                  placeholder="e.g. Shopify">
+                  placeholder="e.g. Enterprise Global Corp, St. Jude Health, Apex Financial, Siemens, Shopify, Deloitte">
               </div>
             </div>
 
@@ -1553,7 +1553,7 @@
                 <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Location</label>
                 <input type="text" id="cust-location"
                   class="w-full px-3.5 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs sm:text-sm text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none"
-                  placeholder="Remote / Toronto, ON">
+                  placeholder="e.g. New York, Toronto, London, Berlin, Sydney, Singapore, Remote">
               </div>
               <div>
                 <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Job Link
@@ -1719,14 +1719,14 @@
                   City / Location</label>
                 <input type="text" id="prof-location" oninput="syncFormToJson()"
                   class="w-full px-3.5 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none"
-                  placeholder="e.g. Toronto, ON, Canada">
+                  placeholder="e.g. New York, Toronto, London, Berlin, Sydney, Singapore, Tokyo, Austin">
               </div>
               <div>
                 <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Work
                   Authorization / Status</label>
                 <input type="text" id="prof-status" oninput="syncFormToJson()"
                   class="w-full px-3.5 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none"
-                  placeholder="e.g. Permanent Resident of Canada, US Citizen">
+                  placeholder="e.g. US Citizen, Permanent Resident (Canada), EU Blue Card, UK Citizen, Open Work Permit">
               </div>
             </div>
 
@@ -1753,7 +1753,7 @@
                   Professional Title</label>
                 <input type="text" id="prof-current-role" oninput="syncFormToJson()"
                   class="w-full px-3.5 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none"
-                  placeholder="e.g. Senior Full Stack Developer">
+                  placeholder="e.g. Data Analyst / Financial Controller / Registered Nurse / Project Manager / Mechanical Engineer / Marketing Director">
               </div>
               <div>
                 <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Total Experience
@@ -1798,7 +1798,7 @@
                 <div class="relative flex-1">
                   <input type="text" id="prof-skill-input" onkeydown="handleProfileSkillKeyDown(event)"
                     class="w-full px-3.5 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs sm:text-sm text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none"
-                    placeholder="Type a skill (e.g. Python, SQL, React) and press Enter or comma...">
+                    placeholder="Type a skill (e.g. Python, Financial Modeling, Patient Care, SEO, CAD, Project Management, SQL) and press Enter...">
                 </div>
                 <button type="button" id="btn-add-prof-skill" onclick="addProfileSkillFromInput()"
                   class="px-3.5 py-2 text-xs font-semibold rounded-md bg-[#242830] hover:bg-[#2B3036] text-[#D9A441] border border-[#2B3036] hover:border-[#D9A441]/40 flex items-center gap-1.5 transition-colors cursor-pointer active:scale-[0.98]">
@@ -2083,14 +2083,14 @@
               *</label>
             <input type="text" id="rec-company"
               class="w-full px-3.5 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs sm:text-sm text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none"
-              placeholder="e.g. Google, Amazon, Shopify">
+              placeholder="e.g. Google, J.P. Morgan, Kaiser Permanente, Siemens, Unilever, Deloitte">
           </div>
           <div>
             <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">City / Region
               (Optional)</label>
             <input type="text" id="rec-city"
               class="w-full px-3.5 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs sm:text-sm text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none"
-              placeholder="e.g. Toronto, Vancouver, Remote">
+              placeholder="e.g. New York, London, Toronto, Berlin, Sydney, Singapore, Remote">
           </div>
           <div class="flex items-end">
             <button onclick="searchRecruiters()"
@@ -2920,20 +2920,29 @@
             <label class="block text-xs font-medium text-[#E8E6E1] mb-1.5">Target Job Roles (Add multiple)</label>
             <div id="wizard-roles-container"
               class="flex flex-wrap items-center gap-1.5 p-2 min-h-[42px] rounded-lg bg-[#181B20] border border-[#2B3036] focus-within:border-[#D9A441]">
-              <input type="text" id="wizard-role-input" placeholder="Type a job title and press Enter..."
+              <input type="text" id="wizard-role-input" placeholder="e.g. Data Analyst, Financial Analyst, Registered Nurse, Product Manager, Mechanical Engineer..."
                 class="flex-1 min-w-[160px] bg-transparent border-0 text-xs text-[#E8E6E1] focus:ring-0 focus:outline-none p-1">
             </div>
             <div class="flex items-center gap-1.5 flex-wrap mt-2">
               <span class="text-[11px] text-[#9AA0A6]">Quick suggestions:</span>
-              <button type="button" onclick="addWizardRole('Full Stack Developer')"
-                class="text-[11px] px-2 py-0.5 rounded bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] cursor-pointer">+
-                Full Stack Developer</button>
               <button type="button" onclick="addWizardRole('Software Engineer')"
                 class="text-[11px] px-2 py-0.5 rounded bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] cursor-pointer">+
                 Software Engineer</button>
-              <button type="button" onclick="addWizardRole('Frontend Developer')"
+              <button type="button" onclick="addWizardRole('Data Analyst')"
                 class="text-[11px] px-2 py-0.5 rounded bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] cursor-pointer">+
-                Frontend Developer</button>
+                Data Analyst</button>
+              <button type="button" onclick="addWizardRole('Financial Analyst')"
+                class="text-[11px] px-2 py-0.5 rounded bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] cursor-pointer">+
+                Financial Analyst</button>
+              <button type="button" onclick="addWizardRole('Registered Nurse')"
+                class="text-[11px] px-2 py-0.5 rounded bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] cursor-pointer">+
+                Registered Nurse</button>
+              <button type="button" onclick="addWizardRole('Project Manager')"
+                class="text-[11px] px-2 py-0.5 rounded bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] cursor-pointer">+
+                Project Manager</button>
+              <button type="button" onclick="addWizardRole('Marketing Specialist')"
+                class="text-[11px] px-2 py-0.5 rounded bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] cursor-pointer">+
+                Marketing Specialist</button>
             </div>
           </div>
 
