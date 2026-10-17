@@ -44,6 +44,11 @@ async function init() {
   if (typeof checkFirstTimeOnboarding === 'function') {
     checkFirstTimeOnboarding();
   }
+
+  // 4. Active Scan Lifecycle Check (seamlessly resume watcher if scan running on backend)
+  if (typeof checkScanStatus === 'function') {
+    checkScanStatus();
+  }
 }
 
 window.addEventListener('DOMContentLoaded', init);

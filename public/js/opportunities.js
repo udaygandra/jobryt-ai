@@ -303,7 +303,7 @@ function renderPendingJobs(jobs, isFilterZero = false) {
       const hasFullJd = Boolean(rawDesc && rawDesc.trim().length > 190);
 
       return `
-        <div class="app-card app-card-hover rounded-xl p-5 sm:p-6 transition-all border border-[#2B3036] hover:border-[#3D444D] bg-[#16191E] flex flex-col gap-4 group" id="job-card-${job.id}">
+        <div class="app-card app-card-hover job-card-stream-in rounded-xl p-5 sm:p-6 transition-all border border-[#2B3036] hover:border-[#3D444D] bg-[#16191E] flex flex-col gap-4 group" id="job-card-${job.id}">
           
           <!-- 1. Header: Avatar + Title & Meta (Left) | Match Score Badge (Right) -->
           <div class="flex items-start justify-between gap-4">
@@ -840,6 +840,24 @@ function renderOppPagination(totalItems, currentPage, totalPages, startIndex, en
 // ── Scan Diagnostics & Polling Controller ──────────────────────────────────────
 let scanPollTimer = null;
 let lastKnownQualifiedCount = 0;
+let isScanWatcherActive = false;
+
+function startActiveScanWatcher() {
+  isScanWatcherActive = true;
+  if (scanPollTimer) {
+    clearTimeout(scanPollTimer);
+    scanPollTimer = null;
+  }
+  checkScanStatus();
+}
+
+function stopActiveScanWatcher() {
+  isScanWatcherActive = false;
+  if (scanPollTimer) {
+    clearTimeout(scanPollTimer);
+    scanPollTimer = null;
+  }
+}
 
 function openScanModal() {
   const modal = document.getElementById('scan-modal');
@@ -851,7 +869,8 @@ function openScanModal() {
 function closeScanModal() {
   const modal = document.getElementById('scan-modal');
   if (modal) modal.classList.add('hidden');
-  if (scanPollTimer) {
+  // Decoupled modal closure: DO NOT stop polling if scan is running in background.
+  if (!isScanWatcherActive && scanPollTimer) {
     clearTimeout(scanPollTimer);
     scanPollTimer = null;
   }
@@ -877,6 +896,8 @@ async function checkScanStatus() {
   try {
     const res = await fetch('/api/pipeline/status');
     const data = await res.json();
+    const isRunning = data.status === 'running';
+
     renderScanDiagnostics(data);
 
     // Progressive Streaming Hydration: As crawler adapters stream in qualified jobs,
@@ -885,19 +906,34 @@ async function checkScanStatus() {
     if (currentQualified > lastKnownQualifiedCount) {
       lastKnownQualifiedCount = currentQualified;
       loadPendingJobs(true);
+      if (typeof loadStatus === 'function') loadStatus();
     }
 
-    if (data.status === 'running') {
+    if (isRunning) {
+      isScanWatcherActive = true;
       if (scanPollTimer) clearTimeout(scanPollTimer);
       scanPollTimer = setTimeout(checkScanStatus, 1000);
-    } else if (data.status === 'completed') {
-      // Final synchronization once completed
-      if (currentQualified !== (window.allLoadedPendingJobs && window.allLoadedPendingJobs.length)) {
+    } else {
+      const wasActive = isScanWatcherActive;
+      isScanWatcherActive = false;
+      if (scanPollTimer) {
+        clearTimeout(scanPollTimer);
+        scanPollTimer = null;
+      }
+
+      // Final synchronization once completed or if transitioning from active watcher
+      if (data.status === 'completed' || wasActive) {
         loadPendingJobs(true);
+        if (typeof loadStatus === 'function') loadStatus();
       }
     }
+    return data;
   } catch (e) {
     console.error('checkScanStatus error:', e);
+    if (isScanWatcherActive) {
+      if (scanPollTimer) clearTimeout(scanPollTimer);
+      scanPollTimer = setTimeout(checkScanStatus, 2000);
+    }
   }
 }
 
@@ -960,6 +996,7 @@ function renderScanDiagnostics(data) {
   if (banner) {
     if (isRunning) {
       banner.classList.remove('hidden');
+      banner.dataset.scanActive = 'true';
       if (bannerTitle) bannerTitle.textContent = 'Live Multi-Board Scan in Progress...';
       if (bannerChip) {
         bannerChip.className = 'px-2 py-0.5 rounded text-[10px] font-mono bg-[#D9A441]/20 text-[#D9A441] border border-[#D9A441]/30';
@@ -971,6 +1008,19 @@ function renderScanDiagnostics(data) {
       if (bannerQualCount) {
         bannerQualCount.textContent = (data.stats && data.stats.qualifiedCount) || 0;
       }
+    } else if (data.status === 'aborted' && banner.dataset.scanActive === 'true') {
+      banner.dataset.scanActive = 'false';
+      if (bannerTitle) bannerTitle.textContent = 'Scan Stopped';
+      if (bannerChip) {
+        bannerChip.className = 'px-2 py-0.5 rounded text-[10px] font-mono bg-rose-500/20 text-rose-400 border border-rose-500/30';
+        bannerChip.textContent = 'Stopped';
+      }
+      if (bannerSubtitle) {
+        bannerSubtitle.textContent = `Scan was manually stopped. Qualified opportunities saved so far: ${(data.stats && data.stats.qualifiedCount) || 0}.`;
+      }
+      setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 3500);
     } else if (banner.dataset.scanActive === 'true') {
       // Transition from running to completed
       banner.dataset.scanActive = 'false';
@@ -1206,37 +1256,51 @@ async function triggerPipelineScan() {
     `;
   }
 
-  try {
-    const res = await fetch('/api/pipeline/run', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({})
-    });
-    const data = await res.json();
+  // Reset baseline qualified count for delta tracking
+  lastKnownQualifiedCount = (window.allLoadedPendingJobs && window.allLoadedPendingJobs.length) || 0;
 
-    if (res.status === 422 || data.status === 'validation_failed') {
-      if (banner) banner.classList.add('hidden');
-      showScanValidationModal(data.validationErrors || []);
-      return;
-    }
+  // Immediately start persistent active scan watcher
+  startActiveScanWatcher();
 
-    if (res.status === 409 || data.status === 'already_running') {
-      // Scan already running concurrently - attach to stream
+  // Non-blocking trigger: Dispatch pipeline run in background without blocking UI thread
+  fetch('/api/pipeline/run', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({})
+  })
+    .then(async (res) => {
+      const data = await res.json().catch(() => ({}));
+
+      if (res.status === 422 || data.status === 'validation_failed') {
+        stopActiveScanWatcher();
+        if (banner) banner.classList.add('hidden');
+        if (headerScanBtn) {
+          headerScanBtn.classList.remove('opacity-90', 'cursor-wait');
+          headerScanBtn.innerHTML = `
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <span class="hidden sm:inline">Run Scan</span>
+            <span class="sm:hidden">Scan</span>
+          `;
+        }
+        showScanValidationModal(data.validationErrors || []);
+        return;
+      }
+
+      if (res.status === 409 || data.status === 'already_running') {
+        // Scan already running concurrently - attach to stream
+        checkScanStatus();
+        return;
+      }
+
+      // Re-check status on finish or concurrent response
       checkScanStatus();
-      return;
-    }
-
-    if (data.success) {
-      await checkScanStatus();
-      await loadStatus();
-      await loadPendingJobs(true);
-    } else {
-      await checkScanStatus();
-    }
-  } catch (e) {
-    console.error('triggerPipelineScan error:', e);
-    await checkScanStatus();
-  }
+    })
+    .catch((err) => {
+      console.error('triggerPipelineScan background dispatch error:', err);
+      checkScanStatus();
+    });
 }
 
 let packageModalEscapeHandler = null;
@@ -1560,6 +1624,8 @@ window.openScanModal = openScanModal;
 window.closeScanModal = closeScanModal;
 window.stopScan = stopScan;
 window.checkScanStatus = checkScanStatus;
+window.startActiveScanWatcher = startActiveScanWatcher;
+window.stopActiveScanWatcher = stopActiveScanWatcher;
 window.renderScanDiagnostics = renderScanDiagnostics;
 window.updateThresholdFilterButtons = updateThresholdFilterButtons;
 window.validateScanPreconditions = validateScanPreconditions;
