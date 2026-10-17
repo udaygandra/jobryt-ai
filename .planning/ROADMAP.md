@@ -436,12 +436,12 @@ updated: 2026-10-08T17:36:00Z
 ---
 
 ### Phase 43: Universal 60%+ Score Floor, Unified Score-Tier Filter Tabs, Human-Centric Scheduler & In-App LLM Provider Key Management
-**Status:** 📋 Ready for Execution (Milestone v1.2)
+**Status:** ✅ Complete (Milestone v1.2)
 **Objective:** Lock minimum match qualification to 60/100 and remove arbitrary score slider from Settings; synchronize score-tier filter tabs across Opportunities and My Applications (`ALL`, `85%+ Top`, `75%+ Strong`, `60%+ Qualified`); provide optimal job board scanning presets with dynamic candidate timezone detection; redesign the Automatic Scanning toggle switch with distinct active color and conditional visibility; and implement in-app LLM provider key management (Gemini, Claude, OpenAI) with live probe verification for non-technical users.
 
 **Plans:**
-- [ ] [Plan 43.1: Universal 60+ Score Floor & Settings Slider Removal](.planning/phases/43/43-PLAN.md)
-- [ ] [Plan 43.2: Score-Tier Filter Tabs in Opportunities & My Applications](.planning/phases/43/43-PLAN.md)
-- [ ] [Plan 43.3: Human-Centric Scheduler, Timezone Dropdown & Distinct Conditional Toggle](.planning/phases/43/43-PLAN.md)
-- [ ] [Plan 43.4: In-App LLM Provider API Key Management & Test Suite](.planning/phases/43/43-PLAN.md)
+- [x] [Plan 43.1: Universal 60+ Score Floor & Settings Slider Removal](.planning/phases/43/43-PLAN.md)
+- [x] [Plan 43.2: Score-Tier Filter Tabs in Opportunities & My Applications](.planning/phases/43/43-PLAN.md)
+- [x] [Plan 43.3: Human-Centric Scheduler, Timezone Dropdown & Distinct Conditional Toggle](.planning/phases/43/43-PLAN.md)
+- [x] [Plan 43.4: In-App LLM Provider API Key Management & Test Suite](.planning/phases/43/43-PLAN.md)
 
