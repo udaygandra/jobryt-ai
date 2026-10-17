@@ -1214,6 +1214,10 @@ async function loadSettings() {
 
     await renderSettingsBoards();
     await loadSchedulerSettings();
+
+    // Restore active sub-menu section
+    const activeSec = (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('activeSettingsSection')) || 'targeting';
+    switchSettingsSection(activeSec);
   } catch (e) {
     console.error('loadSettings error:', e);
   } finally {
@@ -1679,42 +1683,243 @@ async function restartTelegramBridge() {
   }
 }
 
-// ── Autonomous Background Cron Scheduler UI Handlers ───────────────────────
-// ── Autonomous Background Cron Scheduler UI Handlers ───────────────────────
+// ── Settings Sub-Menu Tabs Navigation ───────────────────────────────────────
+function switchSettingsSection(sectionId) {
+  const sections = ['targeting', 'boards', 'automation', 'ai', 'hygiene'];
+  if (!sections.includes(sectionId)) sectionId = 'targeting';
+
+  sections.forEach(sec => {
+    const el = document.getElementById(`settings-sec-${sec}`);
+    const tabBtn = document.getElementById(`tab-btn-${sec}`);
+
+    if (sec === sectionId) {
+      if (el) el.classList.remove('hidden');
+      if (tabBtn) {
+        tabBtn.classList.add('active', 'border-[#D9A441]', 'bg-[#242830]', 'text-[#E8E6E1]');
+        tabBtn.classList.remove('border-transparent', 'text-[#9AA0A6]');
+        tabBtn.setAttribute('aria-selected', 'true');
+      }
+    } else {
+      if (el) el.classList.add('hidden');
+      if (tabBtn) {
+        tabBtn.classList.remove('active', 'border-[#D9A441]', 'bg-[#242830]', 'text-[#E8E6E1]');
+        tabBtn.classList.add('border-transparent', 'text-[#9AA0A6]');
+        tabBtn.setAttribute('aria-selected', 'false');
+      }
+    }
+  });
+
+  try {
+    sessionStorage.setItem('activeSettingsSection', sectionId);
+  } catch (_) {}
+}
+window.switchSettingsSection = switchSettingsSection;
+
+// ── Autonomous Background Scanner & Multi-Time Daily Scheduler ──────────────
 const SCHEDULER_PRESETS = {
-  DAILY: { cron: '30 8 * * *', label: 'Daily Morning Sweep (8:30 AM)', desc: '⏰ Scanning: Daily morning sweep at 8:30 AM local' },
-  TWICE: { cron: '30 8,17 * * *', label: 'Morning & Evening (8:30 AM & 5:30 PM)', desc: '⏰ Scanning: Twice daily at 8:30 AM & 5:30 PM' },
-  '3X': { cron: '30 8,13,17 * * *', label: 'Workday Pulse (3x - 8:30 AM, 1 PM, 5:30 PM)', desc: '⏰ Scanning: 3x daily during active recruiter posting hours' },
-  '4H': { cron: '0 */4 * * *', label: 'Every 4 Hours', desc: '⏰ Scanning: Active search mode, every 4 hours' }
+  DAILY: {
+    cron: '30 8 * * *',
+    times: ['08:30'],
+    label: '1x Daily Morning (8:30 AM)',
+    desc: '⏰ Scanning: 1x daily morning sweep at 8:30 AM local'
+  },
+  TWICE: {
+    cron: '30 8,17 * * *',
+    times: ['08:30', '17:30'],
+    label: '2x Morning & Evening (8:30 AM & 5:30 PM)',
+    desc: '⏰ Scanning: 2x daily at 8:30 AM & 5:30 PM'
+  },
+  '3X': {
+    cron: '30 8,13,17 * * *',
+    times: ['08:30', '13:00', '17:30'],
+    label: '3x Workday Pulse (8:30 AM, 1 PM, 5:30 PM)',
+    desc: '⏰ Scanning: 3x daily during active recruiter posting hours'
+  },
+  '5X': {
+    cron: '30 8,11,14,17,20 * * *',
+    times: ['08:30', '11:30', '14:30', '17:30', '20:30'],
+    label: '5x Peak Coverage (Every 3-4 Hours)',
+    desc: '⏰ Scanning: 5x peak daily sweeps across 24h clock'
+  },
+  '4H': {
+    cron: '0 */4 * * *',
+    times: ['00:00', '04:00', '08:00', '12:00', '16:00'],
+    label: 'Every 4 Hours',
+    desc: '⏰ Scanning: Active search mode, every 4 hours'
+  },
+  CUSTOM: {
+    cron: '30 8 * * *',
+    times: ['08:30'],
+    label: 'Custom Daily Schedule',
+    desc: '⏰ Scanning: Custom daily schedule'
+  }
 };
 
 let currentSchedulerData = null;
+let currentCustomTimes = ['08:30'];
 
-function selectSchedulerPreset(preset) {
-  const cfg = SCHEDULER_PRESETS[preset] || SCHEDULER_PRESETS.DAILY;
-  const cronInput = document.getElementById('sched-cron-input');
-  const hiddenPreset = document.getElementById('sched-preset-select');
+function formatTimeAmPm(timeStr) {
+  if (!timeStr || typeof timeStr !== 'string' || !timeStr.includes(':')) return timeStr;
+  const [hStr, mStr] = timeStr.split(':');
+  let h = parseInt(hStr, 10);
+  const m = mStr.padStart(2, '0');
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12;
+  if (h === 0) h = 12;
+  return `${h}:${m} ${ampm}`;
+}
+window.formatTimeAmPm = formatTimeAmPm;
+
+function renderScheduleTimeSlots(timesArray) {
+  if (Array.isArray(timesArray) && timesArray.length > 0) {
+    currentCustomTimes = timesArray.slice(0, 5);
+  } else if (!currentCustomTimes || currentCustomTimes.length === 0) {
+    currentCustomTimes = ['08:30'];
+  }
+
+  const container = document.getElementById('sched-time-slots-container');
+  const badge = document.getElementById('sched-slots-count-badge');
+  const addBtn = document.getElementById('btn-add-time-slot');
   const humanSummary = document.getElementById('sched-human-summary');
 
-  if (hiddenPreset) hiddenPreset.value = preset;
-  if (cronInput) cronInput.value = cfg.cron;
-  if (humanSummary) humanSummary.innerText = cfg.desc;
+  if (badge) {
+    badge.innerText = `${currentCustomTimes.length} of 5 Slots Active`;
+  }
 
-  // Highlight active preset card
+  if (addBtn) {
+    if (currentCustomTimes.length >= 5) {
+      addBtn.disabled = true;
+      addBtn.classList.add('opacity-40', 'cursor-not-allowed');
+      addBtn.classList.remove('cursor-pointer', 'active:scale-95');
+      addBtn.innerHTML = `<span>Max 5 Slots Reached</span>`;
+    } else {
+      addBtn.disabled = false;
+      addBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+      addBtn.classList.add('cursor-pointer', 'active:scale-95');
+      addBtn.innerHTML = `<span>+ Add Scan Time</span>`;
+    }
+  }
+
+  if (container) {
+    container.innerHTML = currentCustomTimes.map((t, idx) => {
+      return `
+        <div class="sched-time-slot p-2.5 rounded-lg bg-[#16191E] border border-[#2B3036] flex items-center justify-between gap-2 transition-all" data-slot-index="${idx}">
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between text-[10px] font-mono text-[#9AA0A6] mb-1">
+              <span class="font-semibold text-[#D9A441]">Scan ${idx + 1}</span>
+              <span class="text-[#5FA8A0] font-semibold">${formatTimeAmPm(t)}</span>
+            </div>
+            <input type="time" value="${t}" onchange="onScheduleTimeSlotChange(${idx}, this.value)"
+              class="sched-time-input w-full px-2 py-1 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs font-mono text-[#E8E6E1] outline-none">
+          </div>
+          ${currentCustomTimes.length > 1 ? `
+            <button type="button" onclick="removeScheduleTimeSlot(${idx})"
+              class="w-6 h-6 rounded flex items-center justify-center text-[#9AA0A6] hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0 cursor-pointer text-xs"
+              title="Remove this scan time">✕</button>
+          ` : ''}
+        </div>
+      `;
+    }).join('');
+  }
+
+  // Update summary text
+  if (humanSummary) {
+    const formattedList = currentCustomTimes.map(formatTimeAmPm).join(', ');
+    const count = currentCustomTimes.length;
+    humanSummary.innerText = `⏰ Scanning: ${count} time${count > 1 ? 's' : ''} daily (${formattedList})`;
+  }
+
+  updateCronFromCustomTimes();
+}
+window.renderScheduleTimeSlots = renderScheduleTimeSlots;
+
+function addScheduleTimeSlot() {
+  if (currentCustomTimes.length >= 5) {
+    if (typeof showToast === 'function') showToast('Maximum 5 scan times reached per day.');
+    return;
+  }
+  const lastTime = currentCustomTimes[currentCustomTimes.length - 1] || '08:30';
+  const [hStr] = lastTime.split(':');
+  let nextHour = (parseInt(hStr, 10) + 4) % 24;
+  let nextHourStr = String(nextHour).padStart(2, '0') + ':00';
+  while (currentCustomTimes.includes(nextHourStr)) {
+    nextHour = (nextHour + 1) % 24;
+    nextHourStr = String(nextHour).padStart(2, '0') + ':00';
+  }
+  currentCustomTimes.push(nextHourStr);
+  currentCustomTimes.sort();
+
+  highlightActivePresetCard(null);
+  renderScheduleTimeSlots(currentCustomTimes);
+}
+window.addScheduleTimeSlot = addScheduleTimeSlot;
+
+function removeScheduleTimeSlot(index) {
+  if (currentCustomTimes.length <= 1) {
+    if (typeof showToast === 'function') showToast('At least 1 scan time is required.');
+    return;
+  }
+  currentCustomTimes.splice(index, 1);
+  highlightActivePresetCard(null);
+  renderScheduleTimeSlots(currentCustomTimes);
+}
+window.removeScheduleTimeSlot = removeScheduleTimeSlot;
+
+function onScheduleTimeSlotChange(index, value) {
+  if (!value || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return;
+  currentCustomTimes[index] = value;
+  currentCustomTimes.sort();
+  highlightActivePresetCard(null);
+  renderScheduleTimeSlots(currentCustomTimes);
+}
+window.onScheduleTimeSlotChange = onScheduleTimeSlotChange;
+
+function updateCronFromCustomTimes() {
+  const cronInput = document.getElementById('sched-cron-input');
+  if (!cronInput || !currentCustomTimes || currentCustomTimes.length === 0) return;
+
+  const minutes = [...new Set(currentCustomTimes.map(t => parseInt(t.split(':')[1], 10)))];
+  const hours = [...new Set(currentCustomTimes.map(t => parseInt(t.split(':')[0], 10)))].sort((a, b) => a - b);
+
+  if (minutes.length === 1) {
+    cronInput.value = `${minutes[0]} ${hours.join(',')} * * *`;
+  } else {
+    cronInput.value = `${minutes.join(',')} ${hours.join(',')} * * *`;
+  }
+}
+
+function highlightActivePresetCard(preset) {
   document.querySelectorAll('.sched-preset-card').forEach(card => {
     card.classList.remove('border-[#D9A441]', 'ring-1', 'ring-[#D9A441]/30');
     card.classList.add('border-[#2B3036]');
   });
-  const activeCard = document.getElementById(`sched-card-${preset}`);
-  if (activeCard) {
-    activeCard.classList.remove('border-[#2B3036]');
-    activeCard.classList.add('border-[#D9A441]', 'ring-1', 'ring-[#D9A441]/30');
+  if (preset) {
+    const activeCard = document.getElementById(`sched-card-${preset}`);
+    if (activeCard) {
+      activeCard.classList.remove('border-[#2B3036]');
+      activeCard.classList.add('border-[#D9A441]', 'ring-1', 'ring-[#D9A441]/30');
+    }
   }
+}
+
+function selectSchedulerPreset(preset) {
+  const cfg = SCHEDULER_PRESETS[preset] || SCHEDULER_PRESETS.DAILY;
+  const hiddenPreset = document.getElementById('sched-preset-select');
+  if (hiddenPreset) hiddenPreset.value = preset;
+
+  if (cfg.times) {
+    currentCustomTimes = [...cfg.times];
+  }
+
+  highlightActivePresetCard(preset);
+  renderScheduleTimeSlots(currentCustomTimes);
 }
 window.selectSchedulerPreset = selectSchedulerPreset;
 
 function onSchedulerToggleChange() {
   const toggle = document.getElementById('sched-enabled');
+  const track = document.getElementById('sched-toggle-track');
+  const thumb = document.getElementById('sched-toggle-thumb');
   const badge = document.getElementById('sched-badge-status');
   const label = document.getElementById('sched-enabled-label');
   const configPanel = document.getElementById('scheduler-config-panel');
@@ -1723,6 +1928,21 @@ function onSchedulerToggleChange() {
 
   const isEnabled = toggle.checked;
   if (label) label.innerText = isEnabled ? 'Automatic Scanning Active' : 'Automatic Scanning Paused';
+
+  if (track && thumb) {
+    if (isEnabled) {
+      track.classList.remove('sched-track-inactive');
+      track.classList.add('sched-track-active');
+      thumb.classList.remove('translate-x-0');
+      thumb.classList.add('translate-x-5');
+    } else {
+      track.classList.remove('sched-track-active');
+      track.classList.add('sched-track-inactive');
+      thumb.classList.remove('translate-x-5');
+      thumb.classList.add('translate-x-0');
+    }
+  }
+
   if (badge) {
     if (isEnabled) {
       badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25';
@@ -1733,7 +1953,6 @@ function onSchedulerToggleChange() {
     }
   }
 
-  // Conditional visibility: hide configs when toggle is off, show notice
   if (configPanel) {
     if (isEnabled) {
       configPanel.classList.remove('hidden');
@@ -1802,19 +2021,28 @@ async function loadSchedulerSettings() {
       cronInput.value = data.schedule;
     }
 
+    if (Array.isArray(data.custom_times) && data.custom_times.length > 0) {
+      currentCustomTimes = [...data.custom_times];
+    } else if (data.preset && SCHEDULER_PRESETS[data.preset]?.times) {
+      currentCustomTimes = [...SCHEDULER_PRESETS[data.preset].times];
+    } else {
+      currentCustomTimes = ['08:30'];
+    }
+
     let activePreset = data.preset || 'DAILY';
     if (data.schedule === '30 8,17 * * *' || data.schedule === '0 9,17 * * *') {
       activePreset = 'TWICE';
     } else if (data.schedule === '30 8,13,17 * * *' || data.schedule === '0 8,13,18 * * *') {
       activePreset = '3X';
-    } else if (data.schedule === '0 */4 * * *') {
-      activePreset = '4H';
+    } else if (data.schedule === '30 8,11,14,17,20 * * *') {
+      activePreset = '5X';
     } else if (data.schedule === '30 8 * * *' || data.schedule === '0 9 * * *') {
       activePreset = 'DAILY';
     }
-    selectSchedulerPreset(activePreset);
+    highlightActivePresetCard(activePreset);
+    renderScheduleTimeSlots(currentCustomTimes);
 
-    // Apply visibility state
+    // Apply visibility state & toggle pill styling
     onSchedulerToggleChange();
 
     if (lastRunLabel) {
@@ -1847,6 +2075,7 @@ async function saveSchedulerSettings() {
   const presetSelect = document.getElementById('sched-preset-select');
   const cronInput = document.getElementById('sched-cron-input');
   const tzSelect = document.getElementById('sched-timezone');
+  const humanSummary = document.getElementById('sched-human-summary');
   const presetKey = presetSelect ? presetSelect.value : 'DAILY';
   const presetInfo = SCHEDULER_PRESETS[presetKey] || SCHEDULER_PRESETS.DAILY;
 
@@ -1854,8 +2083,9 @@ async function saveSchedulerSettings() {
     enabled: toggle ? toggle.checked : true,
     preset: presetKey,
     schedule: cronInput ? cronInput.value.trim() : presetInfo.cron,
-    description: presetInfo.label,
-    timezone: tzSelect ? tzSelect.value : 'AUTO'
+    description: humanSummary ? humanSummary.innerText.replace('⏰ Scanning: ', '') : presetInfo.label,
+    timezone: tzSelect ? tzSelect.value : 'AUTO',
+    custom_times: currentCustomTimes
   };
 
   if (btn) {

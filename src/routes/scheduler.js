@@ -8,13 +8,14 @@ const router = express.Router();
 const cron = require('node-cron');
 const settingsHelper = require('../../scripts/core/settings-helper');
 
-let activeCronJob = null;
+let activeCronJobs = [];
 let pipelineScanHandler = null;
 
 const schedulerState = {
   enabled: true,
   preset: 'DAILY',
   schedule: '30 8 * * *',
+  custom_times: ['08:30'],
   description: 'Daily Morning Sweep (8:30 AM)',
   timezone: 'AUTO',
   isRunning: false,
@@ -40,19 +41,38 @@ function getEffectiveTimezone() {
   }
 }
 
-function applyCronSchedule() {
-  if (activeCronJob) {
-    activeCronJob.stop();
-    activeCronJob = null;
-  }
-
-  if (!schedulerState.enabled || !schedulerState.schedule) {
-    console.log('⏰ [Scheduler] Background Cron is currently DISABLED.');
+async function runScheduledScan(triggerLabel, effectiveTz) {
+  if (schedulerState.isRunning) {
+    console.log('⏰ [Scheduler] Previous scan still running, skipping tick.');
     return;
   }
+  schedulerState.isRunning = true;
+  schedulerState.lastRun = new Date().toISOString();
+  console.log(`⏰ [Scheduler] Running automated background scan (${triggerLabel}) [Timezone: ${effectiveTz}]...`);
+  try {
+    if (typeof pipelineScanHandler === 'function') {
+      const result = await pipelineScanHandler({ source: 'cron' });
+      schedulerState.lastRunStatus = 'success';
+      schedulerState.lastRunQualifiedCount = result.stats?.qualifiedCount || 0;
+      console.log(`✅ [Scheduler] Scan complete. Found ${schedulerState.lastRunQualifiedCount} qualified opportunities.`);
+    }
+  } catch (err) {
+    schedulerState.lastRunStatus = `error: ${err.message}`;
+    console.error('❌ [Scheduler] Scan failed:', err.message);
+  } finally {
+    schedulerState.isRunning = false;
+  }
+}
 
-  if (!cron.validate(schedulerState.schedule)) {
-    console.error(`❌ [Scheduler] Invalid cron expression: "${schedulerState.schedule}"`);
+function applyCronSchedule() {
+  // Clear any existing registered cron jobs
+  activeCronJobs.forEach(job => {
+    try { job.stop(); } catch (_) {}
+  });
+  activeCronJobs = [];
+
+  if (!schedulerState.enabled) {
+    console.log('⏰ [Scheduler] Background Cron is currently DISABLED.');
     return;
   }
 
@@ -62,30 +82,40 @@ function applyCronSchedule() {
     cronOptions.timezone = effectiveTz;
   }
 
-  activeCronJob = cron.schedule(schedulerState.schedule, async () => {
-    if (schedulerState.isRunning) {
-      console.log('⏰ [Scheduler] Previous scan still running, skipping tick.');
+  // If custom times are specified, schedule a job for each custom time (up to 5 times/day)
+  if (Array.isArray(schedulerState.custom_times) && schedulerState.custom_times.length > 0) {
+    const validTimes = schedulerState.custom_times
+      .filter(t => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t.trim()))
+      .slice(0, 5);
+
+    if (validTimes.length > 0) {
+      validTimes.forEach(t => {
+        const [hhStr, mmStr] = t.split(':');
+        const hh = parseInt(hhStr, 10);
+        const mm = parseInt(mmStr, 10);
+        const cronExpr = `${mm} ${hh} * * *`;
+        if (cron.validate(cronExpr)) {
+          const job = cron.schedule(cronExpr, () => {
+            runScheduledScan(`${t} (${cronExpr})`, effectiveTz);
+          }, cronOptions);
+          activeCronJobs.push(job);
+        }
+      });
+      console.log(`⏰ [Scheduler] Active daily scan times [${validTimes.join(', ')}] (${activeCronJobs.length} jobs) [TZ: ${effectiveTz}]`);
       return;
     }
-    schedulerState.isRunning = true;
-    schedulerState.lastRun = new Date().toISOString();
-    console.log(`⏰ [Scheduler] Running automated background scan (${schedulerState.schedule}) [Timezone: ${effectiveTz}]...`);
-    try {
-      if (typeof pipelineScanHandler === 'function') {
-        const result = await pipelineScanHandler({ source: 'cron' });
-        schedulerState.lastRunStatus = 'success';
-        schedulerState.lastRunQualifiedCount = result.stats?.qualifiedCount || 0;
-        console.log(`✅ [Scheduler] Scan complete. Found ${schedulerState.lastRunQualifiedCount} qualified opportunities.`);
-      }
-    } catch (err) {
-      schedulerState.lastRunStatus = `error: ${err.message}`;
-      console.error('❌ [Scheduler] Scan failed:', err.message);
-    } finally {
-      schedulerState.isRunning = false;
-    }
-  }, cronOptions);
+  }
 
-  console.log(`⏰ [Scheduler] Background Cron active: "${schedulerState.schedule}" (${schedulerState.description}) [TZ: ${effectiveTz}]`);
+  // Fallback to raw cron schedule expression
+  if (schedulerState.schedule && cron.validate(schedulerState.schedule)) {
+    const job = cron.schedule(schedulerState.schedule, () => {
+      runScheduledScan(schedulerState.schedule, effectiveTz);
+    }, cronOptions);
+    activeCronJobs.push(job);
+    console.log(`⏰ [Scheduler] Background Cron active: "${schedulerState.schedule}" (${schedulerState.description}) [TZ: ${effectiveTz}]`);
+  } else {
+    console.error(`❌ [Scheduler] Invalid cron expression: "${schedulerState.schedule}"`);
+  }
 }
 
 function initCronScheduler(scanFn) {
@@ -99,12 +129,14 @@ function initCronScheduler(scanFn) {
     const description = settings.cron_description || 'Daily Morning Sweep (8:30 AM)';
     const preset = settings.cron_preset || 'DAILY';
     const timezone = settings.timezone || 'AUTO';
+    const custom_times = Array.isArray(settings.custom_times) ? settings.custom_times : ['08:30'];
 
     schedulerState.enabled = isEnabled;
     schedulerState.schedule = schedule;
     schedulerState.description = description;
     schedulerState.preset = preset;
     schedulerState.timezone = timezone;
+    schedulerState.custom_times = custom_times;
 
     applyCronSchedule();
   } catch (err) {
@@ -124,9 +156,18 @@ router.get('/', (req, res) => {
 // POST /api/scheduler
 router.post('/', (req, res) => {
   try {
-    const { enabled, preset, schedule, description, timezone } = req.body;
+    const { enabled, preset, schedule, description, timezone, custom_times } = req.body;
     if (schedule && !cron.validate(schedule)) {
       return res.status(400).json({ error: `Invalid cron expression format: ${schedule}` });
+    }
+
+    let sanitizedTimes = schedulerState.custom_times;
+    if (Array.isArray(custom_times)) {
+      sanitizedTimes = custom_times
+        .filter(t => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t.trim()))
+        .map(t => t.trim())
+        .slice(0, 5);
+      if (sanitizedTimes.length === 0) sanitizedTimes = ['08:30'];
     }
 
     const updated = settingsHelper.updateSettings({
@@ -134,7 +175,8 @@ router.post('/', (req, res) => {
       cron_schedule: schedule || schedulerState.schedule,
       cron_description: description || schedulerState.description,
       cron_preset: preset || schedulerState.preset,
-      timezone: timezone || schedulerState.timezone || 'AUTO'
+      timezone: timezone || schedulerState.timezone || 'AUTO',
+      custom_times: sanitizedTimes
     });
 
     schedulerState.enabled = updated.cron_enabled;
@@ -142,6 +184,7 @@ router.post('/', (req, res) => {
     schedulerState.description = updated.cron_description;
     schedulerState.preset = updated.cron_preset;
     schedulerState.timezone = updated.timezone || 'AUTO';
+    schedulerState.custom_times = updated.custom_times || sanitizedTimes;
 
     applyCronSchedule();
 

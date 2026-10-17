@@ -1060,550 +1060,617 @@
           </div>
         </div>
 
-        <!-- Form Grid -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-6">
+        <!-- ── Settings Segregated Sub-Menu Tabs Navigation Bar ────────────── -->
+        <div class="flex items-center gap-2 border-b border-[#2B3036] pb-3 pt-4 overflow-x-auto scrollbar-none" id="settings-subtabs-nav" role="tablist">
+          <button type="button" role="tab" aria-selected="true" onclick="switchSettingsSection('targeting')" id="tab-btn-targeting"
+            class="settings-subtab active px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer border border-[#D9A441] bg-[#242830] text-[#E8E6E1] shrink-0 shadow-xs">
+            <span>🎯</span>
+            <span>Targeting & Location</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" onclick="switchSettingsSection('boards')" id="tab-btn-boards"
+            class="settings-subtab px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer border border-transparent text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#1C1F24] shrink-0">
+            <span>🌐</span>
+            <span>Job Boards Ingestion</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" onclick="switchSettingsSection('automation')" id="tab-btn-automation"
+            class="settings-subtab px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer border border-transparent text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#1C1F24] shrink-0">
+            <span>⏰</span>
+            <span>Background Automation</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" onclick="switchSettingsSection('ai')" id="tab-btn-ai"
+            class="settings-subtab px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer border border-transparent text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#1C1F24] shrink-0">
+            <span>🧠</span>
+            <span>AI Evaluation Engine</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" onclick="switchSettingsSection('hygiene')" id="tab-btn-hygiene"
+            class="settings-subtab px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer border border-transparent text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#1C1F24] shrink-0">
+            <span>🛠️</span>
+            <span>Pipeline Hygiene & Reset</span>
+          </button>
+        </div>
 
-          <!-- Column 1: Search Parameters -->
-          <div class="space-y-5">
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-[#E8E6E1] border-b border-[#2B3036] pb-2">
-              Search & Targeting Preferences</h3>
-
-            <!-- Target Job Titles (Multi-tag with Enter) -->
-            <div>
-              <div class="flex items-center justify-between mb-1.5">
-                <label
-                  class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] flex items-center gap-1.5">
-                  <span>Target Job Roles</span>
-                  <span id="settings-roles-count-label" class="text-[10px] font-mono text-[#5FA8A0]">(0/10)</span>
-                </label>
-                <span class="text-[10px] text-[#5FA8A0] font-mono">Type and press Enter</span>
-              </div>
-
-              <div id="roles-tags-container"
-                class="flex flex-wrap items-center gap-1.5 p-2 rounded-md bg-[#111317] border border-[#2B3036] focus-within:border-[#D9A441] min-h-[44px]">
-                <div id="roles-badges-list" class="flex flex-wrap items-center gap-1.5"></div>
-                <input type="text" id="input-add-role"
-                  class="flex-1 min-w-[170px] bg-transparent text-xs sm:text-sm text-[#E8E6E1] outline-none placeholder:text-[#5F6B76] px-1 py-0.5"
-                  placeholder="e.g. Data Analyst, Financial Analyst, Registered Nurse, Digital Marketing Manager, Mechanical Engineer, Product Manager, Operations Specialist...">
-              </div>
-              <input type="hidden" id="cfg-roles" value="">
-              <p class="text-[11px] text-[#9AA0A6] mt-1">Multi-board searches will look for these titles in priority
-                order. Press <b>Enter</b> to add each role.</p>
-            </div>
-
-            <!-- Step 1: Target Country & Scope -->
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between">
-                <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6]">
-                  Step 1: Select Target Country / Scope
-                </label>
-                <span id="settings-country-status" class="text-[10px] text-[#D9A441] font-mono">Select country
-                  first</span>
-              </div>
-              <select id="cfg-scope" onchange="onCountryScopeChange()"
-                class="w-full px-3 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs sm:text-sm text-[#E8E6E1] outline-none">
-                <option value="">-- Choose Country to Enable Cities --</option>
-                <option value="AUTO">🤖 AUTO (Detect from master profile)</option>
-                <option value="US">🇺🇸 United States</option>
-                <option value="GB">🇬🇧 United Kingdom</option>
-                <option value="CA">🇨🇦 Canada</option>
-                <option value="DE">🇩🇪 Germany (DACH)</option>
-                <option value="AU">🇦🇺 Australia</option>
-                <option value="FR">🇫🇷 France</option>
-                <option value="IN">🇮🇳 India</option>
-                <option value="NL">🇳🇱 Netherlands</option>
-                <option value="AE">🇦🇪 UAE & Gulf (Middle East)</option>
-                <option value="SG">🇸🇬 Singapore</option>
-                <option value="JP">🇯🇵 Japan</option>
-                <option value="BR">🇧🇷 Brazil</option>
-                <option value="IT">🇮🇹 Italy</option>
-                <option value="PL">🇵🇱 Poland</option>
-                <option value="ZA">🇿🇦 South Africa</option>
-                <option value="AT">🇦🇹 Austria</option>
-                <option value="NZ">🇳🇿 New Zealand</option>
-                <option value="MX">🇲🇽 Mexico</option>
-                <option value="US_CA">🌎 North America (USA & Canada)</option>
-                <option value="GLOBAL">🌐 Worldwide / Global Remote</option>
-              </select>
-              <p class="text-[11px] text-[#9AA0A6]">Country market controls regional job boards and filters the
-                available cities list below.</p>
-            </div>
-
-            <!-- Step 2: Target Cities (Strictly within selected country) -->
-            <div class="relative space-y-1.5" id="location-combobox-wrapper">
-              <div class="flex items-center justify-between">
-                <label
-                  class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] flex items-center gap-1.5">
-                  <span>Step 2: Target Cities</span>
-                  <span id="settings-cities-count-label" class="text-[10px] font-mono text-[#5FA8A0]">(0/5)</span>
-                </label>
-                <span id="settings-cities-badge" class="text-[10px] text-[#9AA0A6] font-mono">Waiting for country
-                  selection</span>
-              </div>
-
-              <div id="locations-tags-container"
-                class="flex flex-wrap items-center gap-1.5 p-2 rounded-md bg-[#111317] border border-[#2B3036] focus-within:border-[#D9A441] min-h-[44px] transition-colors relative">
-                <div id="locations-badges-list" class="flex flex-wrap items-center gap-1.5"></div>
-                <div class="flex-1 min-w-[200px] relative">
-                  <input type="text" id="input-add-location" autocomplete="off" role="combobox" aria-autocomplete="list"
-                    aria-expanded="false" aria-controls="location-combobox-dropdown" disabled
-                    class="w-full bg-transparent text-xs sm:text-sm text-[#E8E6E1] outline-none placeholder:text-[#5F6B76] px-1 py-0.5 disabled:opacity-50 disabled:cursor-not-allowed"
-                    placeholder="Select a country above to enable city search...">
-                </div>
-              </div>
-
-              <!-- Floating Combobox Dropdown -->
-              <div id="location-combobox-dropdown" role="listbox"
-                class="hidden absolute left-0 right-0 top-full mt-1 rounded-lg bg-[#1C1F24] border border-[#2B3036] shadow-2xl z-50 overflow-hidden max-h-72 overflow-y-auto">
-                <!-- Dropdown items rendered dynamically -->
-              </div>
-
-              <div id="settings-location-suggestions" class="flex items-center gap-1.5 flex-wrap mt-2">
-                <!-- Dynamically populated based on chosen country scope -->
-              </div>
-              <input type="hidden" id="cfg-locations" value="">
-              <p class="text-[11px] text-[#9AA0A6]">Only cities matching your selected country are suggested. Press
-                <b>Enter</b> to add.</p>
-            </div>
-
-            <!-- Workplace Arrangement -->
-            <div>
-              <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1.5">Workplace
-                Arrangement</label>
-              <select id="cfg-worktype"
-                class="w-full px-3 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs sm:text-sm text-[#E8E6E1] outline-none">
-                <option value="Open to All">Open to All (Remote/Hybrid/Onsite)</option>
-                <option value="Remote Only">Remote Only</option>
-                <option value="Hybrid & Remote">Hybrid & Remote</option>
-                <option value="Hybrid Only">Hybrid Only</option>
-                <option value="Onsite Only">Onsite Only</option>
-              </select>
-            </div>
-
-            <!-- Commute Radius (FB Marketplace Style: 0-100 km, default 25 km) -->
-            <div class="pt-1">
-              <div class="flex items-center justify-between mb-1.5">
-                <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6]">
-                  Commute Radius (Onsite / Hybrid)
-                </label>
-                <span
-                  class="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-bold bg-[#D9A441]/10 text-[#D9A441] border border-[#D9A441]/30">
-                  <span id="lbl-radius">25</span>&nbsp;km
-                </span>
-              </div>
-              <div class="relative w-full">
-                <input type="range" id="cfg-radius" min="0" max="100" step="5" value="25"
-                  oninput="document.getElementById('lbl-radius').innerText = this.value"
-                  class="w-full h-2 bg-[#242830] rounded-lg appearance-none cursor-pointer accent-[#D9A441] m-0 block">
-                <!-- Precision-anchored percentage tick marks & labels matching 0, 25, 50, 100 on linear slider -->
-                <div class="relative w-full h-5 text-[10px] text-[#9AA0A6] mt-1.5 font-mono select-none">
-                  <span class="absolute left-0 text-left">0 km (City Only)</span>
-                  <span class="absolute left-1/4 -translate-x-1/2 text-center text-[#D9A441] font-semibold">25 km (Default)</span>
-                  <span class="absolute left-1/2 -translate-x-1/2 text-center">50 km</span>
-                  <span class="absolute right-0 text-right">100 km</span>
-                </div>
-              </div>
-              <p class="text-[11px] text-[#9AA0A6] mt-1.5">
-                Radial gradient scoring: 90-100% within 20% radius, 80-90% within 50%, 70-80% up to radius limit.
-              </p>
-            </div>
-
-            <!-- Scoring Threshold & Freshness Window -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-              <div class="p-3 rounded-lg bg-[#111317] border border-[#2B3036] flex items-center justify-between">
-                <div>
-                  <div class="text-xs font-semibold text-[#E8E6E1]">Minimum Match Threshold</div>
-                  <div class="text-[11px] text-[#9AA0A6] mt-0.5">Fixed floor for verified opportunities</div>
-                </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <span class="px-2.5 py-1 rounded bg-[#D9A441]/10 text-[#D9A441] border border-[#D9A441]/30 font-mono font-bold text-xs flex items-center gap-1">
-                    <svg class="w-3.5 h-3.5 text-[#D9A441]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                    60+ Qualified
-                  </span>
-                  <input type="hidden" id="cfg-score" value="60">
-                </div>
-              </div>
-
-              <div>
-                <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1.5">Freshness
-                  Window</label>
-                <select id="cfg-freshness"
-                  class="w-full px-3 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs sm:text-sm text-[#E8E6E1] outline-none">
-                  <option value="24">Last 24 Hours</option>
-                  <option value="48">Last 48 Hours</option>
-                  <option value="72">Last 72 Hours (3 Days)</option>
-                  <option value="168">Last 7 Days</option>
-                  <option value="0">All Time (No Freshness Limit)</option>
-                </select>
-              </div>
-            </div>
-
+        <!-- ── SUB-MENU 1: Targeting & Location Preferences ─────────────────── -->
+        <div id="settings-sec-targeting" class="settings-section space-y-6 mt-6">
+          <div class="border-b border-[#2B3036] pb-2">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-[#E8E6E1]">
+              Search & Targeting Preferences
+            </h3>
+            <p class="text-[11px] text-[#9AA0A6] mt-0.5">
+              Specify your target job roles, country market, cities, workplace arrangement, and freshness filter.
+            </p>
           </div>
 
-          <!-- Column 2: Job Boards & Environment Keys -->
-          <div class="space-y-5">
-            <div class="flex items-center justify-between border-b border-[#2B3036] pb-2">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Left Column: Job Roles & Location Selection -->
+            <div class="space-y-5">
+              <!-- Target Job Titles (Multi-tag with Enter) -->
               <div>
-                <h3 class="text-xs font-semibold uppercase tracking-wider text-[#E8E6E1]">
-                  Active Job Boards Ingestion (Free & Open Feeds)
-                </h3>
-                <span id="boards-filter-badge" class="text-[10px] text-[#D9A441] font-mono">Filtering for: Selected
-                  Country</span>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] flex items-center gap-1.5">
+                    <span>Target Job Roles</span>
+                    <span id="settings-roles-count-label" class="text-[10px] font-mono text-[#5FA8A0]">(0/10)</span>
+                  </label>
+                  <span class="text-[10px] text-[#5FA8A0] font-mono">Type and press Enter</span>
+                </div>
+
+                <div id="roles-tags-container"
+                  class="flex flex-wrap items-center gap-1.5 p-2 rounded-md bg-[#111317] border border-[#2B3036] focus-within:border-[#D9A441] min-h-[44px]">
+                  <div id="roles-badges-list" class="flex flex-wrap items-center gap-1.5"></div>
+                  <input type="text" id="input-add-role"
+                    class="flex-1 min-w-[170px] bg-transparent text-xs sm:text-sm text-[#E8E6E1] outline-none placeholder:text-[#5F6B76] px-1 py-0.5"
+                    placeholder="e.g. Data Analyst, Financial Analyst, Registered Nurse, Digital Marketing Manager, Mechanical Engineer, Product Manager, Operations Specialist...">
+                </div>
+                <input type="hidden" id="cfg-roles" value="">
+                <p class="text-[11px] text-[#9AA0A6] mt-1">Multi-board searches will look for these titles in priority order. Press <b>Enter</b> to add each role.</p>
               </div>
+
+              <!-- Step 1: Target Country & Scope -->
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6]">
+                    Step 1: Select Target Country / Scope
+                  </label>
+                  <span id="settings-country-status" class="text-[10px] text-[#D9A441] font-mono">Select country first</span>
+                </div>
+                <select id="cfg-scope" onchange="onCountryScopeChange()"
+                  class="w-full px-3 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs sm:text-sm text-[#E8E6E1] outline-none">
+                  <option value="">-- Choose Country to Enable Cities --</option>
+                  <option value="AUTO">🤖 AUTO (Detect from master profile)</option>
+                  <option value="US">🇺🇸 United States</option>
+                  <option value="GB">🇬🇧 United Kingdom</option>
+                  <option value="CA">🇨🇦 Canada</option>
+                  <option value="DE">🇩🇪 Germany (DACH)</option>
+                  <option value="AU">🇦🇺 Australia</option>
+                  <option value="FR">🇫🇷 France</option>
+                  <option value="IN">🇮🇳 India</option>
+                  <option value="NL">🇳🇱 Netherlands</option>
+                  <option value="AE">🇦🇪 UAE & Gulf (Middle East)</option>
+                  <option value="SG">🇸🇬 Singapore</option>
+                  <option value="JP">🇯🇵 Japan</option>
+                  <option value="BR">🇧🇷 Brazil</option>
+                  <option value="IT">🇮🇹 Italy</option>
+                  <option value="PL">🇵🇱 Poland</option>
+                  <option value="ZA">🇿🇦 South Africa</option>
+                  <option value="AT">🇦🇹 Austria</option>
+                  <option value="NZ">🇳🇿 New Zealand</option>
+                  <option value="MX">🇲🇽 Mexico</option>
+                  <option value="US_CA">🌎 North America (USA & Canada)</option>
+                  <option value="GLOBAL">🌐 Worldwide / Global Remote</option>
+                </select>
+                <p class="text-[11px] text-[#9AA0A6]">Country market controls regional job boards and filters the available cities list below.</p>
+              </div>
+
+              <!-- Step 2: Target Cities (Strictly within selected country) -->
+              <div class="relative space-y-1.5" id="location-combobox-wrapper">
+                <div class="flex items-center justify-between">
+                  <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] flex items-center gap-1.5">
+                    <span>Step 2: Target Cities</span>
+                    <span id="settings-cities-count-label" class="text-[10px] font-mono text-[#5FA8A0]">(0/5)</span>
+                  </label>
+                  <span id="settings-cities-badge" class="text-[10px] text-[#9AA0A6] font-mono">Waiting for country selection</span>
+                </div>
+
+                <div id="locations-tags-container"
+                  class="flex flex-wrap items-center gap-1.5 p-2 rounded-md bg-[#111317] border border-[#2B3036] focus-within:border-[#D9A441] min-h-[44px] transition-colors relative">
+                  <div id="locations-badges-list" class="flex flex-wrap items-center gap-1.5"></div>
+                  <div class="flex-1 min-w-[200px] relative">
+                    <input type="text" id="input-add-location" autocomplete="off" role="combobox" aria-autocomplete="list"
+                      aria-expanded="false" aria-controls="location-combobox-dropdown" disabled
+                      class="w-full bg-transparent text-xs sm:text-sm text-[#E8E6E1] outline-none placeholder:text-[#5F6B76] px-1 py-0.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                      placeholder="Select a country above to enable city search...">
+                  </div>
+                </div>
+
+                <!-- Floating Combobox Dropdown -->
+                <div id="location-combobox-dropdown" role="listbox"
+                  class="hidden absolute left-0 right-0 top-full mt-1 rounded-lg bg-[#1C1F24] border border-[#2B3036] shadow-2xl z-50 overflow-hidden max-h-72 overflow-y-auto">
+                </div>
+
+                <div id="settings-location-suggestions" class="flex items-center gap-1.5 flex-wrap mt-2">
+                </div>
+                <input type="hidden" id="cfg-locations" value="">
+                <p class="text-[11px] text-[#9AA0A6]">Only cities matching your selected country are suggested. Press <b>Enter</b> to add.</p>
+              </div>
+            </div>
+
+            <!-- Right Column: Workplace, Commute Radius & Freshness -->
+            <div class="space-y-5">
+              <!-- Workplace Arrangement -->
+              <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1.5">Workplace Arrangement</label>
+                <select id="cfg-worktype"
+                  class="w-full px-3 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs sm:text-sm text-[#E8E6E1] outline-none">
+                  <option value="Open to All">Open to All (Remote/Hybrid/Onsite)</option>
+                  <option value="Remote Only">Remote Only</option>
+                  <option value="Hybrid & Remote">Hybrid & Remote</option>
+                  <option value="Hybrid Only">Hybrid Only</option>
+                  <option value="Onsite Only">Onsite Only</option>
+                </select>
+              </div>
+
+              <!-- Commute Radius (0-100 km, default 25 km) -->
+              <div class="pt-1">
+                <div class="flex items-center justify-between mb-1.5">
+                  <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6]">
+                    Commute Radius (Onsite / Hybrid)
+                  </label>
+                  <span
+                    class="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-bold bg-[#D9A441]/10 text-[#D9A441] border border-[#D9A441]/30">
+                    <span id="lbl-radius">25</span>&nbsp;km
+                  </span>
+                </div>
+                <div class="relative w-full">
+                  <input type="range" id="cfg-radius" min="0" max="100" step="5" value="25"
+                    oninput="document.getElementById('lbl-radius').innerText = this.value"
+                    class="w-full h-2 bg-[#242830] rounded-lg appearance-none cursor-pointer accent-[#D9A441] m-0 block">
+                  <div class="relative w-full h-5 text-[10px] text-[#9AA0A6] mt-1.5 font-mono select-none">
+                    <span class="absolute left-0 text-left">0 km (City Only)</span>
+                    <span class="absolute left-1/4 -translate-x-1/2 text-center text-[#D9A441] font-semibold">25 km (Default)</span>
+                    <span class="absolute left-1/2 -translate-x-1/2 text-center">50 km</span>
+                    <span class="absolute right-0 text-right">100 km</span>
+                  </div>
+                </div>
+                <p class="text-[11px] text-[#9AA0A6] mt-1.5">
+                  Radial gradient scoring: 90-100% within 20% radius, 80-90% within 50%, 70-80% up to radius limit.
+                </p>
+              </div>
+
+              <!-- Scoring Threshold & Freshness Window -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                <div class="p-3 rounded-lg bg-[#111317] border border-[#2B3036] flex items-center justify-between">
+                  <div>
+                    <div class="text-xs font-semibold text-[#E8E6E1]">Minimum Match Threshold</div>
+                    <div class="text-[11px] text-[#9AA0A6] mt-0.5">Fixed floor for verified opportunities</div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="px-2.5 py-1 rounded bg-[#D9A441]/10 text-[#D9A441] border border-[#D9A441]/30 font-mono font-bold text-xs flex items-center gap-1">
+                      <svg class="w-3.5 h-3.5 text-[#D9A441]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                      60+ Qualified
+                    </span>
+                    <input type="hidden" id="cfg-score" value="60">
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1.5">Freshness Window</label>
+                  <select id="cfg-freshness"
+                    class="w-full px-3 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs sm:text-sm text-[#E8E6E1] outline-none">
+                    <option value="24">Last 24 Hours</option>
+                    <option value="48">Last 48 Hours</option>
+                    <option value="72">Last 72 Hours (3 Days)</option>
+                    <option value="168">Last 7 Days</option>
+                    <option value="0">All Time (No Freshness Limit)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── SUB-MENU 2: Active Job Boards Ingestion ──────────────────────── -->
+        <div id="settings-sec-boards" class="settings-section hidden space-y-6 mt-6">
+          <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-[#2B3036] pb-3">
+            <div>
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-[#E8E6E1]">
+                Active Job Boards Ingestion (Free & Open Feeds)
+              </h3>
+              <p class="text-[11px] text-[#9AA0A6] mt-0.5">
+                Enable or disable individual job sources. Regional boards automatically adapt when you choose a country.
+              </p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span id="boards-filter-badge" class="text-[10px] text-[#D9A441] font-mono">Filtering for: Selected Country</span>
               <button type="button" onclick="toggleShowAllBoards()" id="btn-toggle-all-boards"
                 class="px-2.5 py-1 rounded text-[11px] font-mono font-medium bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] active:scale-95 cursor-pointer">
                 Show All Global Sources
               </button>
             </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="boards-toggles">
-              <!-- Dynamically populated per country scope -->
-            </div>
-
           </div>
 
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" id="boards-toggles">
+            <!-- Dynamically populated per country scope -->
+          </div>
         </div>
 
-        <!-- Section Divider -->
-        <div class="border-t border-[#2B3036] pt-6 mt-8">
-          <div class="flex items-center gap-2 text-[11px] font-mono uppercase tracking-wider text-[#9AA0A6] mb-1">
-            <span>Automation</span>
-            <span class="text-[#3D444D]" aria-hidden="true">/</span>
-            <span class="text-emerald-400 font-semibold">Background Crawler Schedule</span>
-          </div>
-          <h3 class="text-base font-bold text-[#E8E6E1] tracking-tight">
-            Autonomous Job Finder Schedul        <!-- Simplified Background Scanner (Scheduler) Card at bottom of Settings -->
-        <div id="scheduler-card" class="mt-4 p-5 rounded-xl bg-[#181B20] border border-[#2B3036] shadow-sm space-y-4">
-          <div
-            class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-[#2B3036]/70 pb-4">
-            <div class="flex items-center gap-3">
-              <div
-                class="w-10 h-10 rounded-lg bg-[#D9A441]/10 border border-[#D9A441]/25 flex items-center justify-center text-[#D9A441] shrink-0">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              </div>
-              <div>
-                <div class="flex items-center gap-2">
-                  <h3 class="text-sm font-bold text-[#E8E6E1] tracking-tight">Automatic Job Finder Schedule</h3>
-                  <span id="sched-badge-status"
-                    class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
-                    ● Active
-                  </span>
-                </div>
-                <p class="text-[12px] text-[#9AA0A6] mt-0.5">
-                  Schedule automatic background sweeps for high-match opportunities matching your target preferences.
-                </p>
-              </div>
-            </div>
-
-            <!-- Enable/Disable Switch with Vibrant High-Contrast Colors -->
-            <div class="flex items-center gap-3 shrink-0">
-              <label class="flex items-center gap-2.5 cursor-pointer select-none">
-                <input type="checkbox" id="sched-enabled" onchange="onSchedulerToggleChange()" class="sr-only peer"
-                  checked>
-                <div
-                  class="w-12 h-6.5 bg-[#2B3036] border border-[#3D444D] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#D9A441] peer-checked:border-[#D9A441] peer-checked:shadow-[0_0_12px_rgba(217,164,65,0.4)] relative">
-                </div>
-                <span id="sched-enabled-label" class="text-xs font-semibold text-[#E8E6E1]">Automatic Scanning Active</span>
-              </label>
-            </div>
-          </div>
-
-          <!-- Notice when Scheduler is Disabled (Replaces configurations when toggled off) -->
-          <div id="scheduler-disabled-notice" class="hidden p-4 rounded-lg bg-[#111317] border border-[#2B3036] text-center space-y-1.5">
-            <div class="text-xs font-semibold text-[#E8E6E1]">⏸️ Automatic background scanning is paused</div>
-            <p class="text-[11px] text-[#9AA0A6]">
-              Job boards will only be searched when you click <b>"Trigger Now"</b> or perform manual scans. Turn on <b>Automatic Scanning</b> above to schedule periodic sweeps.
+        <!-- ── SUB-MENU 3: Background Automation & Multi-Time Daily Scheduler ── -->
+        <div id="settings-sec-automation" class="settings-section hidden space-y-6 mt-6">
+          <div class="border-b border-[#2B3036] pb-2">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-[#E8E6E1]">
+              Autonomous Background Scanner & Multi-Time Daily Scheduler
+            </h3>
+            <p class="text-[11px] text-[#9AA0A6] mt-0.5">
+              Automate periodic scans in your local timezone without manual button clicks or complex cron knowledge.
             </p>
           </div>
 
-          <!-- Conditional Scheduler Configuration Panel (Visible only when Automatic Scanning is ON) -->
-          <div id="scheduler-config-panel" class="space-y-4">
-            <!-- Row: Timezone & Scheduling Window -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 p-3 rounded-lg bg-[#111317] border border-[#2B3036]">
-              <div>
-                <label for="sched-timezone" class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">
-                  Candidate Timezone
-                </label>
-                <select id="sched-timezone" onchange="onSchedulerTimezoneChange(this.value)"
-                  class="w-full px-3 py-1.5 rounded bg-[#16191E] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none font-medium">
-                  <option value="AUTO">🤖 Auto-Detect (Location Country & City)</option>
-                  <option value="America/New_York">🇺🇸 Eastern Time (New York, Toronto, Miami)</option>
-                  <option value="America/Chicago">🇺🇸 Central Time (Chicago, Dallas, Winnipeg)</option>
-                  <option value="America/Denver">🇺🇸 Mountain Time (Denver, Calgary, Phoenix)</option>
-                  <option value="America/Los_Angeles">🇺🇸 Pacific Time (Los Angeles, Vancouver, Seattle)</option>
-                  <option value="Europe/London">🇬🇧 London, Dublin (GMT / BST)</option>
-                  <option value="Europe/Berlin">🇪🇺 Central European (Berlin, Paris, Amsterdam, Rome)</option>
-                  <option value="Asia/Dubai">🇦🇪 Gulf Standard Time (Dubai, Abu Dhabi)</option>
-                  <option value="Asia/Kolkata">🇮🇳 India Standard Time (IST)</option>
-                  <option value="Asia/Singapore">🇸🇬 Singapore, Hong Kong (SGT / HKT)</option>
-                  <option value="Asia/Tokyo">🇯🇵 Japan Standard Time (Tokyo, Seoul)</option>
-                  <option value="Australia/Sydney">🇦🇺 Australian Eastern (Sydney, Melbourne)</option>
-                  <option value="UTC">🌐 Coordinated Universal Time (UTC)</option>
-                </select>
-                <span id="sched-tz-helper" class="text-[10px] text-[#5FA8A0] font-mono mt-1 block">Local time sync active</span>
-              </div>
-              <div>
-                <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">
-                  Optimal Search Strategy
-                </label>
-                <div class="text-[11px] text-[#9AA0A6] leading-relaxed">
-                  Job boards release heavy batches at <b>8:30 AM</b> and <b>5:30 PM</b>. Scanning during these prime posting windows maximizes your application speed and recruiter visibility.
-                </div>
-              </div>
-            </div>
-
-            <!-- Plain-English Schedule Frequency Selector (4 Visual Cards) -->
-            <div>
-              <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-2">How often should we look for new jobs?</label>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="scheduler-preset-grid">
-
-                <!-- Card 1: Morning Prime (8:30 AM) -->
-                <div onclick="selectSchedulerPreset('DAILY')" id="sched-card-DAILY"
-                  class="sched-preset-card p-3 rounded-lg border border-[#D9A441] bg-[#111317] hover:border-[#D9A441] cursor-pointer transition-all flex flex-col justify-between gap-2 shadow-sm ring-1 ring-[#D9A441]/30">
-                  <div class="flex items-center gap-2">
-                    <span class="text-base">🌅</span>
-                    <div class="font-bold text-xs text-[#E8E6E1]">Daily Morning Sweep</div>
-                  </div>
-                  <p class="text-[11px] text-[#9AA0A6] leading-snug">Every morning at 8:30 AM local. Catches fresh overnight & morning listings.</p>
-                  <div class="text-[10px] font-mono text-[#5FA8A0] mt-1 font-semibold">8:30 AM daily</div>
-                </div>
-
-                <!-- Card 2: Twice Daily (Morning & Evening) -->
-                <div onclick="selectSchedulerPreset('TWICE')" id="sched-card-TWICE"
-                  class="sched-preset-card p-3 rounded-lg border border-[#2B3036] bg-[#111317] hover:border-[#D9A441]/50 cursor-pointer transition-all flex flex-col justify-between gap-2">
-                  <div class="flex items-center gap-2">
-                    <span class="text-base">🌤️</span>
-                    <div class="font-bold text-xs text-[#E8E6E1]">Morning & Evening</div>
-                  </div>
-                  <p class="text-[11px] text-[#9AA0A6] leading-snug">At 8:30 AM & 5:30 PM. Catches both morning and end-of-day corporate releases.</p>
-                  <div class="text-[10px] font-mono text-[#5FA8A0] mt-1 font-semibold">Twice daily</div>
-                </div>
-
-                <!-- Card 3: 3x Workday Pulse -->
-                <div onclick="selectSchedulerPreset('3X')" id="sched-card-3X"
-                  class="sched-preset-card p-3 rounded-lg border border-[#2B3036] bg-[#111317] hover:border-[#D9A441]/50 cursor-pointer transition-all flex flex-col justify-between gap-2">
-                  <div class="flex items-center gap-2">
-                    <span class="text-base">💼</span>
-                    <div class="font-bold text-xs text-[#E8E6E1]">Workday Pulse (3x)</div>
-                  </div>
-                  <p class="text-[11px] text-[#9AA0A6] leading-snug">At 8:30 AM, 1:00 PM, and 5:30 PM. Recommended for active job seekers.</p>
-                  <div class="text-[10px] font-mono text-[#5FA8A0] mt-1 font-semibold">3x daily (Peak)</div>
-                </div>
-
-                <!-- Card 4: Every 4 Hours -->
-                <div onclick="selectSchedulerPreset('4H')" id="sched-card-4H"
-                  class="sched-preset-card p-3 rounded-lg border border-[#2B3036] bg-[#111317] hover:border-[#D9A441]/50 cursor-pointer transition-all flex flex-col justify-between gap-2">
-                  <div class="flex items-center gap-2">
-                    <span class="text-base">⚡</span>
-                    <div class="font-bold text-xs text-[#E8E6E1]">Every 4 Hours</div>
-                  </div>
-                  <p class="text-[11px] text-[#9AA0A6] leading-snug">High-frequency sweeps around the clock. Be among the first to apply.</p>
-                  <div class="text-[10px] font-mono text-[#5FA8A0] mt-1 font-semibold">Every 4 hours</div>
-                </div>
-
-              </div>
-            </div>
-
-            <!-- Bottom Action Bar & Status Info -->
-            <div
-              class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-[#2B3036]/50">
-              <div class="flex items-center gap-3 text-[11px] font-mono text-[#9AA0A6]">
-                <span id="sched-human-summary" class="text-[#E8E6E1] font-sans font-medium">⏰ Scanning: Daily at 8:30 AM</span>
-                <span class="text-[#3D444D]" aria-hidden="true">•</span>
-                <span id="sched-last-run-label">Last scan: Idle</span>
-                <span class="text-[#3D444D]" aria-hidden="true">•</span>
-                <span id="sched-found-label" class="text-[#5FA8A0]">0 qualified found</span>
-              </div>
-
-              <div class="flex items-center gap-2 w-full sm:w-auto">
-                <button type="button" onclick="saveSchedulerSettings()" id="btn-save-scheduler"
-                  class="flex-1 sm:flex-initial py-2 px-4 rounded-md text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] flex items-center justify-center gap-1.5 active:scale-[0.98]">
-                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+          <!-- Scheduler Card -->
+          <div id="scheduler-card" class="p-5 rounded-xl bg-[#181B20] border border-[#2B3036] shadow-sm space-y-5">
+            <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-[#2B3036]/70 pb-4">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-lg bg-[#D9A441]/10 border border-[#D9A441]/25 flex items-center justify-center text-[#D9A441] shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
-                  <span>Save Schedule</span>
-                </button>
-                <button type="button" onclick="triggerBackgroundScanNow()" id="btn-trigger-scheduler"
-                  class="flex-1 sm:flex-initial py-2 px-3 rounded-md text-xs font-medium bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] flex items-center justify-center gap-1.5 active:scale-[0.98]"
-                  title="Run one scan in background right now">
-                  <svg class="w-3.5 h-3.5 text-[#5FA8A0]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  <span>Trigger Now</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Advanced Collapsible Drawer for Technical Users (Custom Cron) -->
-            <details class="pt-1 text-xs text-[#9AA0A6] group">
-              <summary
-                class="cursor-pointer hover:text-[#E8E6E1] font-medium flex items-center gap-1.5 select-none text-[11px]">
-                <svg class="w-3.5 h-3.5 transition-transform group-open:rotate-90 text-[#D9A441]" fill="none"
-                  stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                </svg>
-                <span>⚙️ Advanced: Custom Cron Expression</span>
-              </summary>
-              <div
-                class="mt-3 p-3 rounded-md bg-[#111317] border border-[#2B3036] flex flex-col sm:flex-row items-center gap-3">
-                <div class="flex-1 w-full">
-                  <div class="flex items-center justify-between mb-1">
-                    <span class="text-[10px] uppercase font-semibold text-[#9AA0A6]">Cron Syntax</span>
-                    <span id="sched-cron-helper" class="text-[10px] text-[#5FA8A0] font-mono">min hr dom mon dow</span>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h3 class="text-sm font-bold text-[#E8E6E1] tracking-tight">Automatic Job Finder Schedule</h3>
+                    <span id="sched-badge-status"
+                      class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
+                      ● Active
+                    </span>
                   </div>
-                  <input type="text" id="sched-cron-input"
-                    class="w-full px-3 py-1.5 rounded bg-[#16191E] border border-[#2B3036] text-xs font-mono text-[#E8E6E1] outline-none focus:border-[#D9A441]"
-                    placeholder="30 8 * * *" value="30 8 * * *">
+                  <p class="text-[12px] text-[#9AA0A6] mt-0.5">
+                    Schedule automatic background sweeps for high-match opportunities matching your target preferences.
+                  </p>
                 </div>
-                <input type="hidden" id="sched-preset-select" value="DAILY">
               </div>
-            </details>
-          </div>
-        </div>
 
-        <!-- Section: In-App AI Brain & LLM API Key Configuration (Non-technical user friendly) -->
-        <div id="llm-key-card" class="mt-4 p-5 rounded-xl bg-[#181B20] border border-[#2B3036] shadow-sm space-y-4">
-          <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-[#2B3036]/70 pb-4">
-            <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-lg bg-[#5FA8A0]/10 border border-[#5FA8A0]/25 flex items-center justify-center text-[#5FA8A0] shrink-0">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                </svg>
+              <!-- High-Contrast Dual-Theme Toggle Switch (Explicit Track & Thumb Divs) -->
+              <div class="flex items-center gap-3 shrink-0">
+                <label class="flex items-center gap-3 cursor-pointer select-none" for="sched-enabled">
+                  <input type="checkbox" id="sched-enabled" onchange="onSchedulerToggleChange()" class="sr-only" checked>
+                  <div id="sched-toggle-track" class="sched-track-active">
+                    <div id="sched-toggle-thumb" class="translate-x-5"></div>
+                  </div>
+                  <span id="sched-enabled-label" class="text-xs font-semibold text-[#E8E6E1]">Automatic Scanning Active</span>
+                </label>
               </div>
+            </div>
+
+            <!-- Notice when Scheduler is Disabled -->
+            <div id="scheduler-disabled-notice" class="hidden p-4 rounded-lg bg-[#111317] border border-[#2B3036] text-center space-y-1.5">
+              <div class="text-xs font-semibold text-[#E8E6E1]">⏸️ Automatic background scanning is paused</div>
+              <p class="text-[11px] text-[#9AA0A6]">
+                Job boards will only be searched when you click <b>"Trigger Now"</b> or perform manual scans. Turn on <b>Automatic Scanning</b> above to schedule periodic sweeps.
+              </p>
+            </div>
+
+            <!-- Conditional Scheduler Configuration Panel -->
+            <div id="scheduler-config-panel" class="space-y-5">
+              <!-- Row 1: Candidate Timezone & Prime Window Helper -->
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 p-3.5 rounded-lg bg-[#111317] border border-[#2B3036]">
+                <div>
+                  <label for="sched-timezone" class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">
+                    Candidate Timezone
+                  </label>
+                  <select id="sched-timezone" onchange="onSchedulerTimezoneChange(this.value)"
+                    class="w-full px-3 py-1.5 rounded bg-[#16191E] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none font-medium">
+                    <option value="AUTO">🤖 Auto-Detect (Location Country & City)</option>
+                    <option value="America/New_York">🇺🇸 Eastern Time (New York, Toronto, Miami)</option>
+                    <option value="America/Chicago">🇺🇸 Central Time (Chicago, Dallas, Winnipeg)</option>
+                    <option value="America/Denver">🇺🇸 Mountain Time (Denver, Calgary, Phoenix)</option>
+                    <option value="America/Los_Angeles">🇺🇸 Pacific Time (Los Angeles, Vancouver, Seattle)</option>
+                    <option value="Europe/London">🇬🇧 London, Dublin (GMT / BST)</option>
+                    <option value="Europe/Berlin">🇪🇺 Central European (Berlin, Paris, Amsterdam, Rome)</option>
+                    <option value="Asia/Dubai">🇦🇪 Gulf Standard Time (Dubai, Abu Dhabi)</option>
+                    <option value="Asia/Kolkata">🇮🇳 India Standard Time (IST)</option>
+                    <option value="Asia/Singapore">🇸🇬 Singapore, Hong Kong (SGT / HKT)</option>
+                    <option value="Asia/Tokyo">🇯🇵 Japan Standard Time (Tokyo, Seoul)</option>
+                    <option value="Australia/Sydney">🇦🇺 Australian Eastern (Sydney, Melbourne)</option>
+                    <option value="UTC">🌐 Coordinated Universal Time (UTC)</option>
+                  </select>
+                  <span id="sched-tz-helper" class="text-[10px] text-[#5FA8A0] font-mono mt-1 block">Local time sync active</span>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">
+                    Optimal Search Strategy
+                  </label>
+                  <div class="text-[11px] text-[#9AA0A6] leading-relaxed">
+                    Job boards release heavy batches at <b>8:30 AM</b> and <b>5:30 PM</b>. Scanning during these prime posting windows maximizes your application speed and recruiter visibility.
+                  </div>
+                </div>
+              </div>
+
+              <!-- Row 2: Frequency Quick-Select Presets -->
               <div>
-                <div class="flex items-center gap-2">
-                  <h3 class="text-sm font-bold text-[#E8E6E1] tracking-tight">AI Evaluation Engine & API Key</h3>
-                  <span id="llm-active-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
-                    ● Connected
-                  </span>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-2">
+                  1-Click Frequency Presets
+                </label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3" id="scheduler-preset-grid">
+                  <!-- Card 1: 1x Daily -->
+                  <div onclick="selectSchedulerPreset('DAILY')" id="sched-card-DAILY"
+                    class="sched-preset-card p-3 rounded-lg border border-[#D9A441] bg-[#111317] hover:border-[#D9A441] cursor-pointer transition-all flex flex-col justify-between gap-2 shadow-sm ring-1 ring-[#D9A441]/30">
+                    <div class="flex items-center gap-2">
+                      <span class="text-base">🌅</span>
+                      <div class="font-bold text-xs text-[#E8E6E1]">Daily Morning Sweep (1x)</div>
+                    </div>
+                    <p class="text-[11px] text-[#9AA0A6] leading-snug">Every morning at 8:30 AM local. Catches fresh overnight listings.</p>
+                    <div class="text-[10px] font-mono text-[#5FA8A0] mt-1 font-semibold">1 time / day</div>
+                  </div>
+
+                  <!-- Card 2: 2x Daily -->
+                  <div onclick="selectSchedulerPreset('TWICE')" id="sched-card-TWICE"
+                    class="sched-preset-card p-3 rounded-lg border border-[#2B3036] bg-[#111317] hover:border-[#D9A441]/50 cursor-pointer transition-all flex flex-col justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <span class="text-base">🌤️</span>
+                      <div class="font-bold text-xs text-[#E8E6E1]">Morning & Evening (2x)</div>
+                    </div>
+                    <p class="text-[11px] text-[#9AA0A6] leading-snug">At 8:30 AM & 5:30 PM. Catches both morning & end-of-day corporate releases.</p>
+                    <div class="text-[10px] font-mono text-[#5FA8A0] mt-1 font-semibold">2 times / day</div>
+                  </div>
+
+                  <!-- Card 3: 3x Daily -->
+                  <div onclick="selectSchedulerPreset('3X')" id="sched-card-3X"
+                    class="sched-preset-card p-3 rounded-lg border border-[#2B3036] bg-[#111317] hover:border-[#D9A441]/50 cursor-pointer transition-all flex flex-col justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <span class="text-base">💼</span>
+                      <div class="font-bold text-xs text-[#E8E6E1]">Workday Pulse (3x)</div>
+                    </div>
+                    <p class="text-[11px] text-[#9AA0A6] leading-snug">At 8:30 AM, 1:00 PM, and 5:30 PM. Recommended for active job seekers.</p>
+                    <div class="text-[10px] font-mono text-[#5FA8A0] mt-1 font-semibold">3 times / day</div>
+                  </div>
+
+                  <!-- Card 4: 5x Daily -->
+                  <div onclick="selectSchedulerPreset('5X')" id="sched-card-5X"
+                    class="sched-preset-card p-3 rounded-lg border border-[#2B3036] bg-[#111317] hover:border-[#D9A441]/50 cursor-pointer transition-all flex flex-col justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <span class="text-base">⚡</span>
+                      <div class="font-bold text-xs text-[#E8E6E1]">5x Peak Coverage</div>
+                    </div>
+                    <p class="text-[11px] text-[#9AA0A6] leading-snug">At 8:30, 11:30, 14:30, 17:30, 20:30. Never miss an early listing.</p>
+                    <div class="text-[10px] font-mono text-[#5FA8A0] mt-1 font-semibold">5 times / day (Max)</div>
+                  </div>
+
+                  <!-- Card 5: Every 4 Hours -->
+                  <div onclick="selectSchedulerPreset('4H')" id="sched-card-4H"
+                    class="sched-preset-card p-3 rounded-lg border border-[#2B3036] bg-[#111317] hover:border-[#D9A441]/50 cursor-pointer transition-all flex flex-col justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <span class="text-base">🔄</span>
+                      <div class="font-bold text-xs text-[#E8E6E1]">Every 4 Hours</div>
+                    </div>
+                    <p class="text-[11px] text-[#9AA0A6] leading-snug">High-frequency round the clock sweeps across all job boards.</p>
+                    <div class="text-[10px] font-mono text-[#5FA8A0] mt-1 font-semibold">Every 4 hours</div>
+                  </div>
                 </div>
-                <p class="text-[12px] text-[#9AA0A6] mt-0.5">
-                  Connect your AI model provider to score job postings and tailor ATS resumes in real time.
-                </p>
               </div>
-            </div>
-            <a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer"
-              class="text-[11px] text-[#D9A441] hover:underline flex items-center gap-1 shrink-0">
-              <span>Get Free Gemini Key ↗</span>
-            </a>
-          </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <!-- Provider Selector -->
-            <div>
-              <label for="llm-provider-select" class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">
-                AI Provider
-              </label>
-              <select id="llm-provider-select" onchange="onLlmProviderChange(this.value)"
-                class="w-full px-3 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none font-medium">
-                <option value="gemini">Google Gemini (Recommended / Free Tier)</option>
-                <option value="openai">OpenAI (GPT-4o / GPT-4o-mini)</option>
-                <option value="claude">Anthropic Claude (Sonnet / Haiku)</option>
-              </select>
-            </div>
-
-            <!-- API Key Input -->
-            <div class="md:col-span-2">
-              <label for="llm-api-key-input" class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">
-                API Key
-              </label>
-              <div class="flex items-center gap-2">
-                <div class="relative flex-1">
-                  <input type="password" id="llm-api-key-input"
-                    class="w-full px-3 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs font-mono text-[#E8E6E1] outline-none"
-                    placeholder="Paste your API key here (e.g. AIzaSy... or sk-...)">
-                  <button type="button" onclick="toggleLlmKeyVisibility()" title="Toggle visibility"
-                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9AA0A6] hover:text-[#E8E6E1] text-xs">
-                    👁️
+              <!-- Row 3: Multi-Time Custom Scheduler (Up to 5 Daily Scan Times) -->
+              <div class="p-4 rounded-xl bg-[#111317] border border-[#2B3036] space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#2B3036]/60 pb-2.5">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="text-sm font-bold text-[#E8E6E1]">🕒 Custom Daily Scan Times</span>
+                      <span id="sched-slots-count-badge" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#D9A441]/10 text-[#D9A441] border border-[#D9A441]/30">
+                        1 of 5 Slots Active
+                      </span>
+                    </div>
+                    <p class="text-[11px] text-[#9AA0A6] mt-0.5">
+                      Select up to 5 exact times per day across the 24-hour clock. We will automatically execute sweeps at these moments.
+                    </p>
+                  </div>
+                  <button type="button" onclick="addScheduleTimeSlot()" id="btn-add-time-slot"
+                    class="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] hover:border-[#D9A441]/50 flex items-center gap-1.5 self-start sm:self-auto cursor-pointer active:scale-95 transition-all">
+                    <span>+ Add Scan Time</span>
                   </button>
                 </div>
-                <button type="button" onclick="verifyAndSaveLlmKey()" id="btn-save-llm-key"
-                  class="py-2 px-3.5 rounded-md text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] shrink-0 flex items-center gap-1.5 active:scale-[0.98]">
-                  <span>Verify & Connect</span>
-                </button>
+
+                <!-- Dynamic Slots Container -->
+                <div id="sched-time-slots-container" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 pt-1">
+                  <!-- Slots rendered dynamically via JS -->
+                </div>
               </div>
+
+              <!-- Row 4: Bottom Action Bar & Status Summary -->
+              <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-[#2B3036]/50">
+                <div class="flex items-center gap-3 text-[11px] font-mono text-[#9AA0A6] flex-wrap">
+                  <span id="sched-human-summary" class="text-[#E8E6E1] font-sans font-medium">⏰ Scanning: Daily at 8:30 AM</span>
+                  <span class="text-[#3D444D]" aria-hidden="true">•</span>
+                  <span id="sched-last-run-label">Last scan: Idle</span>
+                  <span class="text-[#3D444D]" aria-hidden="true">•</span>
+                  <span id="sched-found-label" class="text-[#5FA8A0]">0 qualified found</span>
+                </div>
+
+                <div class="flex items-center gap-2 w-full sm:w-auto">
+                  <button type="button" onclick="saveSchedulerSettings()" id="btn-save-scheduler"
+                    class="flex-1 sm:flex-initial py-2 px-4 rounded-md text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] flex items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Save Schedule</span>
+                  </button>
+                  <button type="button" onclick="triggerBackgroundScanNow()" id="btn-trigger-scheduler"
+                    class="flex-1 sm:flex-initial py-2 px-3 rounded-md text-xs font-medium bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] flex items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer"
+                    title="Run one scan in background right now">
+                    <svg class="w-3.5 h-3.5 text-[#5FA8A0]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span>Trigger Now</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Row 5: Collapsible Advanced Cron Expression Drawer for Technical Users -->
+              <details class="pt-1 text-xs text-[#9AA0A6] group">
+                <summary class="cursor-pointer hover:text-[#E8E6E1] font-medium flex items-center gap-1.5 select-none text-[11px]">
+                  <svg class="w-3.5 h-3.5 transition-transform group-open:rotate-90 text-[#D9A441]" fill="none"
+                    stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                  </svg>
+                  <span>⚙️ Advanced: Raw Cron Expression (For Power Users)</span>
+                </summary>
+                <div class="mt-3 p-3 rounded-md bg-[#111317] border border-[#2B3036] flex flex-col sm:flex-row items-center gap-3">
+                  <div class="flex-1 w-full">
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="text-[10px] uppercase font-semibold text-[#9AA0A6]">Standard Cron Syntax</span>
+                      <span id="sched-cron-helper" class="text-[10px] text-[#5FA8A0] font-mono">min hr dom mon dow</span>
+                    </div>
+                    <input type="text" id="sched-cron-input"
+                      class="w-full px-3 py-1.5 rounded bg-[#16191E] border border-[#2B3036] text-xs font-mono text-[#E8E6E1] outline-none focus:border-[#D9A441]"
+                      placeholder="30 8 * * *" value="30 8 * * *">
+                  </div>
+                  <input type="hidden" id="sched-preset-select" value="DAILY">
+                </div>
+              </details>
             </div>
           </div>
-
-          <div id="llm-key-feedback" class="hidden text-xs p-2.5 rounded-md border font-medium"></div>
         </div>
 
-        <!-- Section: Maintenance & Reset Options -->
-        <div class="border-t border-[#2B3036] pt-6 mt-6">
-            <div class="flex items-center justify-between mb-4">
+        <!-- ── SUB-MENU 4: AI Evaluation Engine & API Keys ──────────────────── -->
+        <div id="settings-sec-ai" class="settings-section hidden space-y-6 mt-6">
+          <div class="border-b border-[#2B3036] pb-2">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-[#E8E6E1]">
+              In-App AI Evaluation Engine & LLM API Keys
+            </h3>
+            <p class="text-[11px] text-[#9AA0A6] mt-0.5">
+              Connect Google Gemini, Anthropic Claude, or OpenAI to evaluate postings, calculate fit scores, and tailor resumes.
+            </p>
+          </div>
+
+          <div id="llm-key-card" class="p-5 rounded-xl bg-[#181B20] border border-[#2B3036] shadow-sm space-y-4">
+            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-[#2B3036]/70 pb-4">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-lg bg-[#5FA8A0]/10 border border-[#5FA8A0]/25 flex items-center justify-center text-[#5FA8A0] shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h3 class="text-sm font-bold text-[#E8E6E1] tracking-tight">AI Provider Credentials</h3>
+                    <span id="llm-active-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
+                      ● Connected
+                    </span>
+                  </div>
+                  <p class="text-[12px] text-[#9AA0A6] mt-0.5">
+                    Your key is securely saved locally and verified with live test queries.
+                  </p>
+                </div>
+              </div>
+              <a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer"
+                class="text-[11px] text-[#D9A441] hover:underline flex items-center gap-1 shrink-0 font-medium">
+                <span>Get Free Gemini Key ↗</span>
+              </a>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <!-- Provider Selector -->
               <div>
-                <h3 class="text-xs font-semibold uppercase tracking-wider text-[#E8E6E1] flex items-center gap-2">
-                  <span>🛠️ Pipeline Hygiene & Reset Options</span>
-                </h3>
-                <p class="text-[11px] text-[#9AA0A6] mt-0.5">
-                  Manage search queue data hygiene, restore default preferences, or start over from a clean slate.
-                </p>
+                <label for="llm-provider-select" class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">
+                  AI Provider
+                </label>
+                <select id="llm-provider-select" onchange="onLlmProviderChange(this.value)"
+                  class="w-full px-3 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none font-medium">
+                  <option value="gemini">Google Gemini (Recommended / Free Tier)</option>
+                  <option value="openai">OpenAI (GPT-4o / GPT-4o-mini)</option>
+                  <option value="claude">Anthropic Claude (Sonnet / Haiku)</option>
+                </select>
+              </div>
+
+              <!-- API Key Input -->
+              <div class="md:col-span-2">
+                <label for="llm-api-key-input" class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">
+                  API Key
+                </label>
+                <div class="flex items-center gap-2">
+                  <div class="relative flex-1">
+                    <input type="password" id="llm-api-key-input"
+                      class="w-full px-3 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs font-mono text-[#E8E6E1] outline-none"
+                      placeholder="Paste your API key here (e.g. AIzaSy... or sk-...)">
+                    <button type="button" onclick="toggleLlmKeyVisibility()" title="Toggle visibility"
+                      class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9AA0A6] hover:text-[#E8E6E1] text-xs">
+                      👁️
+                    </button>
+                  </div>
+                  <button type="button" onclick="verifyAndSaveLlmKey()" id="btn-save-llm-key"
+                    class="py-2 px-3.5 rounded-md text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] shrink-0 flex items-center gap-1.5 active:scale-[0.98] cursor-pointer">
+                    <span>Verify & Connect</span>
+                  </button>
+                </div>
               </div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-              <!-- Action 1: Clear Opportunities -->
-              <div
-                class="p-3.5 rounded-lg border border-[#2B3036] bg-[#111317] hover:border-[#5FA8A0]/50 transition-all flex flex-col justify-between gap-3">
-                <div>
-                  <div class="flex items-center gap-2 font-bold text-xs text-[#E8E6E1]">
-                    <span class="text-base text-[#5FA8A0]">🧹</span>
-                    <span>Clear Opportunities</span>
-                  </div>
-                  <p class="text-[11px] text-[#9AA0A6] mt-1.5 leading-snug">
-                    Purges current unapplied opportunities and unblocks recent jobs. Run a manual scan from the header
-                    when you are ready.
-                  </p>
-                </div>
-                <button type="button" onclick="executeSettingsReset('clear_queue')" id="btn-reset-queue"
-                  class="w-full py-2 px-3 rounded text-xs font-semibold bg-[#242830] hover:bg-[#2B3036] text-[#5FA8A0] border border-[#5FA8A0]/30 hover:border-[#5FA8A0] flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer">
+            <div id="llm-key-feedback" class="hidden text-xs p-2.5 rounded-md border font-medium"></div>
+          </div>
+        </div>
+
+        <!-- ── SUB-MENU 5: Pipeline Hygiene & Maintenance ───────────────────── -->
+        <div id="settings-sec-hygiene" class="settings-section hidden space-y-6 mt-6">
+          <div class="border-b border-[#2B3036] pb-2">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-[#E8E6E1]">
+              Pipeline Hygiene & Reset Options
+            </h3>
+            <p class="text-[11px] text-[#9AA0A6] mt-0.5">
+              Manage search queue data hygiene, restore default preferences, or start over from a clean slate.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            <!-- Action 1: Clear Opportunities -->
+            <div
+              class="p-4 rounded-lg border border-[#2B3036] bg-[#111317] hover:border-[#5FA8A0]/50 transition-all flex flex-col justify-between gap-3 shadow-xs">
+              <div>
+                <div class="flex items-center gap-2 font-bold text-xs text-[#E8E6E1]">
+                  <span class="text-base text-[#5FA8A0]">🧹</span>
                   <span>Clear Opportunities</span>
-                </button>
-              </div>
-
-              <!-- Action 2: Reset Preferences to Default -->
-              <div
-                class="p-3.5 rounded-lg border border-[#2B3036] bg-[#111317] hover:border-[#D9A441]/50 transition-all flex flex-col justify-between gap-3">
-                <div>
-                  <div class="flex items-center gap-2 font-bold text-xs text-[#E8E6E1]">
-                    <span class="text-base text-[#D9A441]">⚙️</span>
-                    <span>Reset Search Preferences</span>
-                  </div>
-                  <p class="text-[11px] text-[#9AA0A6] mt-1.5 leading-snug">
-                    Restores default match threshold (70%), commute radius (25 km), 24h freshness, and all job boards
-                    without touching your resume.
-                  </p>
                 </div>
-                <button type="button" onclick="executeSettingsReset('reset_preferences')" id="btn-reset-prefs"
-                  class="w-full py-2 px-3 rounded text-xs font-semibold bg-[#242830] hover:bg-[#2B3036] text-[#D9A441] border border-[#D9A441]/30 hover:border-[#D9A441] flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer">
-                  <span>Restore Default Settings</span>
-                </button>
+                <p class="text-[11px] text-[#9AA0A6] mt-1.5 leading-snug">
+                  Purges current unapplied opportunities and unblocks recent jobs. Run a manual scan from the header when you are ready.
+                </p>
               </div>
+              <button type="button" onclick="executeSettingsReset('clear_queue')" id="btn-reset-queue"
+                class="w-full py-2 px-3 rounded text-xs font-semibold bg-[#242830] hover:bg-[#2B3036] text-[#5FA8A0] border border-[#5FA8A0]/30 hover:border-[#5FA8A0] flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer">
+                <span>Clear Opportunities</span>
+              </button>
+            </div>
 
-              <!-- Action 3: Start from Fresh (Full Reset) -->
-              <div
-                class="p-3.5 rounded-lg border border-rose-500/30 bg-[#161214] hover:border-rose-500/60 transition-all flex flex-col justify-between gap-3">
-                <div>
-                  <div class="flex items-center gap-2 font-bold text-xs text-rose-300">
-                    <span class="text-base">Delete 🗑️</span>
-                    <span>Start from Fresh (Full Reset)</span>
-                  </div>
-                  <p class="text-[11px] text-zinc-400 mt-1.5 leading-snug">
-                    Wipes candidate profile, uploaded resumes, all job tracking history (seen, pending, rejected), and
-                    restores default settings for a clean day-1 slate.
-                  </p>
+            <!-- Action 2: Reset Preferences to Default -->
+            <div
+              class="p-4 rounded-lg border border-[#2B3036] bg-[#111317] hover:border-[#D9A441]/50 transition-all flex flex-col justify-between gap-3 shadow-xs">
+              <div>
+                <div class="flex items-center gap-2 font-bold text-xs text-[#E8E6E1]">
+                  <span class="text-base text-[#D9A441]">⚙️</span>
+                  <span>Reset Search Preferences</span>
                 </div>
-                <button type="button" onclick="executeSettingsReset('fresh_start')" id="btn-reset-fresh"
-                  class="w-full py-2 px-3 rounded text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:border-rose-500 flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer">
-                  <span>Wipe All & Start Fresh</span>
-                </button>
+                <p class="text-[11px] text-[#9AA0A6] mt-1.5 leading-snug">
+                  Restores default match threshold (60%), commute radius (25 km), 72h freshness, and all job boards without touching your resume.
+                </p>
               </div>
+              <button type="button" onclick="executeSettingsReset('reset_preferences')" id="btn-reset-prefs"
+                class="w-full py-2 px-3 rounded text-xs font-semibold bg-[#242830] hover:bg-[#2B3036] text-[#D9A441] border border-[#D9A441]/30 hover:border-[#D9A441] flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer">
+                <span>Restore Default Settings</span>
+              </button>
+            </div>
+
+            <!-- Action 3: Start from Fresh (Full Reset) -->
+            <div
+              class="p-4 rounded-lg border border-rose-500/30 bg-[#161214] hover:border-rose-500/60 transition-all flex flex-col justify-between gap-3 shadow-xs">
+              <div>
+                <div class="flex items-center gap-2 font-bold text-xs text-rose-300">
+                  <span class="text-base">Delete 🗑️</span>
+                  <span>Start from Fresh (Full Reset)</span>
+                </div>
+                <p class="text-[11px] text-zinc-400 mt-1.5 leading-snug">
+                  Wipes candidate profile, uploaded resumes, all job tracking history (seen, pending, rejected), and restores default settings for a clean day-1 slate.
+                </p>
+              </div>
+              <button type="button" onclick="executeSettingsReset('fresh_start')" id="btn-reset-fresh"
+                class="w-full py-2 px-3 rounded text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:border-rose-500 flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer">
+                <span>Wipe All & Start Fresh</span>
+              </button>
             </div>
           </div>
         </div>

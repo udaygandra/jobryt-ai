@@ -34,6 +34,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   score_threshold: 60,           // Minimum match score to notify (0-100)
   cron_schedule: '30 8,11,14,17,20 * * *',  // When to run the pipeline
   cron_description: '5 times daily (8:30 AM, 11:30 AM, 2:30 PM, 5:30 PM, 8:30 PM)',
+  custom_times: ['08:30', '11:30', '14:30', '17:30', '20:30'], // Daily scan times (up to 5)
   work_type: 'Open to All',      // Remote, Hybrid, Onsite, or all
   commute_radius_km: 25,         // Commute radius in kilometers (0-100, default 25)
   country_scope: 'AUTO',         // CA, US, US_CA, GLOBAL, or AUTO-detect
@@ -63,13 +64,14 @@ const DEFAULT_SETTINGS = Object.freeze({
 // ── Schedule Presets ────────────────────────────────────────────────────────
 // Pre-defined cron schedules users can pick from settings UI and Telegram buttons.
 const SCHEDULE_PRESETS = Object.freeze({
-  'DAILY':    { cron: '30 8 * * *',              desc: 'Daily Morning Sweep (8:30 AM)' },
-  'TWICE':    { cron: '30 8,17 * * *',           desc: 'Morning & Evening (8:30 AM & 5:30 PM)' },
-  '3X':       { cron: '30 8,13,17 * * *',        desc: 'Workday Pulse (3x - 8:30 AM, 1 PM, 5:30 PM)' },
-  '4H':       { cron: '0 */4 * * *',             desc: 'Every 4 Hours' },
-  '5X':       { cron: '30 8,11,14,17,20 * * *', desc: '5 times daily (8:30 AM, 11:30 AM, 2:30 PM, 5:30 PM, 8:30 PM)' },
+  'DAILY':    { cron: '30 8 * * *',              desc: 'Daily Morning Sweep (8:30 AM)', times: ['08:30'] },
+  'TWICE':    { cron: '30 8,17 * * *',           desc: 'Morning & Evening (8:30 AM & 5:30 PM)', times: ['08:30', '17:30'] },
+  '3X':       { cron: '30 8,13,17 * * *',        desc: 'Workday Pulse (3x - 8:30 AM, 1 PM, 5:30 PM)', times: ['08:30', '13:00', '17:30'] },
+  '4H':       { cron: '0 */4 * * *',             desc: 'Every 4 Hours', times: ['00:00', '04:00', '08:00', '12:00', '16:00'] },
+  '5X':       { cron: '30 8,11,14,17,20 * * *', desc: '5 times daily (8:30 AM, 11:30 AM, 2:30 PM, 5:30 PM, 8:30 PM)', times: ['08:30', '11:30', '14:30', '17:30', '20:30'] },
+  'CUSTOM':   { cron: '30 8 * * *',              desc: 'Custom Daily Schedule', times: ['08:30'] },
   'HOURLY':   { cron: '0 * * * *',               desc: 'Every hour' },
-  'WEEKDAYS': { cron: '30 8 * * 1-5',            desc: 'Weekdays at 8:30 AM (Mon-Fri)' },
+  'WEEKDAYS': { cron: '30 8 * * 1-5',            desc: 'Weekdays at 8:30 AM (Mon-Fri)', times: ['08:30'] },
 });
 
 // ── Work Mode Options ───────────────────────────────────────────────────────
@@ -136,6 +138,17 @@ function sanitizeSettings(raw, masterProfile = null) {
   // Clamp commute_radius_km between 0 and 100 (default 25)
   const radius = parseInt(sanitized.commute_radius_km, 10);
   sanitized.commute_radius_km = (!isNaN(radius) && radius >= 0 && radius <= 100) ? radius : 25;
+
+  // Sanitize custom_times: up to 5 valid HH:MM times
+  if (Array.isArray(raw.custom_times)) {
+    const validTimes = raw.custom_times
+      .filter(t => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t.trim()))
+      .map(t => t.trim())
+      .slice(0, 5);
+    sanitized.custom_times = validTimes.length > 0 ? validTimes : ['08:30'];
+  } else if (!sanitized.custom_times || !Array.isArray(sanitized.custom_times)) {
+    sanitized.custom_times = ['08:30'];
+  }
 
   return sanitized;
 }
@@ -572,6 +585,7 @@ module.exports = {
   WORK_MODES,
   getSettings,
   updateSettings,
+  sanitizeSettings,
   factoryResetSettings,
   parseHumanSchedule,
   renderSettingsDashboard,

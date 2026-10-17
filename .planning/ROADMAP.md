@@ -448,12 +448,12 @@ updated: 2026-10-08T17:36:00Z
 ---
 
 ### Phase 44: Settings Tabbed Sub-Menus, Polished Dual-Theme Toggle & Multi-Time Daily Scheduler (Up to 5 Custom Times)
-**Status:** 📋 Ready for Execution (Milestone v1.2)
+**Status:** ✅ Complete (Milestone v1.2)
 **Objective:** Segregate the massive Settings page into 5 clean, interactive sub-menus (Targeting, Boards, Automation, AI Engine, Hygiene); overhaul the Automatic Scanning toggle with explicit track and thumb elements rendering flawlessly in dark and light themes; and introduce an intuitive 24-hour daily time builder where users can select up to 5 custom scan times per day in their local timezone without touching cron syntax.
 
 **Plans:**
-- [ ] [Plan 44.1: Settings Page Modular Sub-Menu Segregation](.planning/phases/44/44-PLAN.md)
-- [ ] [Plan 44.2: Robust Dual-Theme Toggle Switch Overhaul](.planning/phases/44/44-PLAN.md)
-- [ ] [Plan 44.3: Multi-Time Daily Scheduler (Up to 5 Custom Times / 24h Clock)](.planning/phases/44/44-PLAN.md)
-- [ ] [Plan 44.4: Automated Test Suite & Multi-Theme Verification](.planning/phases/44/44-PLAN.md)
+- [x] [Plan 44.1: Settings Page Modular Sub-Menu Segregation](.planning/phases/44/44-PLAN.md)
+- [x] [Plan 44.2: Robust Dual-Theme Toggle Switch Overhaul](.planning/phases/44/44-PLAN.md)
+- [x] [Plan 44.3: Multi-Time Daily Scheduler (Up to 5 Custom Times / 24h Clock)](.planning/phases/44/44-PLAN.md)
+- [x] [Plan 44.4: Automated Test Suite & Multi-Theme Verification](.planning/phases/44/44-PLAN.md)
 

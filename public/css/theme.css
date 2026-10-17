@@ -1068,4 +1068,98 @@ body {
   color: #64748B !important;
 }
 
+/* ── Settings Subtab Navigation ────────────────────────────────────────── */
+.settings-subtab {
+  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.settings-subtab.active {
+  background-color: #242830 !important;
+  border-color: #D9A441 !important;
+  color: #E8E6E1 !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+[data-theme="light"] .settings-subtab.active {
+  background-color: #FFFFFF !important;
+  border-color: #B45309 !important;
+  color: #1E232B !important;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08) !important;
+}
+
+[data-theme="light"] .settings-subtab:not(.active) {
+  color: #5A6472 !important;
+}
+
+[data-theme="light"] .settings-subtab:not(.active):hover {
+  background-color: #F1F3F5 !important;
+  color: #1E232B !important;
+}
+
+/* ── Scheduler Pill Toggle Switch (Explicit Dual-Theme Control) ────────── */
+#sched-toggle-track {
+  width: 2.75rem; /* 44px */
+  height: 1.5rem;  /* 24px */
+  border-radius: 9999px;
+  position: relative;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+#sched-toggle-thumb {
+  width: 1.25rem; /* 20px */
+  height: 1.25rem; /* 20px */
+  background-color: #FFFFFF;
+  border-radius: 9999px;
+  position: absolute;
+  top: 1px;
+  left: 2px;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+#sched-toggle-track.sched-track-active {
+  background-color: #D9A441 !important;
+  border-color: #D9A441 !important;
+  box-shadow: 0 0 10px rgba(217, 164, 65, 0.35);
+}
+
+#sched-toggle-track.sched-track-inactive {
+  background-color: #2B3036 !important;
+  border-color: #3D444D !important;
+  box-shadow: none !important;
+}
+
+[data-theme="light"] #sched-toggle-track.sched-track-active {
+  background-color: #B45309 !important;
+  border-color: #B45309 !important;
+  box-shadow: 0 0 8px rgba(180, 83, 9, 0.25);
+}
+
+[data-theme="light"] #sched-toggle-track.sched-track-inactive {
+  background-color: #CBD5E1 !important;
+  border-color: #94A3B8 !important;
+  box-shadow: none !important;
+}
+
+/* ── Time Slot Badge & Card Focus ──────────────────────────────────────── */
+.sched-time-slot {
+  transition: all 0.15s ease;
+}
+
+.sched-time-slot:hover {
+  border-color: #D9A441;
+}
+
+[data-theme="light"] .sched-time-slot {
+  background-color: #FFFFFF !important;
+  border-color: #E2E8F0 !important;
+}
+
+[data-theme="light"] .sched-time-slot:hover {
+  border-color: #B45309 !important;
+}
+
+
 
