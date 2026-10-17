@@ -5,7 +5,58 @@
  */
 
 let currentAppliedFilter = 'all';
+let allRawAppliedJobs = [];
+window.appliedBoardFilter = 'all';
+window.appliedSortBy = 'relevance';
+window.appliedCurrentPage = 1;
+window.appliedPageSize = 10;
 const appliedJobsCache = new Map();
+
+function onAppliedBoardFilterChange(source) {
+  window.appliedBoardFilter = source;
+  window.appliedCurrentPage = 1;
+  applyAppliedFiltersAndSort();
+}
+
+function onAppliedSortChange(sortBy) {
+  window.appliedSortBy = sortBy;
+  applyAppliedFiltersAndSort();
+}
+
+function changeAppliedPage(page) {
+  window.appliedCurrentPage = Number(page);
+  applyAppliedFiltersAndSort(false);
+  const container = document.getElementById('applied-filter-bar');
+  if (container) container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function changeAppliedPageSize(size) {
+  window.appliedPageSize = size === 'all' ? 'all' : Number(size);
+  window.appliedCurrentPage = 1;
+  applyAppliedFiltersAndSort();
+}
+
+function populateAppliedBoardFilter(jobs) {
+  const select = document.getElementById('applied-board-filter');
+  if (!select) return;
+  const currentVal = window.appliedBoardFilter || 'all';
+
+  const boardCounts = {};
+  jobs.forEach(j => {
+    const src = (j.source || j.job_board || '').trim();
+    if (src) {
+      boardCounts[src] = (boardCounts[src] || 0) + 1;
+    }
+  });
+
+  const sortedBoards = Object.keys(boardCounts).sort();
+  let html = `<option value="all">All Job Boards (${jobs.length})</option>`;
+  sortedBoards.forEach(b => {
+    const selected = b === currentVal ? 'selected' : '';
+    html += `<option value="${escapeHtml(b)}" ${selected}>${escapeHtml(b)} (${boardCounts[b]})</option>`;
+  });
+  select.innerHTML = html;
+}
 
 async function loadAppliedJobs(filterStatus = null) {
   const container = document.getElementById('applied-jobs-list');
@@ -47,46 +98,244 @@ async function loadAppliedJobs(filterStatus = null) {
   try {
     const res = await fetch('/api/jobs/applied');
     const data = await res.json();
-    let applied = data.jobs || [];
+    allRawAppliedJobs = data.jobs || [];
 
     appliedJobsCache.clear();
-    (data.jobs || []).forEach(j => appliedJobsCache.set(String(j.id), j));
+    allRawAppliedJobs.forEach(j => appliedJobsCache.set(String(j.id), j));
 
+    const totalCount = allRawAppliedJobs.length;
     const tabCount = document.getElementById('tab-count-applied');
-    if (tabCount) tabCount.innerText = applied.length;
+    if (tabCount) tabCount.innerText = totalCount;
     const metricApplied = document.getElementById('metric-applied');
-    if (metricApplied) metricApplied.innerText = applied.length;
+    if (metricApplied) metricApplied.innerText = totalCount;
     const appliedBadge = document.getElementById('applied-count-badge');
-    if (appliedBadge) appliedBadge.innerText = `${applied.length} applications`;
+    if (appliedBadge) appliedBadge.innerText = `${totalCount} applications`;
     const aBadge = document.getElementById('tab-count-applied-badge');
-    if (aBadge) aBadge.innerText = applied.length;
+    if (aBadge) aBadge.innerText = totalCount;
     const sideApplied = document.getElementById('side-count-applied');
-    if (sideApplied) sideApplied.innerText = applied.length;
+    if (sideApplied) sideApplied.innerText = totalCount;
     const sideAppliedMetric = document.getElementById('side-metric-applied');
-    if (sideAppliedMetric) sideAppliedMetric.innerText = applied.length;
-    if (activeTab === 'applied') {
+    if (sideAppliedMetric) sideAppliedMetric.innerText = totalCount;
+    if (typeof activeTab !== 'undefined' && activeTab === 'applied') {
       const mobHeaderCount = document.getElementById('mobile-active-section-count');
-      if (mobHeaderCount) mobHeaderCount.innerText = applied.length;
+      if (mobHeaderCount) mobHeaderCount.innerText = totalCount;
     }
 
-    // Filter by stage if not 'all'
+    applyAppliedFiltersAndSort(true);
+  } catch (e) {
+    console.error('loadAppliedJobs error:', e);
+  }
+}
+
+function applyAppliedFiltersAndSort(syncBoards = true) {
+  const container = document.getElementById('applied-jobs-list');
+  if (!container) return;
+
+  if (syncBoards) {
+    populateAppliedBoardFilter(allRawAppliedJobs);
+  }
+
+  const searchInput = document.getElementById('applied-search-input');
+  const query = (searchInput ? searchInput.value : '').toLowerCase().trim();
+  const boardFilter = window.appliedBoardFilter || 'all';
+  const sortBy = window.appliedSortBy || 'relevance';
+
+  // 1. Filter
+  let filtered = allRawAppliedJobs.filter(app => {
+    // Stage Filter
     if (currentAppliedFilter && currentAppliedFilter !== 'all') {
-      applied = applied.filter(a => {
-        const s = (a.status || 'applied').toLowerCase();
-        return s === currentAppliedFilter.toLowerCase() || s.startsWith(currentAppliedFilter.toLowerCase());
-      });
+      const s = (app.status || 'applied').toLowerCase();
+      if (s !== currentAppliedFilter.toLowerCase() && !s.startsWith(currentAppliedFilter.toLowerCase())) {
+        return false;
+      }
     }
 
-    if (applied.length === 0) {
-      container.innerHTML = `
-        <div class="text-center py-16 text-slate-400 glass-card rounded-2xl border border-white/[0.07]">
-          <svg class="w-12 h-12 mx-auto text-slate-600 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-          <p class="font-semibold text-slate-300">No applications in "${currentAppliedFilter}" stage</p>
-          <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">When you click "Apply & Tailor PDF" on any qualified job, the generated zero-fabrication ATS PDF resume and tailored cover letter will be archived here.</p>
-        </div>
-      `;
-      return;
+    // Text Search Match (title, company, location, notes, tailored summary)
+    if (query) {
+      const title = (app.title || '').toLowerCase();
+      const company = (app.company || '').toLowerCase();
+      const location = (app.location || '').toLowerCase();
+      const notes = (app.notes || '').toLowerCase();
+      const summary = (app.tailored_summary || '').toLowerCase();
+      if (!title.includes(query) && !company.includes(query) && !location.includes(query) && !notes.includes(query) && !summary.includes(query)) {
+        return false;
+      }
     }
+
+    // Board Source Filter Match
+    if (boardFilter !== 'all') {
+      const src = (app.source || app.job_board || '').trim();
+      if (src !== boardFilter) return false;
+    }
+
+    return true;
+  });
+
+  // 2. Multi-Criterion Sorting
+  filtered.sort((a, b) => {
+    if (sortBy === 'skills') {
+      const scoreA = Number(a.score_breakdown?.skills_match ?? a.skills_score ?? a.ats_keyword_fit ?? a.match_score) || 0;
+      const scoreB = Number(b.score_breakdown?.skills_match ?? b.skills_score ?? b.ats_keyword_fit ?? b.match_score) || 0;
+      if (scoreB !== scoreA) return scoreB - scoreA;
+    } else if (sortBy === 'distance') {
+      const isRemoteA = a.is_remote || /(remote|anywhere|telecommute)/i.test(a.location || '');
+      const isRemoteB = b.is_remote || /(remote|anywhere|telecommute)/i.test(b.location || '');
+      const distA = isRemoteA ? 0 : (Number(a.distance_km) || 999);
+      const distB = isRemoteB ? 0 : (Number(b.distance_km) || 999);
+      if (distA !== distB) return distA - distB;
+    } else if (sortBy === 'date_desc') {
+      const dateA = new Date(a.applied_at || a.created || 0).getTime() || 0;
+      const dateB = new Date(b.applied_at || b.created || 0).getTime() || 0;
+      if (dateB !== dateA) return dateB - dateA;
+    } else {
+      // Default: Match score
+      const scoreA = Number(a.match_score ?? a.score ?? a.overall_score) || 0;
+      const scoreB = Number(b.match_score ?? b.score ?? b.overall_score) || 0;
+      if (scoreB !== scoreA) return scoreB - scoreA;
+    }
+    return String(a.id || '').localeCompare(String(b.id || ''));
+  });
+
+  // 3. Pagination Math & Boundary Clamping
+  const totalItems = filtered.length;
+  const pageSize = window.appliedPageSize === 'all' ? totalItems || 1 : (Number(window.appliedPageSize) || 10);
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+
+  if (window.appliedCurrentPage > totalPages) {
+    window.appliedCurrentPage = totalPages;
+  }
+  if (window.appliedCurrentPage < 1) {
+    window.appliedCurrentPage = 1;
+  }
+
+  const startIndex = (window.appliedCurrentPage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, totalItems);
+  const pageSlice = window.appliedPageSize === 'all' ? filtered : filtered.slice(startIndex, endIndex);
+
+  // 4. Update Header Badge & Pagination UI
+  const badge = document.getElementById('applied-filtered-count');
+  if (badge) {
+    if (query || (currentAppliedFilter && currentAppliedFilter !== 'all') || boardFilter !== 'all') {
+      badge.textContent = `Showing ${filtered.length} of ${allRawAppliedJobs.length}`;
+    } else {
+      badge.textContent = `Showing all (${allRawAppliedJobs.length})`;
+    }
+  }
+
+  renderAppliedPagination(totalItems, window.appliedCurrentPage, totalPages, startIndex, endIndex);
+
+  if (totalItems === 0) {
+    container.innerHTML = `
+      <div class="text-center py-16 text-slate-400 glass-card rounded-2xl border border-white/[0.07]">
+        <svg class="w-12 h-12 mx-auto text-slate-600 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        <p class="font-semibold text-slate-300">No applications match your current filters</p>
+        <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">Try resetting search, selecting "All Stages", or choosing a different job board.</p>
+        <button onclick="resetAppliedFilters()" class="mt-3.5 px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] active:scale-95 cursor-pointer">
+          Reset Filters
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  renderAppliedCards(pageSlice, container);
+}
+
+function resetAppliedFilters() {
+  const input = document.getElementById('applied-search-input');
+  if (input) input.value = '';
+  const boardSel = document.getElementById('applied-board-filter');
+  if (boardSel) boardSel.value = 'all';
+  const sortSel = document.getElementById('applied-sort-select');
+  if (sortSel) sortSel.value = 'relevance';
+
+  window.appliedBoardFilter = 'all';
+  window.appliedSortBy = 'relevance';
+  window.appliedCurrentPage = 1;
+  filterAppliedJobs('all');
+}
+
+function renderAppliedPagination(totalItems, currentPage, totalPages, startIndex, endIndex) {
+  const container = document.getElementById('applied-pagination-container');
+  if (!container) return;
+
+  if (totalItems === 0) {
+    container.classList.add('hidden');
+    return;
+  }
+  container.classList.remove('hidden');
+
+  // Update Summary Info
+  const startEl = document.getElementById('applied-page-start');
+  const endEl = document.getElementById('applied-page-end');
+  const totalEl = document.getElementById('applied-page-total');
+  if (startEl) startEl.textContent = totalItems === 0 ? 0 : startIndex + 1;
+  if (endEl) endEl.textContent = endIndex;
+  if (totalEl) totalEl.textContent = totalItems;
+
+  const pagesContainer = document.getElementById('applied-pagination-pages');
+  if (!pagesContainer) return;
+
+  let html = '';
+
+  // Prev Button
+  html += `
+    <button type="button" onclick="changeAppliedPage(${currentPage - 1})" ${currentPage <= 1 ? 'disabled' : ''}
+      class="pagination-btn flex items-center gap-1" title="Previous Page">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+      </svg>
+      <span>Prev</span>
+    </button>
+  `;
+
+  // Numbered Page Buttons with Smart Ellipsis
+  const maxButtons = 5;
+  let startPage = Math.max(1, currentPage - 2);
+  let endPage = Math.min(totalPages, startPage + maxButtons - 1);
+  if (endPage - startPage < maxButtons - 1) {
+    startPage = Math.max(1, endPage - maxButtons + 1);
+  }
+
+  if (startPage > 1) {
+    html += `<button type="button" onclick="changeAppliedPage(1)" class="pagination-btn">1</button>`;
+    if (startPage > 2) {
+      html += `<span class="px-1 text-[#5F6B76] text-xs select-none">...</span>`;
+    }
+  }
+
+  for (let p = startPage; p <= endPage; p++) {
+    const isActive = p === currentPage;
+    html += `
+      <button type="button" onclick="changeAppliedPage(${p})"
+        class="pagination-btn ${isActive ? 'pagination-active' : ''}">
+        ${p}
+      </button>
+    `;
+  }
+
+  if (endPage < totalPages) {
+    if (endPage < totalPages - 1) {
+      html += `<span class="px-1 text-[#5F6B76] text-xs select-none">...</span>`;
+    }
+    html += `<button type="button" onclick="changeAppliedPage(${totalPages})" class="pagination-btn">${totalPages}</button>`;
+  }
+
+  // Next Button
+  html += `
+    <button type="button" onclick="changeAppliedPage(${currentPage + 1})" ${currentPage >= totalPages ? 'disabled' : ''}
+      class="pagination-btn flex items-center gap-1" title="Next Page">
+      <span>Next</span>
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+      </svg>
+    </button>
+  `;
+
+  pagesContainer.innerHTML = html;
+}
+
+function renderAppliedCards(applied, container) {
 
     container.innerHTML = applied.map(app => {
       const appliedDate = app.applied_at ? new Date(app.applied_at).toLocaleDateString() : 'Recent';
@@ -316,15 +565,21 @@ async function saveApplicationNotes(jobId) {
 
 function filterAppliedJobs(status) {
   currentAppliedFilter = status;
+  window.appliedCurrentPage = 1;
   // Update button highlights
   document.querySelectorAll('.btn-applied-filter').forEach(btn => {
     if (btn.dataset.filter === status) {
-      btn.className = 'btn-applied-filter px-3 py-1 rounded-md text-xs font-semibold bg-[#D9A441] text-[#14161A] shadow-xs';
+      btn.className = 'btn-applied-filter shrink-0 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#D9A441] text-[#14161A] shadow-xs cursor-pointer';
     } else {
-      btn.className = 'btn-applied-filter px-3 py-1 rounded-md text-xs font-medium bg-[#1C1F24] text-[#9AA0A6] hover:text-[#E8E6E1] border border-[#2B3036]';
+      btn.className = 'btn-applied-filter shrink-0 px-3 py-1.5 rounded-md text-xs font-medium bg-[#1C1F24] text-[#9AA0A6] hover:text-[#E8E6E1] border border-[#2B3036] cursor-pointer';
     }
   });
-  loadAppliedJobs(status);
+
+  if (allRawAppliedJobs && allRawAppliedJobs.length > 0) {
+    applyAppliedFiltersAndSort(false);
+  } else {
+    loadAppliedJobs(status);
+  }
 }
 
 function togglePitchExpand(appId) {

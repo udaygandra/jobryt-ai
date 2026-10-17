@@ -1002,4 +1002,56 @@ body {
   color: #64748B !important;
 }
 
+/* ── Light Mode Overrides for Phase 38 Filter Bars & Pagination ────────────── */
+[data-theme="light"] #opp-filter-bar,
+[data-theme="light"] #applied-filter-bar,
+[data-theme="light"] #opp-pagination-container,
+[data-theme="light"] #applied-pagination-container {
+  background-color: #FFFFFF !important;
+  border-color: #E2E8F0 !important;
+  box-shadow: 0 1px 3px 0 rgba(24, 28, 33, 0.04);
+}
+
+[data-theme="light"] #opp-search-input,
+[data-theme="light"] #applied-search-input,
+[data-theme="light"] #opp-board-filter,
+[data-theme="light"] #applied-board-filter,
+[data-theme="light"] #opp-sort-select,
+[data-theme="light"] #applied-sort-select,
+[data-theme="light"] #opp-page-size-select,
+[data-theme="light"] #applied-page-size-select {
+  background-color: #FFFFFF !important;
+  border-color: #CBD5E1 !important;
+  color: #0F172A !important;
+}
+
+[data-theme="light"] #opp-search-input::placeholder,
+[data-theme="light"] #applied-search-input::placeholder {
+  color: #94A3B8 !important;
+}
+
+[data-theme="light"] #opp-filtered-count,
+[data-theme="light"] #applied-filtered-count,
+[data-theme="light"] #opp-pagination-info,
+[data-theme="light"] #applied-pagination-info {
+  background-color: #F8FAFC !important;
+  border-color: #E2E8F0 !important;
+  color: #475569 !important;
+}
+
+[data-theme="light"] #opp-page-start,
+[data-theme="light"] #opp-page-end,
+[data-theme="light"] #opp-page-total,
+[data-theme="light"] #applied-page-start,
+[data-theme="light"] #applied-page-end,
+[data-theme="light"] #applied-page-total {
+  color: #0F172A !important;
+}
+
+[data-theme="light"] #opp-score-filter,
+[data-theme="light"] #opp-worktype-filter {
+  background-color: #F8FAFC !important;
+  border-color: #E2E8F0 !important;
+}
+
 

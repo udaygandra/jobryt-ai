@@ -376,8 +376,13 @@ updated: 2026-10-08T17:36:00Z
 - [x] [Plan 37.2: Comprehensive Global Workplace Arrangement Engine Rewrite (Backend & Core)](.planning/phases/37/37-PLAN.md)
 - [x] [Plan 37.3: Global Multi-Country Workplace Matrix Benchmark & Regression Verification (Testing)](.planning/phases/37/37-PLAN.md)
 
+---
 
+### Phase 38: Modern Pagination, Multi-Criterion Sorting & Board Source Filtering (Opportunities & Applied)
+**Status:** 📋 Ready for Execution (Milestone v1.2)
+**Objective:** Deliver a modern, high-performance, and visually polished sorting, board filtering, and pagination system across both the Opportunities Queue and Applied Pipeline. Provides multi-criterion sorting (Relevance / Total Fit, Skill Match %, Distance / Proximity, Recency / Date), dynamic job board source filtering, and responsive pagination controls (10, 25, 50, All) with smooth scroll restoration and boundary protection.
 
-
-
-
+**Plans:**
+- [ ] [Plan 38.1: UI/UX Componentry & Styling for Sort, Board Filter & Pagination (Opportunities & Applied)](.planning/phases/38/38-PLAN.md)
+- [ ] [Plan 38.2: Client-side Engine for Multi-Criteria Sorting, Board Filtering & Page Navigation](.planning/phases/38/38-PLAN.md)
+- [ ] [Plan 38.3: QA Automated Test Suite & Multi-Device Responsive Verification](.planning/phases/38/38-PLAN.md)

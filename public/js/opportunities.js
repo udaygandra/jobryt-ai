@@ -505,10 +505,14 @@ async function loadPendingJobs(silent = false) {
   }
 }
 
-// ── Search & Filter State & Handlers ───────────────────────────────────────────
+// ── Search, Sort, Board Filter & Pagination State (Phase 38) ───────────────────
 window.currentScoreFilter = 'all';
 window.currentWorktypeFilter = 'all';
 window.activeScoreThreshold = 65;
+window.oppBoardFilter = 'all';
+window.oppSortBy = 'relevance';
+window.oppCurrentPage = 1;
+window.oppPageSize = 10;
 
 function updateThresholdFilterButtons(threshold = 65) {
   const btn = document.getElementById('opp-threshold-filter-btn');
@@ -525,6 +529,7 @@ function updateThresholdFilterButtons(threshold = 65) {
 
 function setScoreFilter(score) {
   window.currentScoreFilter = score;
+  window.oppCurrentPage = 1;
   document.querySelectorAll('.opp-score-btn').forEach(btn => {
     const isMatch = btn.getAttribute('data-score') === String(score);
     btn.className = isMatch
@@ -536,6 +541,7 @@ function setScoreFilter(score) {
 
 function setWorktypeFilter(mode) {
   window.currentWorktypeFilter = mode;
+  window.oppCurrentPage = 1;
   document.querySelectorAll('.opp-work-btn').forEach(btn => {
     const isMatch = btn.getAttribute('data-worktype') === String(mode);
     btn.className = isMatch
@@ -545,20 +551,82 @@ function setWorktypeFilter(mode) {
   filterOpportunities();
 }
 
+function onOppBoardFilterChange(source) {
+  window.oppBoardFilter = source;
+  window.oppCurrentPage = 1;
+  filterOpportunities();
+}
+
+function onOppSortChange(sortBy) {
+  window.oppSortBy = sortBy;
+  filterOpportunities();
+}
+
+function changeOppPage(page) {
+  window.oppCurrentPage = Number(page);
+  filterOpportunities(false);
+  const container = document.getElementById('opp-filter-bar');
+  if (container) container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function changeOppPageSize(size) {
+  window.oppPageSize = size === 'all' ? 'all' : Number(size);
+  window.oppCurrentPage = 1;
+  filterOpportunities();
+}
+
+function populateOppBoardFilter(jobs) {
+  const select = document.getElementById('opp-board-filter');
+  if (!select) return;
+  const currentVal = window.oppBoardFilter || 'all';
+
+  const boardCounts = {};
+  jobs.forEach(j => {
+    const src = (j.source || j.job_board || '').trim();
+    if (src) {
+      boardCounts[src] = (boardCounts[src] || 0) + 1;
+    }
+  });
+
+  const sortedBoards = Object.keys(boardCounts).sort();
+  let html = `<option value="all">All Job Boards (${jobs.length})</option>`;
+  sortedBoards.forEach(b => {
+    const selected = b === currentVal ? 'selected' : '';
+    html += `<option value="${escapeHtml(b)}" ${selected}>${escapeHtml(b)} (${boardCounts[b]})</option>`;
+  });
+  select.innerHTML = html;
+}
+
 function resetOppFilters() {
   const input = document.getElementById('opp-search-input');
   if (input) input.value = '';
+  const boardSel = document.getElementById('opp-board-filter');
+  if (boardSel) boardSel.value = 'all';
+  const sortSel = document.getElementById('opp-sort-select');
+  if (sortSel) sortSel.value = 'relevance';
+
+  window.oppBoardFilter = 'all';
+  window.oppSortBy = 'relevance';
+  window.oppCurrentPage = 1;
+
   setScoreFilter('all');
   setWorktypeFilter('all');
 }
 
-function filterOpportunities() {
+function filterOpportunities(syncBoards = true) {
   const jobs = window.allLoadedPendingJobs || [];
+  if (syncBoards) {
+    populateOppBoardFilter(jobs);
+  }
+
   const searchInput = document.getElementById('opp-search-input');
   const query = (searchInput ? searchInput.value : '').toLowerCase().trim();
   const scoreMin = window.currentScoreFilter === 'all' ? 0 : Number(window.currentScoreFilter);
   const worktype = window.currentWorktypeFilter || 'all';
+  const boardFilter = window.oppBoardFilter || 'all';
+  const sortBy = window.oppSortBy || 'relevance';
 
+  // 1. Filter
   const filtered = jobs.filter(job => {
     // Search query match
     if (query) {
@@ -584,20 +652,153 @@ function filterOpportunities() {
       }
     }
 
+    // Board filter match
+    if (boardFilter !== 'all') {
+      const src = (job.source || job.job_board || '').trim();
+      if (src !== boardFilter) return false;
+    }
+
     return true;
   });
 
+  // 2. Multi-Criterion Sorting
+  filtered.sort((a, b) => {
+    if (sortBy === 'skills') {
+      const scoreA = Number(a.score_breakdown?.skills_match ?? a.skills_score ?? a.score ?? a.match_score) || 0;
+      const scoreB = Number(b.score_breakdown?.skills_match ?? b.skills_score ?? b.score ?? b.match_score) || 0;
+      if (scoreB !== scoreA) return scoreB - scoreA;
+    } else if (sortBy === 'distance') {
+      // Remote jobs prioritized or lowest km
+      const isRemoteA = a.is_remote || /(remote|anywhere|telecommute)/i.test(a.location || '');
+      const isRemoteB = b.is_remote || /(remote|anywhere|telecommute)/i.test(b.location || '');
+      const distA = isRemoteA ? 0 : (Number(a.distance_km) || 999);
+      const distB = isRemoteB ? 0 : (Number(b.distance_km) || 999);
+      if (distA !== distB) return distA - distB;
+    } else if (sortBy === 'date_desc') {
+      const dateA = new Date(a.scanned_at || a.created || a.date_posted || 0).getTime() || 0;
+      const dateB = new Date(b.scanned_at || b.created || b.date_posted || 0).getTime() || 0;
+      if (dateB !== dateA) return dateB - dateA;
+    } else {
+      // Default: Relevance / Total Fit
+      const scoreA = Number(a.score ?? a.match_score ?? a.overall_score) || 0;
+      const scoreB = Number(b.score ?? b.match_score ?? b.overall_score) || 0;
+      if (scoreB !== scoreA) return scoreB - scoreA;
+    }
+
+    // Secondary tie-breaker for rock-solid stability
+    return String(a.id || '').localeCompare(String(b.id || ''));
+  });
+
+  // 3. Pagination Math & Boundary Clamping
+  const totalItems = filtered.length;
+  const pageSize = window.oppPageSize === 'all' ? totalItems || 1 : (Number(window.oppPageSize) || 10);
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  
+  if (window.oppCurrentPage > totalPages) {
+    window.oppCurrentPage = totalPages;
+  }
+  if (window.oppCurrentPage < 1) {
+    window.oppCurrentPage = 1;
+  }
+
+  const startIndex = (window.oppCurrentPage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, totalItems);
+  const pageSlice = window.oppPageSize === 'all' ? filtered : filtered.slice(startIndex, endIndex);
+
+  // 4. Update Badge and Pagination UI
   const badge = document.getElementById('opp-filtered-count');
   if (badge) {
-    if (query || scoreMin > 0 || worktype !== 'all') {
+    if (query || scoreMin > 0 || worktype !== 'all' || boardFilter !== 'all') {
       badge.textContent = `Showing ${filtered.length} of ${jobs.length}`;
     } else {
       badge.textContent = `Showing all (${jobs.length})`;
     }
   }
 
+  renderOppPagination(totalItems, window.oppCurrentPage, totalPages, startIndex, endIndex);
+
   const isFilterZero = filtered.length === 0 && jobs.length > 0;
-  renderPendingJobs(filtered, isFilterZero);
+  renderPendingJobs(pageSlice, isFilterZero);
+}
+
+function renderOppPagination(totalItems, currentPage, totalPages, startIndex, endIndex) {
+  const container = document.getElementById('opp-pagination-container');
+  if (!container) return;
+
+  if (totalItems === 0) {
+    container.classList.add('hidden');
+    return;
+  }
+  container.classList.remove('hidden');
+
+  // Update Summary Info
+  const startEl = document.getElementById('opp-page-start');
+  const endEl = document.getElementById('opp-page-end');
+  const totalEl = document.getElementById('opp-page-total');
+  if (startEl) startEl.textContent = totalItems === 0 ? 0 : startIndex + 1;
+  if (endEl) endEl.textContent = endIndex;
+  if (totalEl) totalEl.textContent = totalItems;
+
+  const pagesContainer = document.getElementById('opp-pagination-pages');
+  if (!pagesContainer) return;
+
+  let html = '';
+
+  // Prev Button
+  html += `
+    <button type="button" onclick="changeOppPage(${currentPage - 1})" ${currentPage <= 1 ? 'disabled' : ''}
+      class="pagination-btn flex items-center gap-1" title="Previous Page">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+      </svg>
+      <span>Prev</span>
+    </button>
+  `;
+
+  // Numbered Page Buttons with Smart Ellipsis
+  const maxButtons = 5;
+  let startPage = Math.max(1, currentPage - 2);
+  let endPage = Math.min(totalPages, startPage + maxButtons - 1);
+  if (endPage - startPage < maxButtons - 1) {
+    startPage = Math.max(1, endPage - maxButtons + 1);
+  }
+
+  if (startPage > 1) {
+    html += `<button type="button" onclick="changeOppPage(1)" class="pagination-btn">1</button>`;
+    if (startPage > 2) {
+      html += `<span class="px-1 text-[#5F6B76] text-xs select-none">...</span>`;
+    }
+  }
+
+  for (let p = startPage; p <= endPage; p++) {
+    const isActive = p === currentPage;
+    html += `
+      <button type="button" onclick="changeOppPage(${p})"
+        class="pagination-btn ${isActive ? 'pagination-active' : ''}">
+        ${p}
+      </button>
+    `;
+  }
+
+  if (endPage < totalPages) {
+    if (endPage < totalPages - 1) {
+      html += `<span class="px-1 text-[#5F6B76] text-xs select-none">...</span>`;
+    }
+    html += `<button type="button" onclick="changeOppPage(${totalPages})" class="pagination-btn">${totalPages}</button>`;
+  }
+
+  // Next Button
+  html += `
+    <button type="button" onclick="changeOppPage(${currentPage + 1})" ${currentPage >= totalPages ? 'disabled' : ''}
+      class="pagination-btn flex items-center gap-1" title="Next Page">
+      <span>Next</span>
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+      </svg>
+    </button>
+  `;
+
+  pagesContainer.innerHTML = html;
 }
 
 // ── Scan Diagnostics & Polling Controller ──────────────────────────────────────
