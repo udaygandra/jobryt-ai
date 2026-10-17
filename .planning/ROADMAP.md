@@ -365,6 +365,18 @@ updated: 2026-10-08T17:36:00Z
 - [x] [Plan 36.2: Adaptive Freshness Window, Snippet-Aware Scoring & Seniority Recalibration](.planning/phases/36/36-PLAN.md)
 - [x] [Plan 36.3: Multi-Board Yield Benchmark & Regression Test Suite](.planning/phases/36/36-PLAN.md)
 
+---
+
+### Phase 37: Commute Radius Slider Alignment & Global Workplace Arrangement Engine (All Countries)
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** Correct visual misalignment between commute radius slider thumb and tick labels using exact percentage geometry; overhaul workplace arrangement query builders and eligibility filtering across all 16+ job boards for all supported global countries (Europe: UK, DE, FR, NL, IT, ES, PL, AT, SE, CH, IE; Asia-Pacific: IN, SG, AU, NZ, JP; Middle East: AE; Latin America: BR, MX; North America: US, CA; and Global Remote) so that Remote Only, Hybrid Only, Hybrid & Remote, Onsite Only, and Open to All produce distinctly tailored, verified job results without result collapse.
+
+**Plans:**
+- [x] [Plan 37.1: Commute Radius Slider & Tick Marks Geometric Alignment (UI)](.planning/phases/37/37-PLAN.md)
+- [x] [Plan 37.2: Comprehensive Global Workplace Arrangement Engine Rewrite (Backend & Core)](.planning/phases/37/37-PLAN.md)
+- [x] [Plan 37.3: Global Multi-Country Workplace Matrix Benchmark & Regression Verification (Testing)](.planning/phases/37/37-PLAN.md)
+
+
 
 
 

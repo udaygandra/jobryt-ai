@@ -24,7 +24,22 @@ const LINKEDIN_DISTANCES_MILES = [10, 25, 50, 75, 100];
 
 /** Which workplace modes does the user accept? Blank / Open to All => all three. */
 function parseWorkModes(workType) {
-  const t = String(workType || '').toLowerCase();
+  const t = String(workType || '').toLowerCase().trim();
+  if (!t || t === 'open to all' || t === 'any') {
+    return { remote: true, hybrid: true, onsite: true, any: true };
+  }
+  if (t === 'remote only' || (t.includes('remote') && !t.includes('hybrid') && !t.includes('all'))) {
+    return { remote: true, hybrid: false, onsite: false, any: false };
+  }
+  if (t === 'hybrid only') {
+    return { remote: false, hybrid: true, onsite: false, any: false };
+  }
+  if (t === 'hybrid & remote' || t === 'hybrid and remote' || (t.includes('hybrid') && t.includes('remote'))) {
+    return { remote: true, hybrid: true, onsite: false, any: false };
+  }
+  if (t === 'onsite only' || t === 'onsite' || t === 'on-site') {
+    return { remote: false, hybrid: false, onsite: true, any: false };
+  }
   const remote = /remote/.test(t);
   const hybrid = /hybrid/.test(t);
   const onsite = /on-?site|in-?office|in-?person/.test(t);
@@ -35,6 +50,11 @@ function parseWorkModes(workType) {
 /** Remote is the ONLY accepted mode (so location/radius must not be sent). */
 function isRemoteOnly(modes) {
   return modes.remote && !modes.hybrid && !modes.onsite;
+}
+
+/** Accepts physical presence in candidate's city (hybrid or onsite) */
+function acceptsLocalPresence(modes) {
+  return modes.hybrid || modes.onsite || modes.any;
 }
 
 function clampRadiusKm(r) {
@@ -206,11 +226,11 @@ function buildUSAJobs(ctx) {
 }
 
 // ── Shared work-mode classifier (replaces copy-pasted regex blocks) ─────────
-const RE_HYBRID_LOC = /\b(hybrid|hybride)\b/i;
-const RE_HYBRID_DESC = /\b(hybrid|hybride|hybrid\s+work|hybrid\s+role|hybrid\s+model|hybrid\s+environment|in-office\s+and\s+remote|in\s+office\s+and\s+remote)\b/i;
+const RE_HYBRID_LOC = /\b(hybrid|hybride|h[íi]brido|h[íi]brida)\b/i;
+const RE_HYBRID_DESC = /\b(hybrid|hybride|h[íi]brido|h[íi]brida|hybrid\s+work|hybrid\s+role|hybrid\s+model|hybrid\s+environment|in-office\s+and\s+remote|in\s+office\s+and\s+remote|t[ée]l[ée]travail\s+partiel)\b/i;
 const RE_REMOTE_TITLE_LOC = /\b(remote|wfh|telecommute|virtual)\b/i;
 const RE_REMOTE_DESC = /\b(100%\s*remote|fully\s*remote|fully-remote|permanent\s*remote|remote\s*across\s*canada|remote\s*anywhere\s*in\s*canada|work\s*from\s*home\s*anywhere)\b/i;
-const RE_NEG_REMOTE = /\b(no remote|not remote|non-remote|not a remote|remote:\s*no|100%\s*on-site|100%\s*in-office|strictly in-office|strictly on-site|on-site only|in-person only|no work from home|no wfh)\b/i;
+const RE_NEG_REMOTE = /\b(no remote|not remote|non-remote|not a remote|remote:\s*no|100%\s*on-site|100%\s*in-office|strictly in-office|strictly on-site|on-site only|in-person only|no work from home|no wfh|présentiel|presential|vor ort|presencial)\b/i;
 
 /**
  * Classify workplace mode. A hybrid signal ALWAYS wins over remote words,
@@ -226,7 +246,7 @@ function classifyWorkMode(title = '', loc = '', desc = '', { sourceRemote = fals
 }
 
 module.exports = {
-  parseWorkModes, isRemoteOnly, clampRadiusKm, kmToMiles, freshnessDays,
+  parseWorkModes, isRemoteOnly, acceptsLocalPresence, clampRadiusKm, kmToMiles, freshnessDays,
   freshnessToLinkedIn, snapLinkedInDistance, coreTitle, redact,
   buildAdzuna, buildLinkedIn, buildJobBank, buildIndeed, buildUSAJobs,
   classifyWorkMode,

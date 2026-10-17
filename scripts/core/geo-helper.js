@@ -741,9 +741,21 @@ function calculateLocationFitScore(jobLoc, candidateLocations = [], countryScope
   const eligible = isJobLocationEligible(jobLoc, candidateLocations, countryScope, isDetectedRemote, descText);
   if (!eligible) return 15;
 
-  // 2. Candidate wants Remote-only but job is strictly onsite or negative-remote
-  if (pref.includes('remote') && !pref.includes('hybrid') && (hasNegativeRemote || !isDetectedRemote)) {
-    return 15;
+  const isHybridJob = /\b(hybrid|hybride|flexible work model|in-office \d days|partially remote|in-office and remote|in office and remote)\b/i.test(`${lower} ${descText}`);
+
+  // 2. Candidate wants Remote-only but job is strictly onsite, negative-remote, or hybrid
+  if (pref === 'remote only' || (pref.includes('remote') && !pref.includes('hybrid') && !pref.includes('all'))) {
+    if (hasNegativeRemote || !isDetectedRemote || isHybridJob) return 15;
+  }
+
+  // Candidate wants Hybrid Only but job is 100% pure remote or 100% onsite
+  if (pref === 'hybrid only') {
+    if (!isHybridJob) return 15;
+  }
+
+  // Candidate wants Onsite Only but job is remote or hybrid
+  if (pref === 'onsite only' || pref === 'onsite' || pref === 'on-site' || pref === 'on-site only') {
+    if (isDetectedRemote || isHybridJob) return 15;
   }
 
   // 3. Remote within candidate's country scope -> Always 100% (zero travel required)
@@ -798,19 +810,32 @@ function isJobWorkplaceEligible(jobLoc, jobDesc = '', jobTitle = '', candidateWo
   const text = `${jobLoc || ''} ${jobTitle || ''} ${jobDesc || ''}`.toLowerCase();
 
   const hasNegativeRemote = isExplicitlyNegativeRemote(text);
-  const isRemoteJob = !hasNegativeRemote && (isExplicitRemoteSource || /\b(remote|work from home|wfh|telecommute|virtual|anywhere)\b/i.test(text));
-  const isHybridJob = /\b(hybrid|flexible work model|in-office \d days|partially remote)\b/i.test(text);
-  const isStrictlyOnsite = hasNegativeRemote || /\b(100% on-site|on-site only|in-person only|no remote|must be in office 5 days)\b/i.test(text);
+  const isHybridJob = /\b(hybrid|hybride|flexible work model|in-office \d days|partially remote|in-office and remote|in office and remote)\b/i.test(text);
+  const isStrictlyOnsite = hasNegativeRemote || /\b(100% on-site|on-site only|in-person only|no remote|must be in office 5 days|strictly in-office|strictly on-site)\b/i.test(text);
+  // Pure remote role: has remote indicator, NOT hybrid, and NOT strictly onsite
+  const isRemoteJob = !hasNegativeRemote && !isHybridJob && (isExplicitRemoteSource || /\b(remote|work from home|wfh|telecommute|virtual|anywhere)\b/i.test(text));
 
-  if (pref.includes('remote') && !pref.includes('hybrid')) {
+  // 1. Remote Only (100% Remote, zero hybrid, zero onsite)
+  if (pref === 'remote only' || (pref.includes('remote') && !pref.includes('hybrid') && !pref.includes('all'))) {
     return isRemoteJob && !isStrictlyOnsite && !isHybridJob;
   }
-  if (pref.includes('onsite') || pref.includes('on-site')) {
-    return !isRemoteJob;
+
+  // 2. Hybrid Only (Partial Remote / In-office, zero pure remote, zero pure onsite)
+  if (pref === 'hybrid only') {
+    return isHybridJob && !isStrictlyOnsite;
   }
-  if (pref.includes('hybrid')) {
-    return isHybridJob || isRemoteJob || !isStrictlyOnsite;
+
+  // 3. Hybrid & Remote (Allows Remote OR Hybrid, strictly NO 100% Onsite)
+  if (pref === 'hybrid & remote' || pref === 'hybrid and remote' || (pref.includes('hybrid') && pref.includes('remote'))) {
+    return (isRemoteJob || isHybridJob) && !isStrictlyOnsite;
   }
+
+  // 4. Onsite Only (100% In-Office, zero remote, zero hybrid)
+  if (pref === 'onsite only' || pref === 'onsite' || pref === 'on-site' || pref === 'on-site only') {
+    return !isRemoteJob && !isHybridJob;
+  }
+
+  // 5. Open to All
   return true;
 }
 

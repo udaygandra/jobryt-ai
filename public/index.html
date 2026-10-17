@@ -1097,6 +1097,7 @@
                 <option value="Open to All">Open to All (Remote/Hybrid/Onsite)</option>
                 <option value="Remote Only">Remote Only</option>
                 <option value="Hybrid & Remote">Hybrid & Remote</option>
+                <option value="Hybrid Only">Hybrid Only</option>
                 <option value="Onsite Only">Onsite Only</option>
               </select>
             </div>
@@ -1112,14 +1113,17 @@
                   <span id="lbl-radius">25</span>&nbsp;km
                 </span>
               </div>
-              <input type="range" id="cfg-radius" min="0" max="100" step="5" value="25"
-                oninput="document.getElementById('lbl-radius').innerText = this.value"
-                class="w-full h-2 bg-[#242830] rounded-lg appearance-none cursor-pointer accent-[#D9A441]">
-              <div class="flex justify-between text-[10px] text-[#9AA0A6] mt-1 font-mono">
-                <span>0 km (City Only)</span>
-                <span class="text-[#D9A441]">25 km (Default)</span>
-                <span>50 km</span>
-                <span>100 km</span>
+              <div class="relative w-full">
+                <input type="range" id="cfg-radius" min="0" max="100" step="5" value="25"
+                  oninput="document.getElementById('lbl-radius').innerText = this.value"
+                  class="w-full h-2 bg-[#242830] rounded-lg appearance-none cursor-pointer accent-[#D9A441] m-0 block">
+                <!-- Precision-anchored percentage tick marks & labels matching 0, 25, 50, 100 on linear slider -->
+                <div class="relative w-full h-5 text-[10px] text-[#9AA0A6] mt-1.5 font-mono select-none">
+                  <span class="absolute left-0 text-left">0 km (City Only)</span>
+                  <span class="absolute left-1/4 -translate-x-1/2 text-center text-[#D9A441] font-semibold">25 km (Default)</span>
+                  <span class="absolute left-1/2 -translate-x-1/2 text-center">50 km</span>
+                  <span class="absolute right-0 text-right">100 km</span>
+                </div>
               </div>
               <p class="text-[11px] text-[#9AA0A6] mt-1.5">
                 Radial gradient scoring: 90-100% within 20% radius, 80-90% within 50%, 70-80% up to radius limit.

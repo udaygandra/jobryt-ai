@@ -38,6 +38,7 @@ const {
   getSearchLocationQuery,
   isExplicitlyNegativeRemote,
 } = require('../core/geo-helper');
+const { parseWorkModes, isRemoteOnly, acceptsLocalPresence } = require('./board-requests');
 
 const dataDir = getDataDir();
 const profileObj = readJsonFile(path.join(__dirname, '..', '..', 'data', 'profiles', 'master-profile.json'), {});
@@ -204,8 +205,9 @@ async function fetchAdzuna() {
   }
 
   let count = 0;
-  const isExplicitRemote = candidateWorkType.toLowerCase().includes('remote') || CTX.loc.toLowerCase() === 'remote';
-  let searchWhere = isExplicitRemote ? '' : CTX.loc;
+  const modes = parseWorkModes(candidateWorkType);
+  const remoteOnly = isRemoteOnly(modes) || CTX.loc.toLowerCase() === 'remote';
+  let searchWhere = remoteOnly ? '' : CTX.loc;
   try {
     const resolvedLoc = getSearchLocationQuery(CTX.loc);
     if (resolvedLoc && searchWhere && searchWhere.toLowerCase() !== 'remote') {
@@ -236,7 +238,7 @@ async function fetchAdzuna() {
       if (!data || !Array.isArray(data.results)) return;
 
       for (const item of data.results) {
-        const rawLoc = (item.location && item.location.display_name) || (isExplicitRemote ? 'Remote' : CTX.loc);
+        const rawLoc = (item.location && item.location.display_name) || (remoteOnly ? 'Remote' : CTX.loc);
         const rawTitle = item.title ? item.title.replace(/<\/?[^>]+(>|$)/g, "").trim() : CTX.role;
         const rawDesc = item.description ? item.description.replace(/<\/?[^>]+(>|$)/g, "").trim() : '';
         
@@ -252,7 +254,7 @@ async function fetchAdzuna() {
 
         const isExplicitDescRemote = /\b(100%\s*remote|fully\s*remote|fully-remote|permanent\s*remote|remote\s*across\s*canada|remote\s*anywhere\s*in\s*canada|work\s*from\s*home\s*anywhere)\b/i.test(rawDesc);
 
-        const isRemoteAdzuna = !negRemote && (isExplicitRemote || isExplicitTitleOrLocRemote || isExplicitDescRemote) && !isHybridAdzuna;
+        const isRemoteAdzuna = !negRemote && (remoteOnly || isExplicitTitleOrLocRemote || isExplicitDescRemote) && !isHybridAdzuna;
         
         if (!rawTitle || !item.id) continue;
         
@@ -316,9 +318,10 @@ async function fetchCanadaJobBank() {
   let count = 0;
   const seenJbIds = new Set();
   try {
-    const isExplicitRemote = candidateWorkType.toLowerCase().includes('remote') || CTX.loc.toLowerCase() === 'remote';
+    const modes = parseWorkModes(candidateWorkType);
+    const remoteOnly = isRemoteOnly(modes) || CTX.loc.toLowerCase() === 'remote';
     const rawSearchLoc = getSearchLocationQuery(CTX.loc);
-    const jobBankLoc = isExplicitRemote ? 'Canada' : (rawSearchLoc.split(',')[0].trim() || 'Canada');
+    const jobBankLoc = remoteOnly ? 'Canada' : (rawSearchLoc.split(',')[0].trim() || 'Canada');
     const cleanSearchRole = CTX.role.replace(/\s+(II|III|IV|I)\b/i, '').trim() || CTX.role;
 
     for (let page = 1; page <= 3; page++) {
@@ -440,9 +443,7 @@ async function fetchLinkedIn() {
   if (boardsEnabled.linkedin === false) return console.error('[Fetch] LinkedIn disabled.');
   
   let count = 0;
-  let searchLoc = getSearchLocationQuery(CTX.loc);
-  const isExplicitRemote = candidateWorkType.toLowerCase().includes('remote') || CTX.loc.toLowerCase() === 'remote';
-
+  const modes = parseWorkModes(candidateWorkType);
   const LINKEDIN_COUNTRY_NAMES = {
     'US': 'United States',
     'CA': 'Canada',
@@ -459,30 +460,45 @@ async function fetchLinkedIn() {
     'AE': 'United Arab Emirates'
   };
 
-  let f_wt = '';
-  if (isExplicitRemote) {
-    f_wt = '&f_WT=2';
-    searchLoc = LINKEDIN_COUNTRY_NAMES[countryScope] || searchLoc || 'Canada';
-  } else if (candidateWorkType.toLowerCase().includes('hybrid')) {
-    f_wt = '&f_WT=3';
-  } else if (candidateWorkType.toLowerCase().includes('onsite') || candidateWorkType.toLowerCase().includes('on-site')) {
-    f_wt = '&f_WT=1';
+  const rawSearchLoc = getSearchLocationQuery(CTX.loc);
+  const searchLoc = rawSearchLoc || 'Canada';
+
+  const queries = [];
+  const nationalLoc = LINKEDIN_COUNTRY_NAMES[countryScope] || 'Canada';
+
+  if (isRemoteOnly(modes) || CTX.loc.toLowerCase() === 'remote') {
+    queries.push({ loc: nationalLoc, f_wt: '&f_WT=2' });
+  } else if (modes.hybrid && modes.remote) {
+    // Hybrid & Remote: dual sweep! Local hybrid in candidate's city AND nationwide remote!
+    queries.push({ loc: searchLoc, f_wt: '&f_WT=3' });
+    queries.push({ loc: nationalLoc, f_wt: '&f_WT=2' });
+  } else if (modes.hybrid && !modes.remote) {
+    // Hybrid Only
+    queries.push({ loc: searchLoc, f_wt: '&f_WT=3' });
+  } else if (modes.onsite && !modes.remote) {
+    // Onsite Only
+    queries.push({ loc: searchLoc, f_wt: '&f_WT=1' });
+  } else {
+    // Open to All
+    queries.push({ loc: searchLoc, f_wt: '' });
+    queries.push({ loc: nationalLoc, f_wt: '&f_WT=2' });
   }
 
   const fTprParam = isFreshnessDisabled ? '' : (freshnessHours <= 24 ? '&f_TPR=r86400' : (freshnessHours <= 72 ? '&f_TPR=r259200' : (freshnessHours <= 168 ? '&f_TPR=r604800' : '')));
 
   const seenLiIds = new Set();
   try {
-    for (let page = 0; page < 3; page++) {
-      const start = page * 25;
-      const url = `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=${encodeURIComponent(CTX.role)}&location=${encodeURIComponent(searchLoc)}${f_wt}${fTprParam}&start=${start}`;
-      
-      const res = await hostFetch(url, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-          'Accept': 'text/html'
-        }
-      });
+    for (const q of queries) {
+      for (let page = 0; page < 2; page++) {
+        const start = page * 25;
+        const url = `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=${encodeURIComponent(CTX.role)}&location=${encodeURIComponent(q.loc)}${q.f_wt}${fTprParam}&start=${start}`;
+        
+        const res = await hostFetch(url, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+            'Accept': 'text/html'
+          }
+        });
       
       if (!res.ok) {
         if (res.status === 429) break;
@@ -521,7 +537,7 @@ async function fetchLinkedIn() {
             /\(remote\)|-\s*remote|remote\s*in\b|canada\s*wide\s*remote/i.test(rawLoc) ||
             /\(remote\)|-\s*remote/i.test(rawTitle);
 
-          const isRemoteLi = !isNeg && (isExplicitRemote || isExplicitTitleOrLocRemote) && !isHybridLi;
+          const isRemoteLi = !isNeg && (isRemoteOnly(modes) || isExplicitTitleOrLocRemote) && !isHybridLi;
 
           if (rawTitle && rawUrl) {
             candidates.push({ cleanLiId, numId, rawTitle, rawComp, rawLoc, rawUrl, rawDate, isRemoteLi });
@@ -550,6 +566,7 @@ async function fetchLinkedIn() {
         count++;
       }));
     }
+    }
   } catch (err) {
     console.error('[Fetch] LinkedIn error:', err.message);
   }
@@ -571,9 +588,11 @@ async function fetchUSAJobs() {
   let count = 0;
   try {
     const userAgent = process.env.USAJOBS_USER_AGENT || (settings.api_keys?.usajobs?.USAJOBS_USER_AGENT) || process.env.USAJOBS_EMAIL || process.env.SMTP_USER || process.env.N8N_BASIC_AUTH_USER || profileObj.contact?.email || 'candidate@local.dev';
-    const isNationwideOrRemote = /remote|anywhere|united states|usa|all states/i.test(CTX.loc) || candidateWorkType.toLowerCase().includes('remote') || candidateWorkType === 'Open to All';
+    const modes = parseWorkModes(candidateWorkType);
+    const remoteOnly = isRemoteOnly(modes);
+    const isNationwideOrRemote = /remote|anywhere|united states|usa|all states/i.test(CTX.loc) || remoteOnly;
     let locQuery = '';
-    if (!isNationwideOrRemote && CTX.loc) {
+    if (!isNationwideOrRemote && CTX.loc && CTX.loc.toLowerCase() !== 'remote') {
       locQuery = `&LocationName=${encodeURIComponent(CTX.loc)}`;
     }
 
@@ -658,6 +677,11 @@ function preserveRichJobDescription(rawDesc, fallback = '') {
  * Fetches jobs from Remotive, Jobicy, ArbeitNow, and Himalayas.
  */
 async function fetchGlobalRemoteFeeds() {
+  const modes = parseWorkModes(candidateWorkType);
+  if (!modes.remote && !modes.any) {
+    // If candidate specifically selected Onsite Only or Hybrid Only, skip 100% remote specialist boards
+    return;
+  }
   let count = 0;
 
   // 1. ArbeitNow API
@@ -877,10 +901,12 @@ async function fetchIndeed() {
 
   let count = 0;
   try {
-    const isExplicitRemote = candidateWorkType.toLowerCase().includes('remote') || CTX.loc.toLowerCase() === 'remote';
-    const locParam = isExplicitRemote ? 'Remote' : (CTX.loc || '');
+    const modes = parseWorkModes(candidateWorkType);
+    const remoteOnly = isRemoteOnly(modes) || CTX.loc.toLowerCase() === 'remote';
+    const locParam = remoteOnly ? 'Remote' : (CTX.loc || '');
     const cleanRole = CTX.role.replace(/^(senior|lead|principal|sr\.?)\s+/i, '').trim() || CTX.role;
-    const url = `https://${dom}/rss?q=${encodeURIComponent(cleanRole)}&l=${encodeURIComponent(locParam)}&sort=date`;
+    const radiusParam = (!remoteOnly && commuteRadiusKm > 0) ? `&radius=${commuteRadiusKm}` : '';
+    const url = `https://${dom}/rss?q=${encodeURIComponent(cleanRole)}&l=${encodeURIComponent(locParam)}${radiusParam}&sort=date`;
     
     const res = await hostFetch(url, {
       headers: {
@@ -921,9 +947,9 @@ async function fetchIndeed() {
         }
 
         const rawDesc = descM ? descM[1].replace(/<\/?[^>]+(>|$)/g, ' ').replace(/\s+/g, ' ').trim() : `${rawTitle} at ${rawComp}`;
-        const rawLoc = isExplicitRemote ? 'Remote' : (CTX.loc || 'National');
+        const rawLoc = remoteOnly ? 'Remote' : (CTX.loc || 'National');
         const negIndeed = isExplicitlyNegativeRemote(`${rawTitle} ${rawDesc}`);
-        const isRemoteIndeed = !negIndeed && (isExplicitRemote || /remote|telecommute|work from home/i.test(`${rawTitle} ${rawDesc}`));
+        const isRemoteIndeed = !negIndeed && (remoteOnly || /remote|telecommute|work from home/i.test(`${rawTitle} ${rawDesc}`));
 
         if (rawTitle && rawUrl) {
           const indeedId = crypto.createHash('md5').update(rawUrl).digest('hex').slice(0, 10);
@@ -956,8 +982,9 @@ async function fetchDice() {
 
   let count = 0;
   try {
-    const isExplicitRemote = candidateWorkType.toLowerCase().includes('remote') || CTX.loc.toLowerCase() === 'remote';
-    const cleanCity = isExplicitRemote ? 'Remote' : (CTX.loc ? CTX.loc.split(',')[0].trim() : 'Seattle');
+    const modes = parseWorkModes(candidateWorkType);
+    const remoteOnly = isRemoteOnly(modes) || CTX.loc.toLowerCase() === 'remote';
+    const cleanCity = remoteOnly ? 'Remote' : (CTX.loc ? CTX.loc.split(',')[0].trim() : 'Seattle');
     const cleanRole = CTX.role.replace(/^(senior|lead|principal|sr\.?)\s+/i, '').trim() || CTX.role;
     const url = `https://www.dice.com/jobs/q-${encodeURIComponent(cleanRole)}-l-${encodeURIComponent(cleanCity)}-jobs`;
 
