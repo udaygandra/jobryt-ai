@@ -24,6 +24,12 @@ const { getOptimalConcurrency, yieldEventLoop } = require('../../scripts/engine/
 const { callLLMProvider, buildDynamicScoringPrompt } = require('../../scripts/engine/llm-provider');
 const { getMasterProfile } = require('./profile');
 
+const GENERIC_COMPANY_PLACEHOLDERS = new Set([
+  'employer', 'remoteemployer', 'techemployer', 'company', 'unknown',
+  'techcompany', 'confidential', 'hiringcompany', 'govofcanadaemployer',
+  'usfederalgovernment', 'confidentialemployer', 'recruitingfirm', 'client'
+]);
+
 let activeScanState = null;
 
 function getLastScanResult() {
@@ -274,7 +280,8 @@ async function executePipelineScan(overrides = {}) {
       const cleanUrl = rawUrl.split('?')[0].replace(/\/+$/, '').trim().toLowerCase();
       const compClean = (job.company || '').toLowerCase().replace(/[^a-z0-9]/g, '');
       const titClean = (job.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-      const sig = compClean && titClean ? `comp_${compClean}_tit_${titClean}` : null;
+      const isPlaceholderComp = !compClean || compClean.length < 3 || GENERIC_COMPANY_PLACEHOLDERS.has(compClean);
+      const sig = (!isPlaceholderComp && compClean && titClean) ? `comp_${compClean}_tit_${titClean}` : null;
 
       if (id && (seenThisScan.has(id) || jobsDb.isJobSeen(id) || existingPendingIds.has(id) || existingAppliedIds.has(id) || existingRejectedIds.has(id))) continue;
       if (cleanUrl && cleanUrl.length > 15 && !cleanUrl.includes('google.com/search') && (seenThisScan.has(cleanUrl) || jobsDb.isJobSeen(cleanUrl))) continue;

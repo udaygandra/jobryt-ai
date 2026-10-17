@@ -483,31 +483,40 @@ function isJobLocationEligible(jobLoc, candidateLocations = [], countryScope = '
       }
     }
 
-    // B. If no city token matched, check if job is pure province/state encompassed by candidate
-    if (!physicalCityMatch && candidateAllowedWholeRegionTokens.size > 0) {
+    // B. If no city token matched, check if job is pure province/state or country encompassed by candidate
+    if (!physicalCityMatch) {
       const lowerClean = lower.replace(/^(location|lieu)\s*[:\-]?\s*/i, '').trim();
-      const isPureRegion = geo.caProvs.has(lowerClean) || geo.usStates.has(lowerClean) ||
+      const lowerWithoutCountry = lowerClean.replace(/,\s*(canada|united states|usa|u\.s\.|us)\b/i, '').trim();
+
+      const isPureRegionOrNation = geo.caProvs.has(lowerClean) || geo.usStates.has(lowerClean) ||
+        geo.caProvs.has(lowerWithoutCountry) || geo.usStates.has(lowerWithoutCountry) ||
+        (countryScope === 'CA' && /^(canada|ca)$/i.test(lowerClean)) ||
+        (countryScope === 'US' && /^(united states|usa|us|u\.s\.)$/i.test(lowerClean)) ||
         !lowerClean.includes(',');
-      if (isPureRegion) {
-        for (const regToken of candidateAllowedWholeRegionTokens) {
-          if (lowerClean === regToken || (regToken.length > 3 && lowerClean.includes(regToken))) {
-            let hasConflictingCity = false;
-            if (Array.isArray(geo.data?.cities)) {
-              for (const c of geo.data.cities) {
-                if (c.names && c.names.some(n => n.length > 3 && lowerClean.includes(n))) {
-                  const matchesOurCity = candidateAllowedCityTokens.has(c.display_city?.toLowerCase()?.split(',')[0]?.trim()) ||
-                    c.names.some(n => candidateAllowedCityTokens.has(n.toLowerCase()));
-                  if (!matchesOurCity) {
-                    hasConflictingCity = true;
-                    break;
-                  }
-                }
+
+      if (isPureRegionOrNation) {
+        let hasConflictingCity = false;
+        if (Array.isArray(geo.data?.cities)) {
+          for (const c of geo.data.cities) {
+            if (c.names && c.names.some(n => n.length > 3 && lowerClean.includes(n))) {
+              const matchesOurCity = candidateAllowedCityTokens.has(c.display_city?.toLowerCase()?.split(',')[0]?.trim()) ||
+                c.names.some(n => candidateAllowedCityTokens.has(n.toLowerCase()));
+              if (!matchesOurCity) {
+                hasConflictingCity = true;
+                break;
               }
             }
-            if (!hasConflictingCity) {
-              physicalCityMatch = true;
-              break;
-            }
+          }
+        }
+        if (!hasConflictingCity) {
+          const isNationwideHomeCountry = (countryScope === 'CA' && (isCanada || /canada/i.test(lowerClean))) ||
+                                          (countryScope === 'US' && (isUS || /united states|usa/i.test(lowerClean)));
+          const matchesRegion = candidateAllowedWholeRegionTokens.size > 0 && Array.from(candidateAllowedWholeRegionTokens).some(regToken =>
+            lowerClean === regToken || lowerWithoutCountry === regToken || (regToken.length > 3 && lowerClean.includes(regToken))
+          );
+
+          if (isNationwideHomeCountry || matchesRegion || candidateAllowedWholeRegionTokens.size === 0) {
+            physicalCityMatch = true;
           }
         }
       }
@@ -910,7 +919,6 @@ function isJobRoleRelevant(jobTitle, targetTitles = []) {
   // Reject seniority tiers the candidate has not requested
   if (isExecTitle && !wantsExec) return false;
   if (isManagerTitle && !wantsManager && !/\b(manager)\b/i.test(targetTitles.join(' '))) return false;
-  if (isLeadTitle && !wantsLead) return false;
   if (isStudentTitle && !wantsStudent) return false;
 
   // 3. Domain Boundary Guards (Filter out cross-industry false positive traps)

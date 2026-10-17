@@ -43,6 +43,12 @@ const dataDir = getDataDir();
 const profileObj = readJsonFile(path.join(__dirname, '..', '..', 'data', 'profiles', 'master-profile.json'), {});
 const settings = getSettings();
 
+const GENERIC_COMPANY_PLACEHOLDERS = new Set([
+  'employer', 'remoteemployer', 'techemployer', 'company', 'unknown',
+  'techcompany', 'confidential', 'hiringcompany', 'govofcanadaemployer',
+  'usfederalgovernment', 'confidentialemployer', 'recruitingfirm', 'client'
+]);
+
 // ── Step 2: Determine Search Parameters ─────────────────────────────────────
 // Fallback to environment variables if profile is empty
 let targetTitles = Array.isArray(profileObj.target_titles) && profileObj.target_titles.length > 0
@@ -248,10 +254,7 @@ async function fetchAdzuna() {
 
         const isRemoteAdzuna = !negRemote && (isExplicitRemote || isExplicitTitleOrLocRemote || isExplicitDescRemote) && !isHybridAdzuna;
         
-        // Filter jobs based on profile match
-        if (!isJobLocationEligible(rawLoc, activeLocations, countryScope, isRemoteAdzuna, rawDesc)) continue;
-        if (!isJobRoleRelevant(rawTitle, activeTitles)) continue;
-        if (typeof isJobWorkplaceEligible === 'function' && !isJobWorkplaceEligible(rawLoc, rawDesc, rawTitle, candidateWorkType, isRemoteAdzuna)) continue;
+        if (!rawTitle || !item.id) continue;
         
         allFetchedJobs.push({
           id: `adzuna_${item.id}`,
@@ -371,7 +374,7 @@ async function fetchCanadaJobBank() {
         if (seenJbIds.has(jbId)) continue;
         seenJbIds.add(jbId);
 
-        if (rawTitle && rawLink && isJobLocationEligible(rawLoc, activeLocations, countryScope, isJbRemote, baseDesc) && isJobRoleRelevant(rawTitle, activeTitles) && isJobWorkplaceEligible(rawLoc, baseDesc, rawTitle, candidateWorkType, isJbRemote)) {
+        if (rawTitle && rawLink) {
           candidates.push({ jbId, cleanPostingId, rawTitle, rawComp, rawLoc, rawLink, baseDesc });
         }
       }
@@ -520,7 +523,7 @@ async function fetchLinkedIn() {
 
           const isRemoteLi = !isNeg && (isExplicitRemote || isExplicitTitleOrLocRemote) && !isHybridLi;
 
-          if (rawTitle && rawUrl && isJobLocationEligible(rawLoc, activeLocations, countryScope, isRemoteLi) && isJobRoleRelevant(rawTitle, activeTitles) && isJobWorkplaceEligible(rawLoc, `${rawTitle} at ${rawComp}`, rawTitle, candidateWorkType, isRemoteLi)) {
+          if (rawTitle && rawUrl) {
             candidates.push({ cleanLiId, numId, rawTitle, rawComp, rawLoc, rawUrl, rawDate, isRemoteLi });
           }
         }
@@ -532,18 +535,6 @@ async function fetchLinkedIn() {
           try {
             fullDesc = await fetchLinkedInJobDetails(c.numId);
           } catch (_) {}
-        }
-
-        const isHybridAfterDesc = /\b(hybrid|hybride)\b/i.test(c.rawLoc) ||
-          /\b(hybrid|hybride)\b/i.test(c.rawTitle) ||
-          /\b(hybrid\s+work|hybrid\s+role|hybrid\s+model|hybrid\s+environment|in-office\s+and\s+remote|in\s+office\s+and\s+remote)\b/i.test(fullDesc);
-
-        const isExplicitRemoteAfterDesc = /\b(100%\s*remote|fully\s*remote|fully-remote|permanent\s*remote|remote\s*across\s*canada|remote\s*anywhere\s*in\s*canada|work\s*from\s*home\s*anywhere)\b/i.test(fullDesc);
-
-        const isRemoteFinal = (c.isRemoteLi || isExplicitRemoteAfterDesc) && !isHybridAfterDesc;
-
-        if (!isJobLocationEligible(c.rawLoc, activeLocations, countryScope, isRemoteFinal, fullDesc)) {
-          return;
         }
 
         allFetchedJobs.push({
@@ -634,7 +625,7 @@ async function fetchUSAJobs() {
       const rawSummary = summaryParts.length > 0 ? summaryParts.join('\n\n') : `${rawTitle} at ${rawCompany}`;
       const isTelework = Boolean(desc.UserArea?.Details?.TeleworkEligible || desc.UserArea?.Details?.RemoteIndicator || /remote|telework/i.test(locDisplay) || /remote|telework/i.test(rawSummary));
 
-      if (rawTitle && rawUrl && isJobLocationEligible(locDisplay, activeLocations, countryScope, isTelework, rawSummary) && isJobRoleRelevant(rawTitle, activeTitles) && isJobWorkplaceEligible(locDisplay, rawSummary, rawTitle, candidateWorkType, isTelework)) {
+      if (rawTitle && rawUrl) {
         const ujId = wrap.MatchedObjectId || crypto.createHash('md5').update(rawUrl).digest('hex').slice(0, 10);
         allFetchedJobs.push({
           id: `usajobs_${ujId}`,
@@ -684,7 +675,7 @@ async function fetchGlobalRemoteFeeds() {
           const rawLoc = item.remote ? `${item.location || 'Remote'} (Remote)` : (item.location || 'Remote');
           const rawDesc = preserveRichJobDescription(item.description, `${rawTitle} at ${rawCompany}`);
 
-          if (rawTitle && rawUrl && isJobLocationEligible(rawLoc, activeLocations, countryScope, Boolean(item.remote), rawDesc) && isJobRoleRelevant(rawTitle, activeTitles) && isJobWorkplaceEligible(rawLoc, rawDesc, rawTitle, candidateWorkType, item.remote)) {
+          if (rawTitle && rawUrl) {
             allFetchedJobs.push({
               id: `arbeitnow_${item.slug || crypto.createHash('md5').update(rawUrl).digest('hex').slice(0, 10)}`,
               title: rawTitle,
@@ -719,7 +710,7 @@ async function fetchGlobalRemoteFeeds() {
           const rawLoc = (item.locationRestrictions && item.locationRestrictions.length > 0) ? item.locationRestrictions.join(', ') : 'Worldwide (Remote)';
           const rawDesc = preserveRichJobDescription(item.excerpt, `${rawTitle} at ${rawCompany}`);
 
-          if (rawTitle && rawUrl && isJobLocationEligible(rawLoc, activeLocations, countryScope, true, rawDesc) && isJobRoleRelevant(rawTitle, activeTitles) && isJobWorkplaceEligible(rawLoc, rawDesc, rawTitle, candidateWorkType, true)) {
+          if (rawTitle && rawUrl) {
             allFetchedJobs.push({
               id: `himalayas_${item.id || crypto.createHash('md5').update(rawUrl).digest('hex').slice(0, 10)}`,
               title: rawTitle,
@@ -774,7 +765,7 @@ async function fetchGlobalRemoteFeeds() {
           const rawLoc = item.candidate_required_location ? `${item.candidate_required_location} (Remote)` : 'Worldwide (Remote)';
           const rawDesc = preserveRichJobDescription(item.description, `${rawTitle} at ${rawCompany}`);
           
-          if (rawTitle && rawUrl && isJobLocationEligible(rawLoc, activeLocations, countryScope, true, rawDesc) && isJobRoleRelevant(rawTitle, activeTitles) && isJobWorkplaceEligible(rawLoc, rawDesc, rawTitle, candidateWorkType, true)) {
+          if (rawTitle && rawUrl) {
             allFetchedJobs.push({
               id: `remotive_${item.id}`,
               title: rawTitle,
@@ -837,7 +828,7 @@ async function fetchGlobalRemoteFeeds() {
         const rawLoc = item.jobGeo ? `${item.jobGeo} (Remote)` : 'Worldwide (Remote)';
         const rawDesc = preserveRichJobDescription(item.jobDescription, `${rawTitle} at ${rawCompany}`);
         
-        if (rawTitle && rawUrl && isJobLocationEligible(rawLoc, activeLocations, countryScope, true, rawDesc) && isJobRoleRelevant(rawTitle, activeTitles) && isJobWorkplaceEligible(rawLoc, rawDesc, rawTitle, candidateWorkType, true)) {
+        if (rawTitle && rawUrl) {
           allFetchedJobs.push({
             id: `jobicy_${item.id}`,
             title: rawTitle,
@@ -934,9 +925,7 @@ async function fetchIndeed() {
         const negIndeed = isExplicitlyNegativeRemote(`${rawTitle} ${rawDesc}`);
         const isRemoteIndeed = !negIndeed && (isExplicitRemote || /remote|telecommute|work from home/i.test(`${rawTitle} ${rawDesc}`));
 
-        if (isJobLocationEligible(rawLoc, activeLocations, countryScope, isRemoteIndeed, rawDesc) &&
-            isJobRoleRelevant(rawTitle, activeTitles) &&
-            isJobWorkplaceEligible(rawLoc, rawDesc, rawTitle, candidateWorkType, isRemoteIndeed)) {
+        if (rawTitle && rawUrl) {
           const indeedId = crypto.createHash('md5').update(rawUrl).digest('hex').slice(0, 10);
           allFetchedJobs.push({
             id: `indeed_${indeedId}`,
@@ -1007,10 +996,7 @@ async function fetchDice() {
             const isDiceRemote = Array.isArray(item.workplaceTypes) && item.workplaceTypes.some(w => /remote/i.test(w));
             const diceDate = item.postedDate || new Date().toISOString();
 
-            if (rawTitle && rawUrl &&
-                isJobLocationEligible(rawLoc, activeLocations, countryScope, isDiceRemote, rawDesc) &&
-                isJobRoleRelevant(rawTitle, activeTitles) &&
-                isJobWorkplaceEligible(rawLoc, rawDesc, rawTitle, candidateWorkType, isDiceRemote)) {
+            if (rawTitle && rawUrl) {
               allFetchedJobs.push({
                 id: `dice_${item.guid || item.id || crypto.createHash('md5').update(rawUrl).digest('hex').slice(0, 10)}`,
                 title: rawTitle,
@@ -1068,9 +1054,7 @@ async function fetchArbeitsagentur() {
         const rawDesc = `${rawTitle} bei ${rawComp} in ${rawLoc}. Referenznummer: ${refnr}. Offizielles Stellenangebot der Bundesagentur für Arbeit.`;
         const isRemote = /homeoffice|remote|telearbeit/i.test(`${rawTitle} ${rawDesc}`);
 
-        if (isJobLocationEligible(rawLoc, activeLocations, countryScope, isRemote) &&
-            isJobRoleRelevant(rawTitle, activeTitles) &&
-            isJobWorkplaceEligible(rawLoc, rawDesc, rawTitle, candidateWorkType, isRemote)) {
+        if (rawTitle && rawUrl) {
           allFetchedJobs.push({
             id: `ba_${refnr}`,
             title: rawTitle,
@@ -1123,9 +1107,7 @@ async function fetchMyCareersFuture() {
         const rawDesc = `${rawTitle} at ${rawComp} in Singapore${salaryInfo}. Verified ACRA Employer on MyCareersFuture Government Portal.\n\n${item.description || ''}`.trim();
         const isRemote = /remote|work from home/i.test(`${rawTitle} ${rawDesc}`);
 
-        if (isJobLocationEligible(rawLoc, activeLocations, countryScope, isRemote) &&
-            isJobRoleRelevant(rawTitle, activeTitles) &&
-            isJobWorkplaceEligible(rawLoc, rawDesc, rawTitle, candidateWorkType, isRemote)) {
+        if (rawTitle && rawUrl) {
           allFetchedJobs.push({
             id: `mcf_${item.uuid || crypto.createHash('md5').update(rawUrl).digest('hex').slice(0, 10)}`,
             title: rawTitle,
@@ -1179,9 +1161,7 @@ async function fetchSeek() {
         const rawDesc = `${rawTitle} at ${rawComp} in ${rawLoc}. ${item.teaser || ''}`.trim();
         const isRemote = /remote|work from home/i.test(`${rawTitle} ${rawDesc}`);
 
-        if (isJobLocationEligible(rawLoc, activeLocations, countryScope, isRemote) &&
-            isJobRoleRelevant(rawTitle, activeTitles) &&
-            isJobWorkplaceEligible(rawLoc, rawDesc, rawTitle, candidateWorkType, isRemote)) {
+        if (rawTitle && rawUrl) {
           allFetchedJobs.push({
             id: `seek_${item.id}`,
             title: rawTitle,
@@ -1248,9 +1228,7 @@ async function fetchReedUK() {
           const isNeg = isExplicitlyNegativeRemote(`${rawTitle} ${rawDesc}`);
           const isRemote = !isNeg && /remote|work from home|hybrid/i.test(`${rawTitle} ${rawDesc}`);
 
-          if (isJobLocationEligible(rawLoc, activeLocations, countryScope, isRemote) &&
-              isJobRoleRelevant(rawTitle, activeTitles) &&
-              isJobWorkplaceEligible(rawLoc, rawDesc, rawTitle, candidateWorkType, isRemote)) {
+          if (rawTitle && rawUrl) {
             const reedId = String(item.jobId || crypto.createHash('md5').update(rawUrl).digest('hex').slice(0, 10));
             allFetchedJobs.push({
               id: `reed_${reedId}`,
@@ -1281,9 +1259,7 @@ async function fetchReedUK() {
           const rawLoc = CTX.loc || 'United Kingdom';
           const isRemote = /remote|work from home|hybrid/i.test(`${rawTitle} ${rawDesc}`);
 
-          if (isJobLocationEligible(rawLoc, activeLocations, countryScope, isRemote) &&
-              isJobRoleRelevant(rawTitle, activeTitles) &&
-              isJobWorkplaceEligible(rawLoc, rawDesc, rawTitle, candidateWorkType, isRemote)) {
+          if (rawTitle && rawUrl) {
             const reedId = (rawUrl.match(/\/([0-9]{6,})/i) || [])[1] || crypto.createHash('md5').update(rawUrl).digest('hex').slice(0, 10);
             allFetchedJobs.push({
               id: `reed_${reedId}`,
@@ -1343,9 +1319,7 @@ async function fetchBayt() {
               const rawDesc = item.description || `${rawTitle} at ${rawComp} in ${rawLoc}`;
               const isRemote = /remote/i.test(`${rawTitle} ${rawDesc}`);
 
-              if (isJobLocationEligible(rawLoc, activeLocations, countryScope, isRemote) &&
-                  isJobRoleRelevant(rawTitle, activeTitles) &&
-                  isJobWorkplaceEligible(rawLoc, rawDesc, rawTitle, candidateWorkType, isRemote)) {
+              if (rawTitle && rawUrl) {
                 allFetchedJobs.push({
                   id: `bayt_${crypto.createHash('md5').update(rawUrl).digest('hex').slice(0, 10)}`,
                   title: rawTitle,
@@ -1400,9 +1374,7 @@ async function fetchWTTJ() {
         const rawDesc = item.profile || item.summary || `${rawTitle} chez ${rawComp} à ${rawLoc}`;
         const isRemote = Boolean(item.remote === 'fulltime' || item.remote === 'partial');
 
-        if (isJobLocationEligible(rawLoc, activeLocations, countryScope, isRemote) &&
-            isJobRoleRelevant(rawTitle, activeTitles) &&
-            isJobWorkplaceEligible(rawLoc, rawDesc, rawTitle, candidateWorkType, isRemote)) {
+        if (rawTitle && rawUrl) {
           allFetchedJobs.push({
             id: `wttj_${item.id || item.slug}`,
             title: rawTitle,
@@ -1463,9 +1435,7 @@ async function fetchNaukri() {
           const isRemote = !isNeg && /remote|work from home/i.test(`${rawTitle} ${rawLoc}`);
           const rawDesc = `${rawTitle} at ${rawComp} in ${rawLoc}. Verified Corporate Post on Naukri.com.`;
 
-          if (isJobLocationEligible(rawLoc, activeLocations, countryScope, isRemote) &&
-              isJobRoleRelevant(rawTitle, activeTitles) &&
-              isJobWorkplaceEligible(rawLoc, rawDesc, rawTitle, candidateWorkType, isRemote)) {
+          if (rawTitle && rawUrl) {
             const naukriId = crypto.createHash('md5').update(rawUrl).digest('hex').slice(0, 10);
             allFetchedJobs.push({
               id: `naukri_${naukriId}`,
@@ -1525,9 +1495,7 @@ async function fetchDaijobJP() {
           const isRemote = !isNeg && /remote|work from home/i.test(`${rawTitle} ${rawLoc}`);
           const rawDesc = `${rawTitle} at ${rawComp} in ${rawLoc}. Verified Bilingual & Global Career in Japan.`;
 
-          if (isJobLocationEligible(rawLoc, activeLocations, countryScope, isRemote) &&
-              isJobRoleRelevant(rawTitle, activeTitles) &&
-              isJobWorkplaceEligible(rawLoc, rawDesc, rawTitle, candidateWorkType, isRemote)) {
+          if (rawTitle && rawUrl) {
             const jpId = crypto.createHash('md5').update(rawUrl).digest('hex').slice(0, 10);
             allFetchedJobs.push({
               id: `gaijinpot_${jpId}`,
@@ -1587,9 +1555,7 @@ async function fetchVagasBR() {
           const isRemote = /remoto|home office/i.test(`${rawTitle} ${rawLoc}`);
           const rawDesc = `${rawTitle} na empresa ${rawComp} em ${rawLoc}. Vaga verificada no Vagas.com.br.`;
 
-          if (isJobLocationEligible(rawLoc, activeLocations, countryScope, isRemote) &&
-              isJobRoleRelevant(rawTitle, activeTitles) &&
-              isJobWorkplaceEligible(rawLoc, rawDesc, rawTitle, candidateWorkType, isRemote)) {
+          if (rawTitle && rawUrl) {
             const brId = crypto.createHash('md5').update(rawUrl).digest('hex').slice(0, 10);
             allFetchedJobs.push({
               id: `vagas_${brId}`,
@@ -1625,7 +1591,8 @@ function deduplicateJobList(jobs) {
     const cleanUrl = rawUrl.split('?')[0].replace(/\/+$/, '').trim().toLowerCase();
     const compClean = (job.company || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const titClean = (job.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const cleanKey = (compClean && titClean) ? `${titClean}:::${compClean}` : '';
+    const isPlaceholderComp = !compClean || compClean.length < 3 || GENERIC_COMPANY_PLACEHOLDERS.has(compClean);
+    const cleanKey = (!isPlaceholderComp && compClean && titClean) ? `${titClean}:::${compClean}` : '';
 
     if (cleanId && seenIds.has(cleanId)) continue;
     if (cleanUrl && cleanUrl.length > 15 && !cleanUrl.includes('google.com/search') && seenUrls.has(cleanUrl)) continue;

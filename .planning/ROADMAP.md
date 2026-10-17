@@ -319,7 +319,7 @@ updated: 2026-10-08T17:36:00Z
 | 33 | ✅ | 3/3 | 100% (v1.2) |
 | 34 | ✅ | 3/3 | 100% (v1.2) |
 | 35 | ✅ | 3/3 | 100% (v1.2) |
-| 36 | ○ | 0/3 | 0% (v1.2) |
+| 36 | ✅ | 3/3 | 100% (v1.2) |
 
 ---
 
@@ -357,13 +357,13 @@ updated: 2026-10-08T17:36:00Z
 ---
 
 ### Phase 36: Pipeline Yield Optimization, Role Family Ingestion & Calibrated High-Fidelity Scoring
-**Status:** ⏳ Ready for Execution (Milestone v1.2)
-**Objective:** Eliminate the 6 pipeline bottlenecks that cause 80%–90% of job losses between ingestion and the dashboard. Introduce role-family matching (preventing premature crawler drops), eliminate generic company dedup collisions, recognize province/nationwide locations, implement snippet-aware scoring, soften seniority stretch penalties, and broaden active freshness windows to achieve high-yield, top-tier job matching.
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** Re-architected job scanning pipeline to aggregator-grade standard (Google Jobs / LinkedIn / Indeed). Eliminated premature crawler drop gates, added placeholder-safe deduplication, enabled nationwide/province-wide location acceptance for residents, calibrated snippet-aware scoring for brief excerpts, and established continuous seniority fit curves (Lead/Senior stretch without 45 hard caps) while strictly preserving all settings filters.
 
 **Plans:**
-- [ ] [Plan 36.1: High-Yield Ingestion, Role-Family Acceptance & Dedup Collision Fix](.planning/phases/36/36-PLAN.md)
-- [ ] [Plan 36.2: Adaptive Freshness Window, Snippet-Aware Scoring & Seniority Recalibration](.planning/phases/36/36-PLAN.md)
-- [ ] [Plan 36.3: Multi-Board Yield Benchmark & Regression Test Suite](.planning/phases/36/36-PLAN.md)
+- [x] [Plan 36.1: High-Yield Ingestion, Role-Family Acceptance & Dedup Collision Fix](.planning/phases/36/36-PLAN.md)
+- [x] [Plan 36.2: Adaptive Freshness Window, Snippet-Aware Scoring & Seniority Recalibration](.planning/phases/36/36-PLAN.md)
+- [x] [Plan 36.3: Multi-Board Yield Benchmark & Regression Test Suite](.planning/phases/36/36-PLAN.md)
 
 
 

@@ -17,6 +17,12 @@ const assert = require('assert');
 const { classifyWorkMode } = require('./board-requests');
 const { locationGate, combine, WEIGHTS } = require('./scoring-v2');
 
+const GENERIC_COMPANY_PLACEHOLDERS = new Set([
+  'employer', 'remoteemployer', 'techemployer', 'company', 'unknown',
+  'techcompany', 'confidential', 'hiringcompany', 'govofcanadaemployer',
+  'usfederalgovernment', 'confidentialemployer', 'recruitingfirm', 'client'
+]);
+
 // ── 1. Job Normalization ────────────────────────────────────────────────────
 function normalizeJob(rawJob, defaultSource = 'unknown') {
   if (!rawJob) return null;
@@ -72,8 +78,8 @@ function toLightweightJobDTO(rawJob, defaultSource = 'unknown') {
   let desc = String(norm.description || '');
   if (desc.includes('<') && desc.includes('>')) {
     desc = desc.replace(/<style[^>]*>[\s\S]*?<\/style>/gi, ' ')
-               .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, ' ')
-               .replace(/<\/?[^>]+(>|$)/g, ' ');
+      .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<\/?[^>]+(>|$)/g, ' ');
   }
   desc = desc.replace(/\s+/g, ' ').trim();
   if (desc.length > 1500) {
@@ -99,9 +105,9 @@ function runFreshnessFilter(items, maxHours = null) {
         : path.join(__dirname, '..', '..', 'data', 'config', 'settings.json');
       const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
       if (settings.freshness_hours !== undefined) limitHours = parseFloat(settings.freshness_hours);
-    } catch (_) {}
+    } catch (_) { }
   }
-  
+
   if (limitHours == null || isNaN(limitHours)) limitHours = 24;
 
   // If freshness filter is disabled (0 or negative), pass all items through without date filtering
@@ -126,26 +132,27 @@ function runFreshnessFilter(items, maxHours = null) {
 
 function runDedupFilter(items, seenIds) {
   const seenSet = new Set(seenIds.map(s => String(s).toLowerCase()));
-  
+
   return items.filter(item => {
     const job = item.json || item;
-    
+
     const isSeenId = job.id && seenSet.has(String(job.id).toLowerCase());
     const isSeenUrl = job.job_url && seenSet.has(String(job.job_url).toLowerCase());
-    
+
     // Create a composite key for fuzzy deduping (Company + Title + Desc Snippet)
     const company = (job.company || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const title = (job.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    
+    const isPlaceholderCompany = !company || company.length < 3 || GENERIC_COMPANY_PLACEHOLDERS.has(company);
+
     // Hash the description to catch real differences. We hash the entire description to ensure we don't falsely dedup different jobs with the same boilerplate prefix.
     const cleanDesc = String(job.description || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     let descHash = '';
     if (cleanDesc) {
       descHash = require('crypto').createHash('md5').update(cleanDesc).digest('hex').substring(0, 8);
     }
-    
-    const compositeKey = company && title ? `comp_${company}_tit_${title}_desc_${descHash}` : null;
-    
+
+    const compositeKey = (!isPlaceholderCompany && company && title) ? `comp_${company}_tit_${title}_desc_${descHash}` : null;
+
     const isSeenComposite = compositeKey && seenSet.has(compositeKey);
 
     if (isSeenId || isSeenUrl || isSeenComposite) {
@@ -161,7 +168,7 @@ function runDedupFilter(items, seenIds) {
       seenIds.push(compositeKey);
       seenSet.add(compositeKey);
     }
-    
+
     return true; // Keep unique job
   });
 }
@@ -220,7 +227,7 @@ function getMasterProfile() {
   ].filter(Boolean);
 
   for (const p of paths) {
-    try { if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (_) {}
+    try { if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (_) { }
   }
   return {};
 }
@@ -295,11 +302,23 @@ function computeHeuristicScore(job, profileObj = null, settingsObj = null) {
 
   const totalJobDemands = Math.max(matchedSkills.length + missingTechFromJob.length, matchedSkills.length);
 
+  // Check if role domain is aligned with candidate target titles
+  let isRoleAligned = true;
+  try {
+    const { isJobRoleRelevant } = require('../core/geo-helper');
+    if (typeof isJobRoleRelevant === 'function') {
+      isRoleAligned = isJobRoleRelevant(title, targetTitles);
+    }
+  } catch (_) { }
+
+  const isBriefSnippet = desc.trim().length < 400 || desc.trim().split(/\s+/).length < 60;
+
   if (!hasSkillKeywords && totalJobDemands === 0) {
     // Unstated skills edge case: Neutral 70% screening tier
     skillsScore = 70;
     skillsUnstated = true;
-  } else if (desc.trim().length < 150 && totalJobDemands === 0 && matchedSkills.length === 0) {
+  } else if (isBriefSnippet && isRoleAligned && (totalJobDemands <= 1 || matchedSkills.length === 0)) {
+    // Snippet-Aware Scoring: brief excerpts that don't enumerate technical bullet points receive a fair 70% screening baseline
     skillsScore = 70;
     skillsUnstated = true;
   } else if (matchedSkills.length === 0) {
@@ -334,13 +353,15 @@ function computeHeuristicScore(job, profileObj = null, settingsObj = null) {
   const wantsExec = targetTitles.some(t => /\b(director|vp|vice president|head of|chief|svp|avp)\b/i.test(t));
   const wantsManager = wantsExec || targetTitles.some(t => /\b(manager|management)\b/i.test(t));
   const wantsLead = targetTitles.some(t => /\b(lead|principal|staff|architect)\b/i.test(t));
+  const wantsSenior = wantsLead || targetTitles.some(t => /\b(senior|sr\.?|lead|principal)\b/i.test(t));
 
   const isExecTitle = /\b(director|vp|vice president|head of|chief|svp|avp)\b/i.test(title);
-  const isManagerTitle = /\b(manager|general manager)\b/i.test(title) || isExecTitle;
+  const isManagerTitle = (/\b(manager|general manager)\b/i.test(title) || isExecTitle) && !/\b(product manager|project manager)\b/i.test(targetTitles.join(' '));
   const isLeadTitle = /\b(team lead|tech lead|technical lead|lead analyst|lead developer|lead engineer|reporting lead|solutions lead)\b/i.test(title) || /^(lead|principal|staff|architect)\b/i.test(title);
+  const isSeniorTitle = /\b(senior|sr\.?)\b/i.test(title);
   const isJuniorTitle = /\b(junior|jr\.?|intern|internship|co-op|entry level|graduate)\b/i.test(title);
 
-  let seniorityScore = 80;
+  let seniorityScore = 85;
   const disqs = [];
 
   if (isExecTitle && !wantsExec) {
@@ -350,8 +371,13 @@ function computeHeuristicScore(job, profileObj = null, settingsObj = null) {
     seniorityScore = 25;
     disqs.push('Role is a Manager/Executive level position; candidate targets individual contributor roles.');
   } else if (isLeadTitle && !wantsLead) {
-    seniorityScore = 35;
-    disqs.push('Role is a Lead/Principal position requiring higher seniority than candidate target.');
+    // Continuous seniority curve: Lead / Staff is a progression/stretch match (70%), not an automatic rejection
+    seniorityScore = 70;
+  } else if (isSeniorTitle && !wantsSenior) {
+    // Senior stretch match (78%) for mid-level candidates
+    seniorityScore = 78;
+  } else if (isLeadTitle && wantsLead) {
+    seniorityScore = 90;
   } else if ((wantsExec || wantsManager) && isJuniorTitle) {
     seniorityScore = 20;
     disqs.push('Role is an entry-level/junior position; candidate is seeking management or executive roles.');
@@ -458,17 +484,17 @@ function runMetricVerification(originalDraft, humanizedDraft) {
 function runAtsCoverage(item) {
   const desc = item.json.description || '';
   const bullets = item.json.resume_bullets || [];
-  
+
   const words = desc.split(/\W+/).filter(w => w.length > 4);
   const uniqueKeywords = [...new Set(words.map(w => w.toLowerCase()))];
-  
+
   const resumeText = bullets.join(' ').toLowerCase();
-  
+
   if (uniqueKeywords.length === 0) {
     item.json.ats_coverage_pct = 100;
     return item;
   }
-  
+
   const covered = uniqueKeywords.filter(k => resumeText.includes(k));
   item.json.ats_coverage_pct = Math.round((covered.length / uniqueKeywords.length) * 100);
   return item;
@@ -535,7 +561,7 @@ function runParseScore(item, profileObj = null, settingsObj = null) {
   let skillsFit = typeof b.skills_fit_score === 'number'
     ? b.skills_fit_score
     : (typeof parsed.skills_fit_score === 'number' ? parsed.skills_fit_score : 70);
-  
+
   const hasNoSkillsListed = parsed.skills_edge_case === true ||
     parsed.skills_unstated_default === true ||
     ((b.skills_fit_score === 90 || b.skills_fit_score === 70) && /skills not specified/i.test(parsed.notes_concerns || '')) ||
@@ -575,8 +601,7 @@ function runParseScore(item, profileObj = null, settingsObj = null) {
     seniorityFit = Math.min(seniorityFit, 25);
     disqs.push('Role is a Manager/Executive level position; candidate targets individual contributor roles.');
   } else if (isLeadTitle && !wantsLead) {
-    seniorityFit = Math.min(seniorityFit, 35);
-    disqs.push('Role is a Lead/Principal position requiring higher seniority than candidate target.');
+    seniorityFit = Math.min(seniorityFit, 70); // Smooth progression curve, not hard disqualification
   } else if ((wantsExec || wantsManager) && isJuniorTitle) {
     seniorityFit = Math.min(seniorityFit, 20);
     disqs.push('Role is an entry-level/junior position; candidate is seeking management or executive roles.');
