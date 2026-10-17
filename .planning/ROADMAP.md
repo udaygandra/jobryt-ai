@@ -409,3 +409,14 @@ updated: 2026-10-08T17:36:00Z
 - [x] [Plan 40.1: Client-Side Non-Blocking Dispatch & Independent Scan Watcher](.planning/phases/40/40-PLAN.md)
 - [x] [Plan 40.2: Smooth Card Entry Micro-Animations & Real-Time Badge Sync](.planning/phases/40/40-PLAN.md)
 - [x] [Plan 40.3: Automated Test Suite & Multi-Scenario Verification](.planning/phases/40/40-PLAN.md)
+
+---
+
+### Phase 41: Resilient Resume Parsing Engine, LLM Circuit Breaker & Non-Blocking Upload UX
+**Status:** 📋 Ready for Execution (Milestone v1.2)
+**Objective:** Eliminate indefinite loader hanging during resume uploads by enforcing strict request-level timeouts, instant quota-exhaustion short-circuiting in Gemini waterfall loops, an 8-second server-side circuit breaker with seamless fallback to `extractResumeLocallyFromText`, client-side safety timeouts, and dynamic progress animation with an escape hatch.
+
+**Plans:**
+- [ ] [Plan 41.1: LLM Waterfall Short-Circuiting & Request Timeout Hardening](.planning/phases/41/41-PLAN.md)
+- [ ] [Plan 41.2: Client-Side Progress Animation, Safety Timeout & Modal Escape Hatch](.planning/phases/41/41-PLAN.md)
+- [ ] [Plan 41.3: Automated Regression & Resilient Fallback Verification](.planning/phases/41/41-PLAN.md)

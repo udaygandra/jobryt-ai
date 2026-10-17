@@ -46,7 +46,8 @@
 - [x] **Phase 38: Modern Pagination, Multi-Criterion Sorting & Board Source Filtering (Opportunities & Applied)** (Milestone v1.2)
 - [x] **Phase 39: Authentic Contract Type Detection, Holistic Workplace Filtering & High-Performance Streaming Scan UX** (Milestone v1.2)
 - [x] **Phase 40: Autonomous Background Scan Lifecycle, Persistent Polling & Live Card Stream Hydration** (Milestone v1.2)
+- [ ] **Phase 41: Resilient Resume Parsing Engine, LLM Circuit Breaker & Non-Blocking Upload UX** (Milestone v1.2)
 
 ## Next Recommended Action
-Phase 40 complete. All scan operations run autonomously in the background without UI blocking, cards stream into Page 1 with subtle animations, counters dynamically synchronize across the UI, and manual page refreshes are eliminated. Ready for user verification.
+Phase 41 planned. Run `/gsd-execute-phase 41` to implement strict request timeouts, Gemini waterfall quota-exhaustion short-circuiting, 8-second server-side circuit breaker fallback to the local extractor, and client-side safety escape hatches.
 
