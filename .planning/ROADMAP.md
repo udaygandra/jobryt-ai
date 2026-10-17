@@ -319,6 +319,7 @@ updated: 2026-10-08T17:36:00Z
 | 33 | ✅ | 3/3 | 100% (v1.2) |
 | 34 | ✅ | 3/3 | 100% (v1.2) |
 | 35 | ✅ | 3/3 | 100% (v1.2) |
+| 36 | ○ | 0/3 | 0% (v1.2) |
 
 ---
 
@@ -352,6 +353,17 @@ updated: 2026-10-08T17:36:00Z
 - [x] [Plan 35.1: Non-Blocking Network IO, HTTP Keep-Alive Agent & Smart Task Deduplication Engine](.planning/phases/35/35-PLAN.md)
 - [x] [Plan 35.2: Memory-Safe Streaming Ingestion, Lightweight DTOs & Adaptive Concurrency Controller](.planning/phases/35/35-PLAN.md)
 - [x] [Plan 35.3: Real-Time Progressive Hydration, Streaming Updates & Performance Benchmark Suite](.planning/phases/35/35-PLAN.md)
+
+---
+
+### Phase 36: Pipeline Yield Optimization, Role Family Ingestion & Calibrated High-Fidelity Scoring
+**Status:** ⏳ Ready for Execution (Milestone v1.2)
+**Objective:** Eliminate the 6 pipeline bottlenecks that cause 80%–90% of job losses between ingestion and the dashboard. Introduce role-family matching (preventing premature crawler drops), eliminate generic company dedup collisions, recognize province/nationwide locations, implement snippet-aware scoring, soften seniority stretch penalties, and broaden active freshness windows to achieve high-yield, top-tier job matching.
+
+**Plans:**
+- [ ] [Plan 36.1: High-Yield Ingestion, Role-Family Acceptance & Dedup Collision Fix](.planning/phases/36/36-PLAN.md)
+- [ ] [Plan 36.2: Adaptive Freshness Window, Snippet-Aware Scoring & Seniority Recalibration](.planning/phases/36/36-PLAN.md)
+- [ ] [Plan 36.3: Multi-Board Yield Benchmark & Regression Test Suite](.planning/phases/36/36-PLAN.md)
 
 
 
