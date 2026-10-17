@@ -1048,7 +1048,8 @@
               title="Launch the 4-step quick onboarding and setup wizard">
               <span>✨ Setup Wizard</span>
             </button>
-            <button onclick="saveAllSettings()"
+            <span id="settings-autosave-indicator" class="hidden text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 transition-all"></span>
+            <button onclick="saveAllSettings()" id="btn-save-settings"
               class="px-3.5 py-1.5 text-xs font-semibold rounded-md bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] active:scale-[0.98]">
               Save Settings
             </button>
@@ -1646,6 +1647,7 @@
               </svg>
               <span>View / Edit JSON</span>
             </button>
+            <span id="profile-autosave-indicator" class="hidden text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 transition-all"></span>
             <!-- Save Profile Button -->
             <button type="button" onclick="saveMasterProfile()" id="btn-save-profile"
               class="px-4 py-2 text-xs font-semibold rounded-md bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] active:scale-[0.98] flex items-center gap-1.5">
@@ -1693,7 +1695,7 @@
                 Candidate Name</label>
               <input type="text" id="prof-name" oninput="syncFormToJson()"
                 class="w-full px-3.5 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs sm:text-sm text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none"
-                placeholder="e.g. Sahana Rao D">
+                placeholder="e.g. Jane Doe">
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">

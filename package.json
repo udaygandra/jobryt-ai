@@ -18,12 +18,12 @@
     "test-resume": "node scripts/engine/resume-to-profile.js --test",
     "promote-profile": "node scripts/engine/resume-to-profile.js --promote",
     "audit:security": "node scripts/admin/security-audit.js",
-    "test": "node tests/test-experience-calculator.js && node tests/test-llm-state.js && node tests/test-all-features-e2e.js && node tests/test-pdf-resume-parsing.js",
+    "test": "node tests/test-experience-calculator.js && node tests/test-llm-state.js && node tests/test-all-features-e2e.js && node tests/test-pdf-resume-parsing.js && node --test tests/test-phase42-streaming-relevance-autosave.test.js",
     "test:boards": "node --test tests/test-all-jobboards.test.js",
     "test:llm": "node tests/test-multi-llm-providers.js",
     "test:e2e": "node tests/test-all-features-e2e.js",
     "test:benchmark": "node tests/benchmark-25-roles.js",
-    "test:all": "node tests/test-experience-calculator.js && node tests/test-llm-state.js && node tests/test-all-features-e2e.js && node tests/test-pdf-resume-parsing.js && node --test tests/test-all-jobboards.test.js"
+    "test:all": "node tests/test-experience-calculator.js && node tests/test-llm-state.js && node tests/test-all-features-e2e.js && node tests/test-pdf-resume-parsing.js && node --test tests/test-phase42-streaming-relevance-autosave.test.js && node --test tests/test-all-jobboards.test.js"
   },
   "repository": {
     "type": "git",

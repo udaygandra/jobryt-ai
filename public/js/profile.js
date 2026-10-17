@@ -3,6 +3,7 @@
  */
 
 async function loadProfile() {
+  window._isLoadingProfile = true;
   try {
     const res = await fetch('/api/profile');
     currentProfile = await res.json();
@@ -20,6 +21,10 @@ async function loadProfile() {
     if (typeof renderLocationTags === 'function') renderLocationTags();
   } catch (e) {
     console.error('loadProfile error:', e);
+  } finally {
+    setTimeout(() => {
+      window._isLoadingProfile = false;
+    }, 300);
   }
 }
 
@@ -241,11 +246,11 @@ function createExperienceCardElement(item = {}) {
       </div>
       <div>
         <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Project / Domain (Optional)</label>
-        <input type="text" value="${escapeHtml(project)}" oninput="updateExpCardHeader(this); syncFormToJson();" class="exp-project w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none" placeholder="e.g. Power Trading Analytics">
+        <input type="text" value="${escapeHtml(project)}" oninput="updateExpCardHeader(this); syncFormToJson();" class="exp-project w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none" placeholder="e.g. Enterprise Analytics Platform">
       </div>
       <div>
         <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Client Name (Optional)</label>
-        <input type="text" value="${escapeHtml(item.client || '')}" oninput="updateExpCardHeader(this); syncFormToJson();" class="exp-client w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none" placeholder="e.g. Apple, Barclays">
+        <input type="text" value="${escapeHtml(item.client || '')}" oninput="updateExpCardHeader(this); syncFormToJson();" class="exp-client w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none" placeholder="e.g. Global Tech Partners">
       </div>
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -703,6 +708,10 @@ function syncFormToJson() {
   window._profCountryBoardsTimer = setTimeout(() => {
     renderProfileCountryBoards(profile);
   }, 400);
+
+  if (typeof triggerProfileAutoSave === 'function') {
+    triggerProfileAutoSave(1500);
+  }
 }
 
 function syncJsonToForm() {
@@ -922,7 +931,14 @@ async function handleResumeFileSelected(event) {
         else if (typeof window.renderLocationTags === 'function') window.renderLocationTags();
       }
 
-      showToast(`🎯 Discovered ${targetRoles.length} market target roles and synced with Search Settings! Click "Save Profile" to commit.`);
+      showToast(`🎯 Discovered ${targetRoles.length} market target roles and synced with Search Settings! Auto-saving profile...`);
+
+      if (typeof executeProfileAutoSave === 'function') {
+        executeProfileAutoSave();
+      }
+      if (typeof window.executeSettingsAutoSave === 'function') {
+        window.executeSettingsAutoSave();
+      }
 
       // Notify wizard or listeners about successful parse completion
       window.dispatchEvent(new CustomEvent('resume-parse-complete', {
@@ -1005,9 +1021,81 @@ async function handleResumeFileSelected(event) {
   }
 }
 
-// Save Master Profile to Ground Truth
+// Profile Auto-Save Engine & Dirty State Indicators
+let profileAutoSaveTimer = null;
+let isProfileSaving = false;
+let hasPendingProfileSave = false;
+
+function updateProfileSaveIndicator(status) {
+  const el = document.getElementById('profile-autosave-indicator');
+  if (!el) return;
+
+  if (status === 'dirty') {
+    el.className = 'text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 inline-flex text-[#D9A441] bg-[#D9A441]/10 border border-[#D9A441]/20';
+    el.innerHTML = '<span class="inline-block w-1.5 h-1.5 rounded-full bg-[#D9A441] animate-pulse"></span> Unsaved changes...';
+  } else if (status === 'saving') {
+    el.className = 'text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 inline-flex text-[#60A5FA] bg-[#60A5FA]/10 border border-[#60A5FA]/20';
+    el.innerHTML = '<span class="inline-block animate-spin">⟳</span> Saving...';
+  } else if (status === 'saved') {
+    el.className = 'text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 inline-flex text-[#34D399] bg-[#34D399]/10 border border-[#34D399]/20 transition-opacity duration-1000';
+    el.innerHTML = '<span>✓</span> Saved';
+    clearTimeout(window._profSavedFadeTimer);
+    window._profSavedFadeTimer = setTimeout(() => {
+      if (el && el.innerText.includes('Saved')) {
+        el.className = 'hidden text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 transition-all';
+      }
+    }, 3000);
+  } else {
+    el.className = 'hidden text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 transition-all';
+  }
+}
+
+async function executeProfileAutoSave() {
+  if (window._isLoadingProfile) return;
+  if (isProfileSaving) {
+    hasPendingProfileSave = true;
+    return;
+  }
+  isProfileSaving = true;
+  updateProfileSaveIndicator('saving');
+
+  try {
+    const res = await fetch('/api/profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(currentProfile)
+    });
+    const data = await res.json();
+    if (data.success) {
+      updateProfileSaveIndicator('saved');
+    } else {
+      updateProfileSaveIndicator('dirty');
+    }
+  } catch (err) {
+    console.warn('Profile auto-save error:', err);
+    updateProfileSaveIndicator('dirty');
+  } finally {
+    isProfileSaving = false;
+    if (hasPendingProfileSave) {
+      hasPendingProfileSave = false;
+      executeProfileAutoSave();
+    }
+  }
+}
+
+function triggerProfileAutoSave(delay = 1500) {
+  if (window._isLoadingProfile) return;
+  clearTimeout(profileAutoSaveTimer);
+  updateProfileSaveIndicator('dirty');
+  profileAutoSaveTimer = setTimeout(() => {
+    executeProfileAutoSave();
+  }, delay);
+}
+
+// Save Master Profile to Ground Truth (Manual Trigger)
 async function saveMasterProfile() {
   try {
+    clearTimeout(profileAutoSaveTimer);
     syncFormToJson();
 
     if (typeof validateFormFields === 'function') {
@@ -1037,6 +1125,7 @@ async function saveMasterProfile() {
     const btn = document.getElementById('btn-save-profile');
     const originalContent = btn ? btn.innerHTML : '';
     if (btn) btn.innerHTML = `<span>Saving...</span>`;
+    updateProfileSaveIndicator('saving');
 
     const res = await fetch('/api/profile', {
       method: 'POST',
@@ -1047,16 +1136,29 @@ async function saveMasterProfile() {
     if (btn) btn.innerHTML = originalContent;
 
     if (data.success) {
+      updateProfileSaveIndicator('saved');
       showToast('✅ Detailed Master Profile saved successfully!');
       await loadProfile();
       await loadStatus();
     } else {
+      updateProfileSaveIndicator('dirty');
       showToast('Save failed: ' + (data.error || 'Unknown error'), 'error');
     }
   } catch (e) {
+    updateProfileSaveIndicator('dirty');
     showToast('Error saving profile: ' + e.message, 'error');
   }
 }
+
+// Flush pending profile on beforeunload
+window.addEventListener('beforeunload', () => {
+  if (isProfileSaving || profileAutoSaveTimer) {
+    try {
+      const blob = new Blob([JSON.stringify(currentProfile)], { type: 'application/json' });
+      navigator.sendBeacon('/api/profile', blob);
+    } catch (_) {}
+  }
+});
 
 // On-Demand Candidate Profile JSON Modal Controls
 function openProfileJsonModal() {
@@ -1092,3 +1194,6 @@ window.openProfileJsonModal = openProfileJsonModal;
 window.closeProfileJsonModal = closeProfileJsonModal;
 window.applyProfileJsonModal = applyProfileJsonModal;
 window.saveMasterProfile = saveMasterProfile;
+window.triggerProfileAutoSave = triggerProfileAutoSave;
+window.executeProfileAutoSave = executeProfileAutoSave;
+window.updateProfileSaveIndicator = updateProfileSaveIndicator;

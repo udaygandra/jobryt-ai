@@ -267,8 +267,15 @@ function runGeoFilter(items, profileObj = null) {
 
 // ── 3. Heuristic Scoring (CPU Fallback) ─────────────────────────────────────
 function evaluateDynamicTitleFit(jobTitle, targetTitles = []) {
-  // Title fit is deprecated to prevent losing qualified roles across varied company titles
-  return 90;
+  if (!jobTitle) return 0;
+  if (!Array.isArray(targetTitles) || targetTitles.length === 0) return 85;
+  try {
+    const { verifyRoleCategoryRelevance } = require('../core/geo-helper');
+    if (typeof verifyRoleCategoryRelevance === 'function' && !verifyRoleCategoryRelevance(jobTitle, '', targetTitles)) {
+      return 15;
+    }
+  } catch (_) {}
+  return 85;
 }
 
 function getMasterProfile() {
@@ -324,6 +331,7 @@ function computeHeuristicScore(job, profileObj = null, settingsObj = null) {
   const countryScope = profile.country_scope || settings.target_country || 'GLOBAL';
   const workType = profile.work_type || settings.work_type || 'Open to All';
 
+  const disqs = [];
   let skillsScore = 70;
   let matchedSkills = [];
   let skillsUnstated = false;
@@ -359,11 +367,15 @@ function computeHeuristicScore(job, profileObj = null, settingsObj = null) {
   // Check if role domain is aligned with candidate target titles
   let isRoleAligned = true;
   try {
-    const { isJobRoleRelevant } = require('../core/geo-helper');
-    if (typeof isJobRoleRelevant === 'function') {
-      isRoleAligned = isJobRoleRelevant(title, targetTitles);
+    const { verifyRoleCategoryRelevance } = require('../core/geo-helper');
+    if (typeof verifyRoleCategoryRelevance === 'function') {
+      isRoleAligned = verifyRoleCategoryRelevance(title, desc, targetTitles);
     }
   } catch (_) { }
+
+  if (!isRoleAligned) {
+    disqs.push('Role category is not aligned with target preferences.');
+  }
 
   const isBriefSnippet = desc.trim().length < 400 || desc.trim().split(/\s+/).length < 60;
 
@@ -416,7 +428,6 @@ function computeHeuristicScore(job, profileObj = null, settingsObj = null) {
   const isJuniorTitle = /\b(junior|jr\.?|intern|internship|co-op|entry level|graduate)\b/i.test(title);
 
   let seniorityScore = 85;
-  const disqs = [];
 
   if (isExecTitle && !wantsExec) {
     seniorityScore = 20;
@@ -444,7 +455,7 @@ function computeHeuristicScore(job, profileObj = null, settingsObj = null) {
     disqs.push(gateRes.reason);
   }
 
-  const fnScore = seniorityScore; // For CPU heuristic fallback, function mirrors seniority/role tier
+  const fnScore = isRoleAligned ? seniorityScore : 15;
 
   // 4-Pillar Scoring v2: 45% Skills + 30% Seniority + 10% Function + 15% Location (Gate)
   const overall = combine({
@@ -668,9 +679,22 @@ function runParseScore(item, profileObj = null, settingsObj = null) {
     disqs.push(gateRes.reason);
   }
 
-  const fnFit = typeof b.function_fit_score === 'number'
+  let fnFit = typeof b.function_fit_score === 'number'
     ? b.function_fit_score
     : (typeof b.title_fit_score === 'number' ? b.title_fit_score : 85);
+
+  let isParseRoleAligned = true;
+  try {
+    const { verifyRoleCategoryRelevance } = require('../core/geo-helper');
+    if (typeof verifyRoleCategoryRelevance === 'function') {
+      isParseRoleAligned = verifyRoleCategoryRelevance(item.json.title || '', descText, targetTitles);
+    }
+  } catch (_) { }
+
+  if (!isParseRoleAligned) {
+    fnFit = 15;
+    disqs.push('Role category is not aligned with target preferences.');
+  }
 
   // 4-Pillar Scoring v2: 45% Skills + 30% Seniority + 10% Function + 15% Location (Gate)
   const overall = combine({

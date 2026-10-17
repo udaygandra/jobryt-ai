@@ -967,6 +967,28 @@ function isJobRoleRelevant(jobTitle, targetTitles = []) {
   const wantsScientist = targetTitles.some(t => /\b(scientist|machine learning|data science)\b/i.test(t));
   if (isScientistTitle && !wantsScientist) return false;
 
+  // E. Financial / Banking / Accounting / Tax / Underwriting Analyst trap (disqualify non-data finance analysts)
+  const wantsDataAnalytics = targetTitles.some(t => /\b(data|bi\b|business intelligence|analytics?|power bi|reporting|sql|database|warehouse|etl)\b/i.test(t));
+  const wantsFinance = targetTitles.some(t => /\b(finance|financial|accounting|accountant|credit|tax|underwriter|underwriting|banking|actuarial|audit|investment|wealth|fraud)\b/i.test(t));
+  const isFinanceAnalystTitle = /\b(financial analyst|credit analyst|tax analyst|underwriting analyst|actuarial analyst|investment analyst|wealth analyst|budget analyst|accounting analyst|billing analyst|claims analyst)\b/i.test(titleLower);
+  if (isFinanceAnalystTitle && wantsDataAnalytics && !wantsFinance && !/\b(data|sql|bi\b|analytics?)\b/i.test(titleLower)) {
+    return false;
+  }
+
+  // F. Healthcare / Clinical / Laboratory / Behavior Analyst trap
+  const wantsClinical = targetTitles.some(t => /\b(clinical|medical|lab|laboratory|healthcare|nursing|pharmacy|behavior|behavioral)\b/i.test(t));
+  const isClinicalAnalystTitle = /\b(clinical analyst|behavior analyst|applied behavior|lab analyst|laboratory analyst|chemist analyst|chemistry analyst|pharmacy analyst|pathology analyst)\b/i.test(titleLower);
+  if (isClinicalAnalystTitle && wantsDataAnalytics && !wantsClinical && !/\b(data|sql|bi\b|analytics?)\b/i.test(titleLower)) {
+    return false;
+  }
+
+  // G. Administrative / Sales / Operations / Customer Support / Trades trap
+  const isGenericAdminOrService = /\b(administrative assistant|customer service|customer support|call center|receptionist|cashier|retail associate|warehouse associate|material handler|driver|security guard|truck driver)\b/i.test(titleLower);
+  const wantsAdminOrService = targetTitles.some(t => /\b(administrative|customer service|support|receptionist|driver|warehouse)\b/i.test(t));
+  if (isGenericAdminOrService && !wantsAdminOrService) {
+    return false;
+  }
+
   // 4. Direct exact or boundary-checked substring match with target titles
   for (const target of targetTitles) {
     if (!target) continue;
@@ -975,7 +997,7 @@ function isJobRoleRelevant(jobTitle, targetTitles = []) {
     if (regex.test(titleLower)) return true;
   }
 
-  // 4. Universal Dynamic Domain Core & Role Type Extraction
+  // 5. Universal Dynamic Domain Core & Role Type Extraction
   const targetDomainTokens = new Set();
   const targetDomainStems = new Set();
   const allowedRoleNouns = new Set();
@@ -989,10 +1011,6 @@ function isJobRoleRelevant(jobTitle, targetTitles = []) {
         // Expand compatible role noun family
         if (ROLE_NOUN_FAMILIES[clean]) {
           ROLE_NOUN_FAMILIES[clean].forEach(fam => allowedRoleNouns.add(fam));
-        }
-        // Dual nouns: 'analyst' also carries the 'analy' (analytics) domain root
-        if (clean === 'analyst') {
-          targetDomainStems.add('analy');
         }
       } else {
         targetDomainTokens.add(clean);
@@ -1023,6 +1041,37 @@ function isJobRoleRelevant(jobTitle, targetTitles = []) {
   if (jobTokens.length <= 2 && matchedDomainTokens.length >= 1) return true;
 
   return false;
+}
+
+/**
+ * Strict Role & Category Relevance Gate
+ * Evaluates both Title and Job Description to verify domain category congruence.
+ */
+function verifyRoleCategoryRelevance(jobTitle, jobDescription = '', targetTitles = []) {
+  if (!jobTitle) return false;
+  if (!Array.isArray(targetTitles) || targetTitles.length === 0) return true;
+
+  // 1. Direct title-level check
+  const isTitleRelevant = isJobRoleRelevant(jobTitle, targetTitles);
+  if (!isTitleRelevant) {
+    return false;
+  }
+
+  // 2. If candidate targets Data / Analytics / BI / Reporting / SQL
+  const wantsDataAnalytics = targetTitles.some(t => /\b(data|bi\b|business intelligence|analytics?|power bi|reporting|sql|database|warehouse|etl)\b/i.test(t));
+  if (wantsDataAnalytics) {
+    const tLower = (jobTitle || '').toLowerCase();
+    const dLower = (jobDescription || '').toLowerCase();
+    const hasDataInTitle = /\b(data|bi\b|business intelligence|analytics?|power bi|reporting|sql|database|warehouse|etl|dbt|tableau|looker|developer)\b/i.test(tLower);
+
+    // If title has no technical data terms, verify JD contains data tokens
+    if (!hasDataInTitle && dLower) {
+      const hasDataInDesc = /\b(sql|power bi|tableau|database|data analysis|datasets?|reporting|etl|data modeling|business intelligence)\b/i.test(dLower);
+      if (!hasDataInDesc) return false;
+    }
+  }
+
+  return true;
 }
 
 
@@ -1386,6 +1435,7 @@ module.exports = {
   isJobLocationEligible,
   isJobWorkplaceEligible,
   isJobRoleRelevant,
+  verifyRoleCategoryRelevance,
   calculateExperienceYears,
   generateSmartRoleSuggestions,
   extractLocationOptions,

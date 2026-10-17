@@ -22,6 +22,7 @@ const {
 } = require('../../scripts/engine/node-logic');
 const { getOptimalConcurrency, yieldEventLoop } = require('../../scripts/engine/adaptive-concurrency');
 const { callLLMProvider, buildDynamicScoringPrompt } = require('../../scripts/engine/llm-provider');
+const { verifyRoleCategoryRelevance } = require('../../scripts/core/geo-helper');
 const { getMasterProfile } = require('./profile');
 
 const GENERIC_COMPANY_PLACEHOLDERS = new Set([
@@ -245,6 +246,7 @@ async function executePipelineScan(overrides = {}) {
   const existingRejectedIds = new Set((jobsDb.getRejectedJobs() || []).map(j => String(j.id || j.job_id || '')));
 
   let streamChain = Promise.resolve();
+  let activeScanLLMFailures = 0;
 
   // Progressive Micro-Batch Streaming Handler
   async function processMicroBatch(batch, sourceInfo = {}) {
@@ -264,6 +266,13 @@ async function executePipelineScan(overrides = {}) {
     // Step 2: Freshness & Geo filtering on incoming batch
     let filteredItems = runFreshnessFilter(normBatch.map(j => ({ json: j })), freshnessHours);
     filteredItems = runGeoFilter(filteredItems, { ...profile, target_titles: targetTitles, locations: targetLocations, country_scope: activeScope, work_type: activeWorkType });
+
+    // Step 2b: Strict Role Category Relevance Gate
+    filteredItems = filteredItems.filter(item => {
+      const j = item.json || item;
+      return verifyRoleCategoryRelevance(j.title, j.description, targetTitles);
+    });
+
     const freshBatch = filteredItems.map(i => i.json);
     allFreshItems.push(...freshBatch);
     currentScan.stats.freshCount = allFreshItems.length;
@@ -303,7 +312,7 @@ async function executePipelineScan(overrides = {}) {
 
     if (signal.aborted || unseenBatch.length === 0) return;
 
-    // Step 4: Progressive Concurrent Scoring with Event Loop Yielding
+    // Step 4: Progressive Concurrent Scoring with Per-Slice SQLite Persistence
     currentScan.step = 'scoring';
     currentScan.progress.message = `Streaming evaluation: ${allUnseenJobs.length} opportunities received...`;
 
@@ -313,7 +322,7 @@ async function executePipelineScan(overrides = {}) {
       const slice = unseenBatch.slice(i, i + SCORING_CONCURRENCY);
       const scoredSlice = await Promise.all(slice.map(async (job) => {
         let scoredItem = null;
-        if (!overrides.skipLLM && !signal.aborted) {
+        if (!overrides.skipLLM && !signal.aborted && activeScanLLMFailures < 2) {
           try {
             const prompt = buildDynamicScoringPrompt(
               { ...profile, locations: targetLocations, target_titles: targetTitles, country_scope: activeScope, commute_radius_km: settings.commute_radius_km },
@@ -321,17 +330,25 @@ async function executePipelineScan(overrides = {}) {
               job.description
             );
             const llmPromise = callLLMProvider({ prompt });
-            const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('LLM scoring timeout')), 7000));
+            const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('LLM scoring timeout')), 3500));
             const llmRes = await Promise.race([llmPromise, timeoutPromise]);
             if (llmRes && llmRes.success) {
+              activeScanLLMFailures = 0;
               job.rawText = llmRes.rawText;
               scoredItem = runParseScore(
                 { json: { ...job } },
                 { ...profile, locations: targetLocations, target_titles: targetTitles, country_scope: activeScope },
                 settings
               ).json;
+            } else {
+              activeScanLLMFailures++;
             }
-          } catch (_) {}
+          } catch (llmErr) {
+            activeScanLLMFailures++;
+            if (activeScanLLMFailures >= 2) {
+              addLog(`LLM provider busy or rate-limited (${llmErr.message}). Instant heuristic scorer active.`, 'warn');
+            }
+          }
         }
 
         if (!scoredItem || typeof scoredItem.score !== 'number') {
@@ -358,6 +375,21 @@ async function executePipelineScan(overrides = {}) {
         };
       }));
 
+      // Immediate Progressive Persistence to SQLite per slice
+      const sliceQualified = scoredSlice.filter(j => (j.score || 0) >= minThreshold && j.should_apply !== false);
+      const sliceRejected = scoredSlice.filter(j => (j.score || 0) < minThreshold || j.should_apply === false);
+
+      for (const q of sliceQualified) {
+        jobsDb.savePendingJob(q);
+        allQualifiedJobs.push(q);
+        existingPendingIds.add(String(q.id));
+      }
+      for (const r of sliceRejected) {
+        jobsDb.saveRejectedJob(r);
+        allRejectedJobs.push(r);
+        existingRejectedIds.add(String(r.id));
+      }
+
       for (const item of scoredSlice) {
         batchScored.push(item);
         allScoredJobs.push(item);
@@ -365,27 +397,13 @@ async function executePipelineScan(overrides = {}) {
         currentScan.progress.current = allScoredJobs.length;
       }
 
+      currentScan.stats.qualifiedCount = allQualifiedJobs.length;
+      currentScan.stats.rejectedCount = allRejectedJobs.length;
+
       await yieldEventLoop();
     }
 
-    // Step 5: Streaming Progressive Persistence to SQLite
-    const batchQualified = batchScored.filter(j => (j.score || 0) >= minThreshold && j.should_apply !== false);
-    const batchRejected = batchScored.filter(j => (j.score || 0) < minThreshold || j.should_apply === false);
-
     if (newlySeenIds.length > 0) jobsDb.markJobsSeen(newlySeenIds);
-    for (const q of batchQualified) {
-      jobsDb.savePendingJob(q);
-      allQualifiedJobs.push(q);
-      existingPendingIds.add(String(q.id));
-    }
-    for (const r of batchRejected) {
-      jobsDb.saveRejectedJob(r);
-      allRejectedJobs.push(r);
-      existingRejectedIds.add(String(r.id));
-    }
-
-    currentScan.stats.qualifiedCount = allQualifiedJobs.length;
-    currentScan.stats.rejectedCount = allRejectedJobs.length;
   }
 
   const queueBatch = (batch, sourceInfo) => {

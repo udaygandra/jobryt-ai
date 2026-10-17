@@ -50,6 +50,7 @@ function handleBoardCheckboxChange(event, boardId) {
     if (currentSettings && currentSettings.boards_enabled) {
       currentSettings.boards_enabled[boardId] = false;
     }
+    if (typeof triggerSettingsAutoSave === 'function') triggerSettingsAutoSave();
     return;
   }
 
@@ -65,6 +66,7 @@ function handleBoardCheckboxChange(event, boardId) {
   if (currentSettings && currentSettings.boards_enabled) {
     currentSettings.boards_enabled[boardId] = true;
   }
+  if (typeof triggerSettingsAutoSave === 'function') triggerSettingsAutoSave();
 }
 
 function openApiKeyPromptModal(boardId, checkboxEl) {
@@ -586,6 +588,10 @@ function onCountryScopeChange() {
   if (typeof renderSettingsBoards === 'function') {
     renderSettingsBoards();
   }
+
+  if (typeof triggerSettingsAutoSave === 'function') {
+    triggerSettingsAutoSave();
+  }
 }
 window.onCountryScopeChange = onCountryScopeChange;
 
@@ -891,6 +897,7 @@ function addRoleTag(rawRole) {
   if (!window.targetRolesList.some(r => r.toLowerCase() === role.toLowerCase())) {
     window.targetRolesList.push(role);
     renderRoleTags();
+    if (typeof triggerSettingsAutoSave === 'function') triggerSettingsAutoSave();
   }
 }
 
@@ -898,6 +905,7 @@ function removeRoleTag(idx) {
   if (window.targetRolesList) {
     window.targetRolesList.splice(idx, 1);
     renderRoleTags();
+    if (typeof triggerSettingsAutoSave === 'function') triggerSettingsAutoSave();
   }
 }
 
@@ -965,6 +973,7 @@ function addLocationTag(rawLoc) {
   if (!window.targetLocationsList.some(l => l.toLowerCase() === loc.toLowerCase())) {
     window.targetLocationsList.push(loc);
     renderLocationTags();
+    if (typeof triggerSettingsAutoSave === 'function') triggerSettingsAutoSave();
   }
 }
 
@@ -972,6 +981,7 @@ function removeLocationTag(idx) {
   if (window.targetLocationsList) {
     window.targetLocationsList.splice(idx, 1);
     renderLocationTags();
+    if (typeof triggerSettingsAutoSave === 'function') triggerSettingsAutoSave();
     const locInput = document.getElementById('input-add-location');
     if (locInput && (window.targetLocationsList.length < MAX_LOCATIONS)) {
       onCountryScopeChange();
@@ -1056,6 +1066,36 @@ function setupTagInputListeners() {
       }
     });
   }
+
+  // Attach auto-save triggers to settings sliders and dropdowns
+  const scoreInput = document.getElementById('cfg-score');
+  if (scoreInput && !scoreInput.dataset.autoSaveAttached) {
+    scoreInput.dataset.autoSaveAttached = 'true';
+    scoreInput.addEventListener('input', () => {
+      if (typeof triggerSettingsAutoSave === 'function') triggerSettingsAutoSave();
+    });
+  }
+  const freshInput = document.getElementById('cfg-freshness');
+  if (freshInput && !freshInput.dataset.autoSaveAttached) {
+    freshInput.dataset.autoSaveAttached = 'true';
+    freshInput.addEventListener('change', () => {
+      if (typeof triggerSettingsAutoSave === 'function') triggerSettingsAutoSave();
+    });
+  }
+  const radiusInput = document.getElementById('cfg-radius');
+  if (radiusInput && !radiusInput.dataset.autoSaveAttached) {
+    radiusInput.dataset.autoSaveAttached = 'true';
+    radiusInput.addEventListener('input', () => {
+      if (typeof triggerSettingsAutoSave === 'function') triggerSettingsAutoSave();
+    });
+  }
+  const worktypeInput = document.getElementById('cfg-worktype');
+  if (worktypeInput && !worktypeInput.dataset.autoSaveAttached) {
+    worktypeInput.dataset.autoSaveAttached = 'true';
+    worktypeInput.addEventListener('change', () => {
+      if (typeof triggerSettingsAutoSave === 'function') triggerSettingsAutoSave();
+    });
+  }
 }
 
 window.addRoleTag = addRoleTag;
@@ -1073,6 +1113,7 @@ window.filterAndRenderLocationSuggestions = filterAndRenderLocationSuggestions;
 window.closeComboboxDropdown = closeComboboxDropdown;
 
 async function loadSettings() {
+  window._isLoadingSettings = true;
   try {
     const res = await fetch('/api/settings');
     currentSettings = await res.json();
@@ -1175,6 +1216,10 @@ async function loadSettings() {
     await loadSchedulerSettings();
   } catch (e) {
     console.error('loadSettings error:', e);
+  } finally {
+    setTimeout(() => {
+      window._isLoadingSettings = false;
+    }, 300);
   }
 }
 
@@ -1227,7 +1272,139 @@ async function runManualScanWithOverrides() {
   }
 }
 
+// Settings Auto-Save Engine & Dirty State Indicators
+let settingsAutoSaveTimer = null;
+let isSettingsSaving = false;
+let hasPendingSettingsSave = false;
+
+function updateSettingsSaveIndicator(status) {
+  const el = document.getElementById('settings-autosave-indicator');
+  if (!el) return;
+
+  if (status === 'dirty') {
+    el.className = 'text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 inline-flex text-[#D9A441] bg-[#D9A441]/10 border border-[#D9A441]/20';
+    el.innerHTML = '<span class="inline-block w-1.5 h-1.5 rounded-full bg-[#D9A441] animate-pulse"></span> Unsaved changes...';
+  } else if (status === 'saving') {
+    el.className = 'text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 inline-flex text-[#60A5FA] bg-[#60A5FA]/10 border border-[#60A5FA]/20';
+    el.innerHTML = '<span class="inline-block animate-spin">⟳</span> Saving...';
+  } else if (status === 'saved') {
+    el.className = 'text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 inline-flex text-[#34D399] bg-[#34D399]/10 border border-[#34D399]/20 transition-opacity duration-1000';
+    el.innerHTML = '<span>✓</span> Saved';
+    clearTimeout(window._settingsSavedFadeTimer);
+    window._settingsSavedFadeTimer = setTimeout(() => {
+      if (el && el.innerText.includes('Saved')) {
+        el.className = 'hidden text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 transition-all';
+      }
+    }, 3000);
+  } else {
+    el.className = 'hidden text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 transition-all';
+  }
+}
+
+async function executeSettingsAutoSave() {
+  if (window._isLoadingSettings) return;
+  if (isSettingsSaving) {
+    hasPendingSettingsSave = true;
+    return;
+  }
+  isSettingsSaving = true;
+  updateSettingsSaveIndicator('saving');
+
+  try {
+    const minScore = parseInt(document.getElementById('cfg-score')?.value || '60', 10);
+    const freshness = parseInt(document.getElementById('cfg-freshness')?.value || '24', 10);
+    const radius = parseInt(document.getElementById('cfg-radius')?.value || '25', 10);
+    const scope = document.getElementById('cfg-scope')?.value || 'AUTO';
+    const worktype = document.getElementById('cfg-worktype')?.value || 'Open to All';
+
+    const boards = { ...(currentSettings?.boards_enabled || {}) };
+    const boardInputs = document.querySelectorAll('#boards-toggles input[type="checkbox"]');
+    boardInputs.forEach(input => {
+      const boardKey = input.id.replace(/^board-/, '');
+      boards[boardKey] = input.checked;
+    });
+
+    const payload = {
+      score_threshold: minScore,
+      freshness_hours: freshness,
+      commute_radius_km: isNaN(radius) ? 25 : radius,
+      country_scope: scope,
+      work_type: worktype,
+      boards_enabled: boards,
+      target_titles: window.targetRolesList || [],
+      target_roles: window.targetRolesList || [],
+      locations: window.targetLocationsList || [],
+      target_locations: window.targetLocationsList || []
+    };
+
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (data.success && data.settings) {
+      currentSettings = data.settings;
+      updateSettingsSaveIndicator('saved');
+    } else {
+      updateSettingsSaveIndicator('dirty');
+    }
+  } catch (err) {
+    console.warn('Settings auto-save error:', err);
+    updateSettingsSaveIndicator('dirty');
+  } finally {
+    isSettingsSaving = false;
+    if (hasPendingSettingsSave) {
+      hasPendingSettingsSave = false;
+      executeSettingsAutoSave();
+    }
+  }
+}
+
+function triggerSettingsAutoSave(delay = 1500) {
+  if (window._isLoadingSettings) return;
+  clearTimeout(settingsAutoSaveTimer);
+  updateSettingsSaveIndicator('dirty');
+  settingsAutoSaveTimer = setTimeout(() => {
+    executeSettingsAutoSave();
+  }, delay);
+}
+
+// Flush pending settings on beforeunload
+window.addEventListener('beforeunload', () => {
+  if (isSettingsSaving || settingsAutoSaveTimer) {
+    try {
+      const minScore = parseInt(document.getElementById('cfg-score')?.value || '60', 10);
+      const freshness = parseInt(document.getElementById('cfg-freshness')?.value || '24', 10);
+      const radius = parseInt(document.getElementById('cfg-radius')?.value || '25', 10);
+      const scope = document.getElementById('cfg-scope')?.value || 'AUTO';
+      const worktype = document.getElementById('cfg-worktype')?.value || 'Open to All';
+      const boards = { ...(currentSettings?.boards_enabled || {}) };
+      const boardInputs = document.querySelectorAll('#boards-toggles input[type="checkbox"]');
+      boardInputs.forEach(input => {
+        const boardKey = input.id.replace(/^board-/, '');
+        boards[boardKey] = input.checked;
+      });
+      const payload = {
+        score_threshold: minScore,
+        freshness_hours: freshness,
+        commute_radius_km: isNaN(radius) ? 25 : radius,
+        country_scope: scope,
+        work_type: worktype,
+        boards_enabled: boards,
+        target_titles: window.targetRolesList || [],
+        target_roles: window.targetRolesList || [],
+        locations: window.targetLocationsList || [],
+        target_locations: window.targetLocationsList || []
+      };
+      const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      navigator.sendBeacon('/api/settings', blob);
+    } catch (_) {}
+  }
+});
+
 async function saveAllSettings() {
+  clearTimeout(settingsAutoSaveTimer);
   if (typeof validateFormFields === 'function') {
     const isValid = validateFormFields([
       {
@@ -1272,6 +1449,7 @@ async function saveAllSettings() {
   });
 
   try {
+    updateSettingsSaveIndicator('saving');
     const payload = {
       score_threshold: minScore,
       freshness_hours: freshness,
@@ -1292,13 +1470,21 @@ async function saveAllSettings() {
     const data = await res.json();
     if (data.success && data.settings) {
       currentSettings = data.settings;
+      updateSettingsSaveIndicator('saved');
+    } else {
+      updateSettingsSaveIndicator('dirty');
     }
     showToast('✅ Preferences & settings saved successfully!');
     await loadStatus();
   } catch (e) {
+    updateSettingsSaveIndicator('dirty');
     showToast('Could not save settings: ' + e.message, 'error');
   }
 }
+
+window.triggerSettingsAutoSave = triggerSettingsAutoSave;
+window.executeSettingsAutoSave = executeSettingsAutoSave;
+window.updateSettingsSaveIndicator = updateSettingsSaveIndicator;
 
 async function searchRecruiters() {
   const company = document.getElementById('rec-company')?.value.trim();

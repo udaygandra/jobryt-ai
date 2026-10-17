@@ -488,16 +488,18 @@ async function loadPendingJobs(silent = false) {
       }
     } catch (_) { }
 
-    // Sync dynamic threshold filter chips from settings
-    try {
-      const sRes = await fetch('/api/settings');
-      if (sRes.ok) {
-        const sData = await sRes.json();
-        const th = Number(sData?.settings?.score_threshold) || 65;
-        window.activeScoreThreshold = th;
-        updateThresholdFilterButtons(th);
-      }
-    } catch (_) { }
+    // Sync dynamic threshold filter chips from settings (skip on silent background polling if already set)
+    if (!silent || typeof window.activeScoreThreshold !== 'number') {
+      try {
+        const sRes = await fetch('/api/settings');
+        if (sRes.ok) {
+          const sData = await sRes.json();
+          const th = Number(sData?.settings?.score_threshold) || 65;
+          window.activeScoreThreshold = th;
+          updateThresholdFilterButtons(th);
+        }
+      } catch (_) { }
+    }
 
     filterOpportunities();
   } catch (e) {
@@ -903,7 +905,8 @@ async function checkScanStatus() {
     // Progressive Streaming Hydration: As crawler adapters stream in qualified jobs,
     // refresh the job card deck dynamically without flashing skeletons.
     const currentQualified = (data.stats && typeof data.stats.qualifiedCount === 'number') ? data.stats.qualifiedCount : 0;
-    if (currentQualified > lastKnownQualifiedCount) {
+    const renderedCount = (window.allLoadedPendingJobs && window.allLoadedPendingJobs.length) || 0;
+    if (currentQualified > 0 && (renderedCount < currentQualified || currentQualified > lastKnownQualifiedCount)) {
       lastKnownQualifiedCount = currentQualified;
       loadPendingJobs(true);
       if (typeof loadStatus === 'function') loadStatus();
@@ -1257,7 +1260,7 @@ async function triggerPipelineScan() {
   }
 
   // Reset baseline qualified count for delta tracking
-  lastKnownQualifiedCount = (window.allLoadedPendingJobs && window.allLoadedPendingJobs.length) || 0;
+  lastKnownQualifiedCount = 0;
 
   // Immediately start persistent active scan watcher
   startActiveScanWatcher();
