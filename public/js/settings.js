@@ -1124,9 +1124,9 @@ async function loadSettings() {
     const cfgFreshness = document.getElementById('cfg-freshness');
     if (cfgFreshness) cfgFreshness.value = currentSettings.freshness_hours !== undefined ? currentSettings.freshness_hours : 24;
     const cfgRadius = document.getElementById('cfg-radius');
-    if (cfgRadius) cfgRadius.value = currentSettings.commute_radius_km !== undefined ? currentSettings.commute_radius_km : 25;
+    if (cfgRadius) cfgRadius.value = currentSettings.commute_radius_km !== undefined ? currentSettings.commute_radius_km : 50;
     const lblRadius = document.getElementById('lbl-radius');
-    if (lblRadius) lblRadius.innerText = currentSettings.commute_radius_km !== undefined ? currentSettings.commute_radius_km : 25;
+    if (lblRadius) lblRadius.innerText = currentSettings.commute_radius_km !== undefined ? currentSettings.commute_radius_km : 50;
     const cfgScope = document.getElementById('cfg-scope');
     const cfgWorktype = document.getElementById('cfg-worktype');
     if (cfgWorktype) cfgWorktype.value = currentSettings.work_type || 'Open to All';
@@ -1215,9 +1215,15 @@ async function loadSettings() {
     await renderSettingsBoards();
     await loadSchedulerSettings();
 
-    // Restore active sub-menu section
-    const activeSec = (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('activeSettingsSection')) || 'targeting';
-    switchSettingsSection(activeSec);
+    // Restore active sub-menu section from URL hash or sessionStorage
+    const hashSec = getSettingsSectionFromHash();
+    const activeSec = hashSec || (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('activeSettingsSection')) || 'targeting';
+    switchSettingsSection(activeSec, { updateHash: Boolean(hashSec) });
+    window._settingsLoadedOnce = true;
+    window._schedDirty = false;
+    window._mainDirty = false;
+    updateSettingsSaveIndicator('clean');
+    updateSettingsTabBadges();
   } catch (e) {
     console.error('loadSettings error:', e);
   } finally {
@@ -1282,12 +1288,17 @@ let isSettingsSaving = false;
 let hasPendingSettingsSave = false;
 
 function updateSettingsSaveIndicator(status) {
+  if (status === 'saved' && window._schedDirty) status = 'dirty';
+  window.settingsDirtyState = (status === 'dirty' || status === 'saving') ? status : 'clean';
+  const saveBtn = document.getElementById('btn-save-settings');
+  if (saveBtn) saveBtn.disabled = window.settingsDirtyState !== 'dirty';
+  if (typeof updateSettingsTabBadges === 'function') updateSettingsTabBadges();
   const el = document.getElementById('settings-autosave-indicator');
   if (!el) return;
 
   if (status === 'dirty') {
     el.className = 'text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 inline-flex text-[#D9A441] bg-[#D9A441]/10 border border-[#D9A441]/20';
-    el.innerHTML = '<span class="inline-block w-1.5 h-1.5 rounded-full bg-[#D9A441] animate-pulse"></span> Unsaved changes...';
+    el.innerHTML = '<span class="inline-block w-1.5 h-1.5 rounded-full bg-[#D9A441] animate-pulse"></span> Unsaved changes';
   } else if (status === 'saving') {
     el.className = 'text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 inline-flex text-[#60A5FA] bg-[#60A5FA]/10 border border-[#60A5FA]/20';
     el.innerHTML = '<span class="inline-block animate-spin">⟳</span> Saving...';
@@ -1317,7 +1328,7 @@ async function executeSettingsAutoSave() {
   try {
     const minScore = parseInt(document.getElementById('cfg-score')?.value || '60', 10);
     const freshness = parseInt(document.getElementById('cfg-freshness')?.value || '24', 10);
-    const radius = parseInt(document.getElementById('cfg-radius')?.value || '25', 10);
+    const radius = parseInt(document.getElementById('cfg-radius')?.value || '50', 10);
     const scope = document.getElementById('cfg-scope')?.value || 'AUTO';
     const worktype = document.getElementById('cfg-worktype')?.value || 'Open to All';
 
@@ -1331,7 +1342,7 @@ async function executeSettingsAutoSave() {
     const payload = {
       score_threshold: minScore,
       freshness_hours: freshness,
-      commute_radius_km: isNaN(radius) ? 25 : radius,
+      commute_radius_km: isNaN(radius) ? 50 : radius,
       country_scope: scope,
       work_type: worktype,
       boards_enabled: boards,
@@ -1368,6 +1379,7 @@ async function executeSettingsAutoSave() {
 function triggerSettingsAutoSave(delay = 1500) {
   if (window._isLoadingSettings) return;
   clearTimeout(settingsAutoSaveTimer);
+  window._mainDirty = true;
   updateSettingsSaveIndicator('dirty');
   settingsAutoSaveTimer = setTimeout(() => {
     executeSettingsAutoSave();
@@ -1375,12 +1387,16 @@ function triggerSettingsAutoSave(delay = 1500) {
 }
 
 // Flush pending settings on beforeunload
-window.addEventListener('beforeunload', () => {
+window.addEventListener('beforeunload', (e) => {
+  if (window.settingsDirtyState === 'dirty' || window.settingsDirtyState === 'saving') {
+    e.preventDefault();
+    e.returnValue = '';
+  }
   if (isSettingsSaving || settingsAutoSaveTimer) {
     try {
       const minScore = parseInt(document.getElementById('cfg-score')?.value || '60', 10);
       const freshness = parseInt(document.getElementById('cfg-freshness')?.value || '24', 10);
-      const radius = parseInt(document.getElementById('cfg-radius')?.value || '25', 10);
+      const radius = parseInt(document.getElementById('cfg-radius')?.value || '50', 10);
       const scope = document.getElementById('cfg-scope')?.value || 'AUTO';
       const worktype = document.getElementById('cfg-worktype')?.value || 'Open to All';
       const boards = { ...(currentSettings?.boards_enabled || {}) };
@@ -1392,7 +1408,7 @@ window.addEventListener('beforeunload', () => {
       const payload = {
         score_threshold: minScore,
         freshness_hours: freshness,
-        commute_radius_km: isNaN(radius) ? 25 : radius,
+        commute_radius_km: isNaN(radius) ? 50 : radius,
         country_scope: scope,
         work_type: worktype,
         boards_enabled: boards,
@@ -1441,7 +1457,7 @@ async function saveAllSettings() {
 
   const minScore = parseInt(document.getElementById('cfg-score')?.value || '60', 10);
   const freshness = parseInt(document.getElementById('cfg-freshness')?.value || '24', 10);
-  const radius = parseInt(document.getElementById('cfg-radius')?.value || '25', 10);
+  const radius = parseInt(document.getElementById('cfg-radius')?.value || '50', 10);
   const scope = document.getElementById('cfg-scope')?.value || 'AUTO';
   const worktype = document.getElementById('cfg-worktype')?.value || 'Open to All';
 
@@ -1457,7 +1473,7 @@ async function saveAllSettings() {
     const payload = {
       score_threshold: minScore,
       freshness_hours: freshness,
-      commute_radius_km: isNaN(radius) ? 25 : radius,
+      commute_radius_km: isNaN(radius) ? 50 : radius,
       country_scope: scope,
       work_type: worktype,
       boards_enabled: boards,
@@ -1474,6 +1490,10 @@ async function saveAllSettings() {
     const data = await res.json();
     if (data.success && data.settings) {
       currentSettings = data.settings;
+      window._mainDirty = false;
+      if (window._schedDirty) {
+        await saveSchedulerSettings();
+      }
       updateSettingsSaveIndicator('saved');
     } else {
       updateSettingsSaveIndicator('dirty');
@@ -1683,37 +1703,181 @@ async function restartTelegramBridge() {
   }
 }
 
-// ── Settings Sub-Menu Tabs Navigation ───────────────────────────────────────
-function switchSettingsSection(sectionId) {
-  const sections = ['targeting', 'boards', 'automation', 'ai', 'hygiene'];
-  if (!sections.includes(sectionId)) sectionId = 'targeting';
+// ── Settings Sub-Menu Tabs Navigation (Segmented Pill Rail) ─────────────────
+const SETTINGS_SECTION_SLUGS = {
+  targeting: 'job-location',
+  boards: 'job-boards',
+  automation: 'schedule',
+  ai: 'ai-connection',
+  hygiene: 'reset'
+};
+const SETTINGS_SECTIONS = Object.keys(SETTINGS_SECTION_SLUGS);
 
-  sections.forEach(sec => {
+function getSettingsSectionFromHash() {
+  const m = /^#settings\/([a-z-]+)$/.exec(window.location.hash || '');
+  if (!m) return null;
+  if (m[1] === 'what-where' || m[1] === 'job-location') return 'targeting';
+  const found = SETTINGS_SECTIONS.find(id => SETTINGS_SECTION_SLUGS[id] === m[1]);
+  return found || null;
+}
+
+function switchSettingsSection(sectionId, opts = {}) {
+  if (!SETTINGS_SECTIONS.includes(sectionId)) sectionId = 'targeting';
+  const { focus = false, updateHash = true } = opts;
+
+  SETTINGS_SECTIONS.forEach(sec => {
     const el = document.getElementById(`settings-sec-${sec}`);
     const tabBtn = document.getElementById(`tab-btn-${sec}`);
-
-    if (sec === sectionId) {
-      if (el) el.classList.remove('hidden');
-      if (tabBtn) {
-        tabBtn.classList.add('active', 'border-[#D9A441]', 'bg-[#242830]', 'text-[#E8E6E1]');
-        tabBtn.classList.remove('border-transparent', 'text-[#9AA0A6]');
-        tabBtn.setAttribute('aria-selected', 'true');
-      }
-    } else {
-      if (el) el.classList.add('hidden');
-      if (tabBtn) {
-        tabBtn.classList.remove('active', 'border-[#D9A441]', 'bg-[#242830]', 'text-[#E8E6E1]');
-        tabBtn.classList.add('border-transparent', 'text-[#9AA0A6]');
-        tabBtn.setAttribute('aria-selected', 'false');
-      }
+    const isActive = sec === sectionId;
+    if (el) el.classList.toggle('hidden', !isActive);
+    if (tabBtn) {
+      tabBtn.classList.toggle('active', isActive);
+      tabBtn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      tabBtn.setAttribute('tabindex', isActive ? '0' : '-1');
     }
   });
+
+  const activeBtn = document.getElementById(`tab-btn-${sectionId}`);
+  if (activeBtn) {
+    try { activeBtn.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (_) {}
+    if (focus) activeBtn.focus();
+  }
 
   try {
     sessionStorage.setItem('activeSettingsSection', sectionId);
   } catch (_) {}
+
+  if (updateHash && window.history && window.history.replaceState) {
+    const hash = '#settings/' + SETTINGS_SECTION_SLUGS[sectionId];
+    if (window.location.hash !== hash) {
+      window.history.replaceState(null, '', hash);
+    }
+  }
 }
+
+function navigateToSettingsSubmenu(sectionId) {
+  if (typeof selectNavTab === 'function') {
+    selectNavTab('config');
+  }
+  setTimeout(() => {
+    switchSettingsSection(sectionId, { focus: true });
+  }, 50);
+  if (typeof closeAllDropdowns === 'function') {
+    closeAllDropdowns();
+  }
+  if (typeof closeMobileDrawer === 'function') {
+    closeMobileDrawer();
+  }
+}
+
 window.switchSettingsSection = switchSettingsSection;
+window.navigateToSettingsSubmenu = navigateToSettingsSubmenu;
+window.getSettingsSectionFromHash = getSettingsSectionFromHash;
+
+// Arrow-key / Home / End navigation for the segmented pill rail tab list
+document.addEventListener('keydown', (e) => {
+  const nav = e.target && e.target.closest ? e.target.closest('#settings-subtabs-nav') : null;
+  if (!nav) return;
+  const tabs = SETTINGS_SECTIONS;
+  const current = tabs.findIndex(id => document.getElementById(`tab-btn-${id}`) === document.activeElement);
+  if (current < 0) return;
+  let next = null;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (current + 1) % tabs.length;
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (current - 1 + tabs.length) % tabs.length;
+  else if (e.key === 'Home') next = 0;
+  else if (e.key === 'End') next = tabs.length - 1;
+  if (next === null) return;
+  e.preventDefault();
+  switchSettingsSection(tabs[next], { focus: true });
+});
+
+// Deep linking hash listener
+window.addEventListener('hashchange', () => {
+  const sec = getSettingsSectionFromHash();
+  if (sec) switchSettingsSection(sec, { updateHash: false });
+});
+
+// Any change inside the Schedule tab marks the schedule as dirty
+function markSchedulerDirty() {
+  if (window._isLoadingSettings) return;
+  window._schedDirty = true;
+  updateSettingsSaveIndicator('dirty');
+}
+window.markSchedulerDirty = markSchedulerDirty;
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t && t.closest && t.closest('#settings-sec-automation') && t.id !== 'btn-save-scheduler') {
+    markSchedulerDirty();
+  }
+});
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t && t.id === 'sched-cron-input') markSchedulerDirty();
+});
+
+// Status badges on tabs + "setup incomplete" banner
+function hasConnectedAiKey() {
+  if (window._llmKeyConnected) return true;
+  const env = window.currentEnv || {};
+  return ['GEMINI_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY'].some(k => Boolean(env[k]));
+}
+
+function updateSettingsTabBadges() {
+  const boardsBadge = document.getElementById('tab-badge-boards');
+  if (boardsBadge) {
+    const boxes = document.querySelectorAll('#boards-toggles input[type="checkbox"]');
+    let count = 0;
+    if (boxes.length) {
+      boxes.forEach(b => { if (b.checked) count++; });
+    } else if (currentSettings && currentSettings.boards_enabled) {
+      count = Object.values(currentSettings.boards_enabled).filter(Boolean).length;
+    }
+    boardsBadge.textContent = boxes.length || (currentSettings && currentSettings.boards_enabled) ? String(count) : '';
+    boardsBadge.title = count + ' job boards turned on';
+  }
+
+  const schedBadge = document.getElementById('tab-badge-automation');
+  if (schedBadge) {
+    const toggle = document.getElementById('sched-enabled');
+    if (toggle) {
+      const n = Array.isArray(currentCustomTimes) ? currentCustomTimes.length : 0;
+      schedBadge.textContent = toggle.checked && n > 0 ? `${n}×/day` : 'Off';
+    }
+  }
+
+  const connected = hasConnectedAiKey();
+  const aiBadge = document.getElementById('tab-badge-ai');
+  if (aiBadge) {
+    aiBadge.classList.toggle('is-warn', !connected);
+    aiBadge.title = connected ? '' : 'AI key not connected';
+    aiBadge.setAttribute('aria-label', connected ? '' : 'AI key not connected');
+  }
+
+  const incomplete = !((window.targetRolesList || []).length)
+    || !((window.targetLocationsList || []).length)
+    || !(document.getElementById('cfg-scope')?.value)
+    || !connected;
+  const banner = document.getElementById('settings-setup-banner');
+  const wizardBtn = document.getElementById('btn-setup-wizard');
+  if (banner && window._settingsLoadedOnce) {
+    banner.classList.toggle('hidden', !incomplete);
+    if (wizardBtn) wizardBtn.classList.toggle('hidden', incomplete);
+  }
+}
+window.updateSettingsTabBadges = updateSettingsTabBadges;
+document.addEventListener('change', (e) => {
+  if (e.target && e.target.closest && e.target.closest('#boards-toggles')) updateSettingsTabBadges();
+});
+
+// Reset sub-menu helpers
+function openSettingsResetModal() {
+  switchSettingsSection('hygiene', { focus: true });
+}
+function closeSettingsResetModal() {
+  switchSettingsSection('targeting');
+}
+window.openSettingsResetModal = openSettingsResetModal;
+window.closeSettingsResetModal = closeSettingsResetModal;
 
 // ── Autonomous Background Scanner & Multi-Time Daily Scheduler ──────────────
 const SCHEDULER_PRESETS = {
@@ -1851,6 +2015,7 @@ function addScheduleTimeSlot() {
 
   highlightActivePresetCard(null);
   renderScheduleTimeSlots(currentCustomTimes);
+  markSchedulerDirty();
 }
 window.addScheduleTimeSlot = addScheduleTimeSlot;
 
@@ -1862,6 +2027,7 @@ function removeScheduleTimeSlot(index) {
   currentCustomTimes.splice(index, 1);
   highlightActivePresetCard(null);
   renderScheduleTimeSlots(currentCustomTimes);
+  markSchedulerDirty();
 }
 window.removeScheduleTimeSlot = removeScheduleTimeSlot;
 
@@ -1871,6 +2037,7 @@ function onScheduleTimeSlotChange(index, value) {
   currentCustomTimes.sort();
   highlightActivePresetCard(null);
   renderScheduleTimeSlots(currentCustomTimes);
+  markSchedulerDirty();
 }
 window.onScheduleTimeSlotChange = onScheduleTimeSlotChange;
 
@@ -1913,6 +2080,7 @@ function selectSchedulerPreset(preset) {
 
   highlightActivePresetCard(preset);
   renderScheduleTimeSlots(currentCustomTimes);
+  markSchedulerDirty();
 }
 window.selectSchedulerPreset = selectSchedulerPreset;
 
@@ -2102,7 +2270,12 @@ async function saveSchedulerSettings() {
     const data = await res.json();
     if (data.success) {
       showToast('⏰ Background schedule saved & activated!');
+      window._schedDirty = false;
       await loadSchedulerSettings();
+      if (window.settingsDirtyState === 'dirty' && !window._mainDirty) {
+        updateSettingsSaveIndicator('saved');
+      }
+      updateSettingsTabBadges();
     } else {
       showToast(`⚠️ Error: ${data.error}`, 'error');
     }
@@ -2156,23 +2329,35 @@ async function triggerBackgroundScanNow() {
 // ── Maintenance & Reset Handlers ──────────────────────────────────────────
 async function executeSettingsReset(action) {
   if (action === 'clear_queue' || action === 'clear_and_rescan') {
-    const ok = window.confirm('Purge current opportunities queue and unblock recent jobs? (You can run a manual scan from the header whenever you are ready.)');
+    const ok = window.confirm('Purge active unapplied opportunities and unblock recent jobs?\n\n(Your candidate profile, resumes, settings, and tracked applications will remain untouched.)');
+    if (!ok) return;
+  } else if (action === 'reset_resume_and_opportunities') {
+    const ok = window.confirm(
+      '⚠️ Reset Resume & Search Opportunities\n\n' +
+      'This will erase your candidate profile, uploaded resumes, and current opportunities so you can start a fresh search with a new resume.\n\n' +
+      'Your tracked job applications, interview notes, and API keys will remain completely intact.\n\n' +
+      'Do you want to proceed?'
+    );
     if (!ok) return;
   } else if (action === 'reset_preferences') {
-    const ok = window.confirm('Restore default settings (70% match score, 25 km commute radius, 24h freshness, all boards enabled)? Your master resume and profile will remain unchanged.');
+    const ok = window.confirm('Restore default settings (60% match score, 25 km commute radius, 24h freshness, all boards enabled)? Your master resume and profile will remain unchanged.');
     if (!ok) return;
   } else if (action === 'fresh_start') {
     // Stage 1: Explicit Warning
     const warnOk = window.confirm(
-      '⚠️ WARNING: Start from Fresh (Full Reset)\n\n' +
-      'This will permanently delete all unapplied opportunities, seen job history, and rejected jobs, erase your uploaded resume and master profile, and restore search preferences to clean factory defaults.\n\n' +
-      'Are you sure you want to proceed with a complete fresh start?'
+      '⚠️ DANGER: Wipe All & Start Fresh (Factory Reset)\n\n' +
+      'This will permanently delete:\n' +
+      '• Candidate profile & uploaded resumes\n' +
+      '• All job tracking (seen, pending, applied, rejected, interview notes)\n' +
+      '• Custom search preferences & saved locations\n' +
+      '• All configured API keys in .env\n\n' +
+      'Are you sure you want to proceed with a complete factory reset?'
     );
     if (!warnOk) return;
 
     // Stage 2: Final Proceed Confirmation Guard
     const proceedOk = window.confirm(
-      '⚠️ Final Confirmation: All candidate profile data, resumes, and search history will be erased.\n\nProceed with Full Reset?'
+      '🚨 Final Confirmation: This action CANNOT be undone.\n\nProceed with Full Factory Reset?'
     );
     if (!proceedOk) return;
   }
@@ -2180,6 +2365,7 @@ async function executeSettingsReset(action) {
   const btnMap = {
     'clear_queue': document.getElementById('btn-reset-queue'),
     'clear_and_rescan': document.getElementById('btn-reset-queue') || document.getElementById('btn-reset-rescan'),
+    'reset_resume_and_opportunities': document.getElementById('btn-reset-resume-opps'),
     'reset_preferences': document.getElementById('btn-reset-prefs'),
     'fresh_start': document.getElementById('btn-reset-fresh')
   };
@@ -2203,14 +2389,15 @@ async function executeSettingsReset(action) {
     const data = await res.json();
     if (data.success) {
       showToast(`✅ ${data.message}`);
-      if (action === 'fresh_start') {
+      if (action === 'fresh_start' || action === 'reset_resume_and_opportunities') {
         window.targetRolesList = [];
         window.targetLocationsList = [];
         try { localStorage.removeItem('jobryt_cached_pending_jobs'); } catch (_) {}
         if (typeof renderRoleTags === 'function') renderRoleTags();
         if (typeof renderLocationTags === 'function') renderLocationTags();
         if (typeof loadProfileData === 'function') await loadProfileData();
-        if (typeof showFreshStartBanner === 'function') showFreshStartBanner();
+        if (typeof showFreshStartBanner === 'function' && action === 'fresh_start') showFreshStartBanner();
+        if (action === 'fresh_start' && typeof loadAppliedJobs === 'function') await loadAppliedJobs();
       }
       if (typeof loadSettings === 'function') await loadSettings();
       if (typeof loadStatus === 'function') await loadStatus();
@@ -2312,6 +2499,8 @@ async function verifyAndSaveLlmKey() {
         statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25';
         statusBadge.innerHTML = `● ${provider.toUpperCase()} Connected`;
       }
+      window._llmKeyConnected = true;
+      updateSettingsTabBadges();
       showToast(`🎉 ${provider.toUpperCase()} connected successfully!`);
       if (input) input.value = '';
     } else {

@@ -76,6 +76,19 @@ function detectContractType(rawJob) {
   return '';
 }
 
+function decodeHtmlEntities(str) {
+  if (!str || typeof str !== 'string') return '';
+  return str
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(dec))
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+}
+
 function normalizeJob(rawJob, defaultSource = 'unknown') {
   if (!rawJob) return null;
 
@@ -87,9 +100,9 @@ function normalizeJob(rawJob, defaultSource = 'unknown') {
   const rawId = String(rawJob.id || rawJob.jobUrl || rawJob.redirect_url || Math.random().toString(36).substring(7));
   const cleanId = rawId.startsWith(`${source}_`) ? rawId : `${source}_${rawId}`;
 
-  const title = rawJob.title || rawJob.job_title || 'Untitled Role';
-  const company = typeof rawJob.company === 'string' ? rawJob.company : rawJob.company?.display_name || rawJob.companyName || 'Unknown Company';
-  const location = typeof rawJob.location === 'string' ? rawJob.location : rawJob.location?.display_name || 'Remote / Unspecified';
+  const title = decodeHtmlEntities(rawJob.title || rawJob.job_title || 'Untitled Role');
+  const company = decodeHtmlEntities(typeof rawJob.company === 'string' ? rawJob.company : rawJob.company?.display_name || rawJob.companyName || 'Unknown Company');
+  const location = decodeHtmlEntities(typeof rawJob.location === 'string' ? rawJob.location : rawJob.location?.display_name || 'Remote / Unspecified');
   const created = rawJob.created || rawJob.publishedAt || rawJob.postedTime || new Date().toISOString();
   let targetUrl = (rawJob.redirect_url || rawJob.job_url || rawJob.apply_url || rawJob.jobUrl || rawJob.applyUrl || rawJob.url || rawJob.link || '').trim();
   if (!targetUrl) {
@@ -129,7 +142,7 @@ function toLightweightJobDTO(rawJob, defaultSource = 'unknown') {
   const norm = normalizeJob(rawJob, defaultSource);
   if (!norm) return null;
 
-  let desc = String(norm.description || '');
+  let desc = decodeHtmlEntities(String(norm.description || ''));
   if (desc.includes('<') && desc.includes('>')) {
     desc = desc.replace(/<style[^>]*>[\s\S]*?<\/style>/gi, ' ')
       .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, ' ')
@@ -142,6 +155,9 @@ function toLightweightJobDTO(rawJob, defaultSource = 'unknown') {
 
   return {
     ...norm,
+    title: decodeHtmlEntities(norm.title),
+    company: decodeHtmlEntities(norm.company),
+    location: decodeHtmlEntities(norm.location),
     description: desc
   };
 }
@@ -379,13 +395,18 @@ function computeHeuristicScore(job, profileObj = null, settingsObj = null) {
 
   const isBriefSnippet = desc.trim().length < 400 || desc.trim().split(/\s+/).length < 60;
 
+  const hasExactTitleMatch = targetTitles.some(t => {
+    const tLow = (t || '').toLowerCase().trim();
+    return tLow && title.toLowerCase().includes(tLow);
+  });
+
   if (!hasSkillKeywords && totalJobDemands === 0) {
-    // Unstated skills edge case: Neutral 70% screening tier
-    skillsScore = 70;
+    // Unstated skills edge case: 65% if exact title match, 55% if partial/generic
+    skillsScore = hasExactTitleMatch ? 65 : 55;
     skillsUnstated = true;
   } else if (isBriefSnippet && isRoleAligned && (totalJobDemands <= 1 || matchedSkills.length === 0)) {
-    // Snippet-Aware Scoring: brief excerpts that don't enumerate technical bullet points receive a fair 70% screening baseline
-    skillsScore = 70;
+    // Snippet-Aware Scoring: brief excerpts that don't enumerate technical bullet points
+    skillsScore = hasExactTitleMatch ? 65 : 55;
     skillsUnstated = true;
   } else if (matchedSkills.length === 0) {
     // 0 skills matched on technical JD: poor fit (38% baseline for transferable/soft skills)
@@ -436,8 +457,9 @@ function computeHeuristicScore(job, profileObj = null, settingsObj = null) {
     seniorityScore = 25;
     disqs.push('Role is a Manager/Executive level position; candidate targets individual contributor roles.');
   } else if (isLeadTitle && !wantsLead) {
-    // Continuous seniority curve: Lead / Staff is a progression/stretch match (70%), not an automatic rejection
-    seniorityScore = 70;
+    // Unrequested Lead/Staff roles capped below qualification threshold
+    seniorityScore = 55;
+    disqs.push('Role is a Lead/Principal position; candidate targets individual contributor / senior roles.');
   } else if (isSeniorTitle && !wantsSenior) {
     // Senior stretch match (78%) for mid-level candidates
     seniorityScore = 78;
@@ -748,6 +770,7 @@ function runParseScore(item, profileObj = null, settingsObj = null) {
 }
 
 module.exports = {
+  decodeHtmlEntities,
   detectContractType,
   normalizeJob,
   toLightweightJobDTO,

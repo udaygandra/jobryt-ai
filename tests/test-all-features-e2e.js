@@ -569,7 +569,7 @@ SQL, Python, Tableau, Power BI, dbt, Snowflake, Git
     const html = res.text;
 
     // Tabs
-    const expectedTabs = ['tab-feed', 'tab-config', 'tab-custom', 'tab-profile', 'tab-applied', 'tab-recruiters', 'tab-guide'];
+    const expectedTabs = ['tab-feed', 'tab-custom', 'tab-profile', 'tab-applied', 'tab-recruiters', 'tab-guide', 'group-btn-settings'];
     for (const tabId of expectedTabs) {
       assert(html.includes(`id="${tabId}"`), `Tab #${tabId} must exist in index.html`);
     }

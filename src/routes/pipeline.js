@@ -22,7 +22,8 @@ const {
 } = require('../../scripts/engine/node-logic');
 const { getOptimalConcurrency, yieldEventLoop } = require('../../scripts/engine/adaptive-concurrency');
 const { callLLMProvider, buildDynamicScoringPrompt } = require('../../scripts/engine/llm-provider');
-const { verifyRoleCategoryRelevance } = require('../../scripts/core/geo-helper');
+const { verifyRoleCategoryRelevance, isJobLocationEligible, isJobWorkplaceEligible } = require('../../scripts/core/geo-helper');
+const { classifyWorkMode } = require('../../scripts/engine/board-requests');
 const { getMasterProfile } = require('./profile');
 
 const GENERIC_COMPANY_PLACEHOLDERS = new Set([
@@ -34,7 +35,7 @@ const GENERIC_COMPANY_PLACEHOLDERS = new Set([
 let activeScanState = null;
 
 function getLastScanResult() {
-  const filePath = path.join(process.cwd(), 'data', 'tracking', 'last_scan_result.json');
+  const filePath = process.env.TEST_LAST_SCAN_FILE || path.join(process.cwd(), 'data', 'tracking', 'last_scan_result.json');
   try {
     if (fs.existsSync(filePath)) {
       return JSON.parse(fs.readFileSync(filePath, 'utf8'));
@@ -44,7 +45,8 @@ function getLastScanResult() {
 }
 
 function saveLastScanResult(data) {
-  const dir = path.join(process.cwd(), 'data', 'tracking');
+  const filePath = process.env.TEST_LAST_SCAN_FILE || path.join(process.cwd(), 'data', 'tracking', 'last_scan_result.json');
+  const dir = path.dirname(filePath);
   try {
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     const payload = {
@@ -58,7 +60,7 @@ function saveLastScanResult(data) {
       stats: data.stats || {},
       logs: (data.logs || []).slice(-40)
     };
-    fs.writeFileSync(path.join(dir, 'last_scan_result.json'), JSON.stringify(payload, null, 2), 'utf8');
+    fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf8');
   } catch (err) {
     console.warn('[Pipeline] Could not save last scan result:', err.message);
   }
@@ -207,7 +209,21 @@ async function executePipelineScan(overrides = {}) {
       unseenCount: 0,
       scoredCount: 0,
       qualifiedCount: 0,
-      rejectedCount: 0
+      rejectedCount: 0,
+      rejectedFreshness: 0,
+      rejectedGeo: 0,
+      rejectedWorkplace: 0,
+      rejectedRole: 0,
+      rejectedDuplicate: 0,
+      rejectedScore: 0,
+      rejectSamples: {
+        freshness: [],
+        geo: [],
+        workplace: [],
+        role: [],
+        duplicate: [],
+        score: []
+      }
     },
     abortController: new AbortController()
   };
@@ -263,27 +279,97 @@ async function executePipelineScan(overrides = {}) {
     }
     currentScan.stats.totalFetched = allRawItems.length;
 
-    // Step 2: Freshness & Geo filtering on incoming batch
-    let filteredItems = runFreshnessFilter(normBatch.map(j => ({ json: j })), freshnessHours);
-    filteredItems = runGeoFilter(filteredItems, { ...profile, target_titles: targetTitles, locations: targetLocations, country_scope: activeScope, work_type: activeWorkType });
+    // Step 2a: Freshness filtering with per-gate drop telemetry
+    const maxAgeMs = (freshnessHours > 0) ? (freshnessHours * 60 * 60 * 1000) : Infinity;
+    const nowMs = Date.now();
+    const freshBatch = [];
 
-    // Step 2b: Strict Role Category Relevance Gate
-    filteredItems = filteredItems.filter(item => {
-      const j = item.json || item;
-      return verifyRoleCategoryRelevance(j.title, j.description, targetTitles);
-    });
+    for (const job of normBatch) {
+      let isFresh = true;
+      if (job.created && maxAgeMs !== Infinity) {
+        try {
+          const createdMs = new Date(job.created).getTime();
+          if (!isNaN(createdMs) && (nowMs - createdMs) > maxAgeMs) {
+            isFresh = false;
+          }
+        } catch (_) {}
+      }
 
-    const freshBatch = filteredItems.map(i => i.json);
-    allFreshItems.push(...freshBatch);
+      if (!isFresh) {
+        currentScan.stats.rejectedFreshness++;
+        if (currentScan.stats.rejectSamples.freshness.length < 5) {
+          currentScan.stats.rejectSamples.freshness.push({
+            title: job.title,
+            company: job.company,
+            reason: `Posted older than ${freshnessHours}h`
+          });
+        }
+      } else {
+        freshBatch.push(job);
+      }
+    }
+
+    // Step 2b: Geo & Workplace filtering with per-gate drop telemetry
+    const geoBatch = [];
+    for (const job of freshBatch) {
+      const mode = classifyWorkMode(job.title, job.location, job.description, { sourceRemote: job.remote === true });
+      const isRemote = mode === 'remote';
+
+      if (!isJobLocationEligible(job.location, targetLocations, activeScope, isRemote, job.description)) {
+        currentScan.stats.rejectedGeo++;
+        if (currentScan.stats.rejectSamples.geo.length < 5) {
+          currentScan.stats.rejectSamples.geo.push({
+            title: job.title,
+            company: job.company,
+            location: job.location,
+            reason: 'Outside target location / commute radius'
+          });
+        }
+        continue;
+      }
+
+      if (typeof isJobWorkplaceEligible === 'function' && !isJobWorkplaceEligible(job.location, job.description, job.title, activeWorkType, isRemote)) {
+        currentScan.stats.rejectedWorkplace++;
+        if (currentScan.stats.rejectSamples.workplace.length < 5) {
+          currentScan.stats.rejectSamples.workplace.push({
+            title: job.title,
+            company: job.company,
+            reason: `Workplace mode does not match ${activeWorkType}`
+          });
+        }
+        continue;
+      }
+
+      geoBatch.push(job);
+    }
+
+    // Step 2c: Strict Role Category Relevance Gate with per-gate drop telemetry
+    const roleBatch = [];
+    for (const job of geoBatch) {
+      if (!verifyRoleCategoryRelevance(job.title, job.description, targetTitles)) {
+        currentScan.stats.rejectedRole++;
+        if (currentScan.stats.rejectSamples.role.length < 5) {
+          currentScan.stats.rejectSamples.role.push({
+            title: job.title,
+            company: job.company,
+            reason: 'Role title / category not congruent with target roles'
+          });
+        }
+        continue;
+      }
+      roleBatch.push(job);
+    }
+
+    allFreshItems.push(...roleBatch);
     currentScan.stats.freshCount = allFreshItems.length;
 
-    if (signal.aborted || freshBatch.length === 0) return;
+    if (signal.aborted || roleBatch.length === 0) return;
 
-    // Step 3: Deduplication filtering against SQLite and active scan cache
+    // Step 3: Deduplication filtering against SQLite and active scan cache with telemetry
     const unseenBatch = [];
     const newlySeenIds = [];
 
-    for (const job of freshBatch) {
+    for (const job of roleBatch) {
       const id = job.id ? String(job.id) : null;
       const rawUrl = String(job.redirect_url || job.job_url || '');
       const cleanUrl = rawUrl.split('?')[0].replace(/\/+$/, '').trim().toLowerCase();
@@ -292,9 +378,21 @@ async function executePipelineScan(overrides = {}) {
       const isPlaceholderComp = !compClean || compClean.length < 3 || GENERIC_COMPANY_PLACEHOLDERS.has(compClean);
       const sig = (!isPlaceholderComp && compClean && titClean) ? `comp_${compClean}_tit_${titClean}` : null;
 
-      if (id && (seenThisScan.has(id) || jobsDb.isJobSeen(id) || existingPendingIds.has(id) || existingAppliedIds.has(id) || existingRejectedIds.has(id))) continue;
-      if (cleanUrl && cleanUrl.length > 15 && !cleanUrl.includes('google.com/search') && (seenThisScan.has(cleanUrl) || jobsDb.isJobSeen(cleanUrl))) continue;
-      if (sig && (seenThisScan.has(sig) || jobsDb.isJobSeen(sig))) continue;
+      const isSeen = (id && (seenThisScan.has(id) || jobsDb.isJobSeen(id) || existingPendingIds.has(id) || existingAppliedIds.has(id) || existingRejectedIds.has(id))) ||
+        (cleanUrl && cleanUrl.length > 15 && !cleanUrl.includes('google.com/search') && (seenThisScan.has(cleanUrl) || jobsDb.isJobSeen(cleanUrl))) ||
+        (sig && (seenThisScan.has(sig) || jobsDb.isJobSeen(sig)));
+
+      if (isSeen) {
+        currentScan.stats.rejectedDuplicate++;
+        if (currentScan.stats.rejectSamples.duplicate.length < 5) {
+          currentScan.stats.rejectSamples.duplicate.push({
+            title: job.title,
+            company: job.company,
+            reason: 'Already in database or duplicate listing'
+          });
+        }
+        continue;
+      }
 
       if (id) seenThisScan.add(id);
       if (cleanUrl) seenThisScan.add(cleanUrl);
@@ -371,7 +469,8 @@ async function executePipelineScan(overrides = {}) {
           score: scoredItem.score,
           job_url: job.job_url || job.redirect_url || scoredItem.job_url || '',
           redirect_url: job.redirect_url || job.job_url || scoredItem.redirect_url || '',
-          why_this_fits: scoredItem.why_this_fits || scoredItem.reasoning || 'Profile alignment verified'
+          why_this_fits: scoredItem.why_this_fits || scoredItem.reasoning || 'Profile alignment verified',
+          scanned_at: job.scanned_at || new Date().toISOString()
         };
       }));
 
@@ -388,6 +487,15 @@ async function executePipelineScan(overrides = {}) {
         jobsDb.saveRejectedJob(r);
         allRejectedJobs.push(r);
         existingRejectedIds.add(String(r.id));
+        currentScan.stats.rejectedScore++;
+        if (currentScan.stats.rejectSamples.score.length < 5) {
+          currentScan.stats.rejectSamples.score.push({
+            title: r.title,
+            company: r.company,
+            score: r.score,
+            reason: `Match score ${r.score} below threshold ${minThreshold}`
+          });
+        }
       }
 
       for (const item of scoredSlice) {
@@ -581,6 +689,9 @@ router.get('/status', (req, res) => {
         boardBreakdown: stateObj.boardBreakdown,
         stats: stateObj.stats,
         lastScanTimestamp: activeScanState.startedAt,
+        startedAt: activeScanState.startedAt,
+        completedAt: null,
+        durationMs: Date.now() - new Date(activeScanState.startedAt).getTime(),
         state: stateObj
       });
     }
@@ -602,6 +713,9 @@ router.get('/status', (req, res) => {
       boardBreakdown: fallback.boardBreakdown || {},
       stats: fallback.stats || {},
       lastScanTimestamp: fallback.completedAt || fallback.startedAt || null,
+      startedAt: fallback.startedAt || null,
+      completedAt: fallback.completedAt || null,
+      durationMs: fallback.durationMs || 0,
       state: fallback
     });
   } catch (err) {

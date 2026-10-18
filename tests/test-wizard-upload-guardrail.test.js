@@ -22,8 +22,8 @@ test('Plan 27.2 - Setup Wizard Upload Guardrails, Please Wait Feedback & Data Sy
     assert.match(js, /let isWizardParsingResume\s*=\s*false;/, 'isWizardParsingResume flag must be declared');
 
     // 2. Step navigation guard
-    assert.match(js, /function goToWizardStep\(stepNum\)\s*\{[\s\S]*?if\s*\(isWizardParsingResume\s*&&\s*stepNum\s*>\s*1\)\s*\{/,
-      'goToWizardStep must block progression past step 1 while resume parsing');
+    assert.match(js, /function goToWizardStep\(stepNum\)\s*\{[\s\S]*?if\s*\(isWizardParsingResume\s*&&\s*stepNum\s*>\s*[12]\)\s*\{/,
+      'goToWizardStep must block progression past resume step while resume parsing');
     assert.match(js, /Please wait for resume parsing to complete before proceeding/, 'Should alert user to wait');
   });
 

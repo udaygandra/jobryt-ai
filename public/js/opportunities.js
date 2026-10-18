@@ -701,7 +701,11 @@ function filterOpportunities(syncBoards = true) {
 
   // 2. Multi-Criterion Sorting
   filtered.sort((a, b) => {
-    if (sortBy === 'skills') {
+    if (sortBy === 'scanned_time' || sortBy === 'scanned_desc') {
+      const timeA = new Date(a.scanned_at || a.scannedAt || a.created_at || a.created || 0).getTime() || 0;
+      const timeB = new Date(b.scanned_at || b.scannedAt || b.created_at || b.created || 0).getTime() || 0;
+      if (timeB !== timeA) return timeB - timeA;
+    } else if (sortBy === 'skills') {
       const scoreA = Number(a.score_breakdown?.skills_match ?? a.skills_score ?? a.score ?? a.match_score) || 0;
       const scoreB = Number(b.score_breakdown?.skills_match ?? b.skills_score ?? b.score ?? b.match_score) || 0;
       if (scoreB !== scoreA) return scoreB - scoreA;
@@ -713,8 +717,8 @@ function filterOpportunities(syncBoards = true) {
       const distB = isRemoteB ? 0 : (Number(b.distance_km) || 999);
       if (distA !== distB) return distA - distB;
     } else if (sortBy === 'date_desc') {
-      const dateA = new Date(a.scanned_at || a.created || a.date_posted || 0).getTime() || 0;
-      const dateB = new Date(b.scanned_at || b.created || b.date_posted || 0).getTime() || 0;
+      const dateA = new Date(a.created || a.date_posted || a.scanned_at || 0).getTime() || 0;
+      const dateB = new Date(b.created || b.date_posted || b.scanned_at || 0).getTime() || 0;
       if (dateB !== dateA) return dateB - dateA;
     } else {
       // Default: Relevance / Total Fit
@@ -1089,6 +1093,23 @@ function renderScanDiagnostics(data) {
   if (stepSub3) stepSub3.textContent = stats.scoredCount ? `${stats.scoredCount} evaluated` : 'AI & Heuristic';
   if (stepSub4) stepSub4.textContent = stats.qualifiedCount ? `${stats.qualifiedCount} qualified` : 'Yield';
 
+  // Funnel Precision Diagnostics
+  const funnelTotal = document.getElementById('funnel-total');
+  const funnelFreshness = document.getElementById('funnel-freshness');
+  const funnelGeo = document.getElementById('funnel-geo');
+  const funnelWorkplace = document.getElementById('funnel-workplace');
+  const funnelRole = document.getElementById('funnel-role');
+  const funnelDuplicate = document.getElementById('funnel-duplicate');
+  const funnelQualified = document.getElementById('scan-funnel-qualified');
+
+  if (funnelTotal) funnelTotal.textContent = stats.totalFetched || 0;
+  if (funnelFreshness) funnelFreshness.textContent = stats.rejectedFreshness || 0;
+  if (funnelGeo) funnelGeo.textContent = stats.rejectedGeo || 0;
+  if (funnelWorkplace) funnelWorkplace.textContent = stats.rejectedWorkplace || 0;
+  if (funnelRole) funnelRole.textContent = stats.rejectedRole || 0;
+  if (funnelDuplicate) funnelDuplicate.textContent = stats.rejectedDuplicate || 0;
+  if (funnelQualified) funnelQualified.textContent = `${stats.qualifiedCount || 0} Qualified`;
+
   // Board breakdown badges
   const breakdown = data.boardBreakdown || {};
   const boardNames = Object.keys(breakdown);
@@ -1123,8 +1144,72 @@ function renderScanDiagnostics(data) {
     logsEl.scrollTop = logsEl.scrollHeight;
   }
 
+  // Execution Timing Elements
+  const startTimeEl = document.getElementById('scan-start-time');
+  const endTimeEl = document.getElementById('scan-end-time');
+  const durationEl = document.getElementById('scan-duration');
+
+  const startedAt = data.startedAt || data.state?.startedAt || (isRunning ? data.lastScanTimestamp : null);
+  const completedAt = data.completedAt || data.state?.completedAt || null;
+  const durationMs = (typeof data.durationMs === 'number' && data.durationMs > 0)
+    ? data.durationMs
+    : (data.state?.durationMs || 0);
+
+  function formatScanTime(isoStr) {
+    if (!isoStr) return '—';
+    try {
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return '—';
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    } catch (_) {
+      return '—';
+    }
+  }
+
+  function formatScanDuration(ms) {
+    if (!ms || ms <= 0) return '—';
+    const totalSec = Math.round(ms / 1000);
+    if (totalSec < 60) return `${totalSec}s`;
+    const min = Math.floor(totalSec / 60);
+    const sec = totalSec % 60;
+    return `${min}m ${sec}s`;
+  }
+
+  if (startTimeEl) {
+    startTimeEl.textContent = startedAt ? formatScanTime(startedAt) : '—';
+  }
+
+  if (endTimeEl) {
+    if (isRunning) {
+      endTimeEl.innerHTML = `<span class="text-amber-400 font-semibold animate-pulse">Running...</span>`;
+    } else if (completedAt) {
+      endTimeEl.textContent = formatScanTime(completedAt);
+    } else {
+      endTimeEl.textContent = '—';
+    }
+  }
+
+  if (durationEl) {
+    if (isRunning && startedAt) {
+      const liveElapsedMs = Math.max(0, Date.now() - new Date(startedAt).getTime());
+      durationEl.textContent = formatScanDuration(liveElapsedMs);
+    } else if (durationMs > 0) {
+      durationEl.textContent = formatScanDuration(durationMs);
+    } else if (startedAt && completedAt) {
+      const diffMs = Math.max(0, new Date(completedAt).getTime() - new Date(startedAt).getTime());
+      durationEl.textContent = formatScanDuration(diffMs);
+    } else {
+      durationEl.textContent = '—';
+    }
+  }
+
   if (footerMeta) {
-    if (data.lastScanTimestamp) {
+    if (isRunning && startedAt) {
+      footerMeta.textContent = `Scan started at ${formatScanTime(startedAt)} (running...)`;
+    } else if (startedAt && completedAt) {
+      const durStr = durationMs > 0 ? ` (${formatScanDuration(durationMs)})` : '';
+      footerMeta.textContent = `Last scan: ${formatScanTime(startedAt)} – ${formatScanTime(completedAt)}${durStr}`;
+    } else if (data.lastScanTimestamp) {
       const d = new Date(data.lastScanTimestamp);
       footerMeta.textContent = `Last scan: ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
     } else {

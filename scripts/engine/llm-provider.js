@@ -268,7 +268,7 @@ Return ONLY JSON. Do NOT compute overall_score or should_apply.
     CANDIDATE_NAME: name,
     TARGET_ROLES: targetTitles,
     LOCATIONS: locations,
-    COMMUTE_RADIUS_KM: String(profileObj.commute_radius_km || 25),
+    COMMUTE_RADIUS_KM: String(profileObj.commute_radius_km || 50),
     WORK_STATUS: workStatus,
     YEARS_EXPERIENCE: String(yearsExperience),
     SKILLS: skills,

@@ -194,7 +194,11 @@ function applyAppliedFiltersAndSort(syncBoards = true) {
 
   // 2. Multi-Criterion Sorting
   filtered.sort((a, b) => {
-    if (sortBy === 'skills') {
+    if (sortBy === 'scanned_time' || sortBy === 'scanned_desc') {
+      const timeA = new Date(a.scanned_at || a.scannedAt || a.created_at || a.applied_at || a.created || 0).getTime() || 0;
+      const timeB = new Date(b.scanned_at || b.scannedAt || b.created_at || b.applied_at || b.created || 0).getTime() || 0;
+      if (timeB !== timeA) return timeB - timeA;
+    } else if (sortBy === 'skills') {
       const scoreA = Number(a.score_breakdown?.skills_match ?? a.skills_score ?? a.ats_keyword_fit ?? a.match_score) || 0;
       const scoreB = Number(b.score_breakdown?.skills_match ?? b.skills_score ?? b.ats_keyword_fit ?? b.match_score) || 0;
       if (scoreB !== scoreA) return scoreB - scoreA;

@@ -80,7 +80,8 @@ function getDb() {
       recruiter_email TEXT,
       recruiter_linkedin TEXT,
       applied_at TEXT NOT NULL,
-      status TEXT DEFAULT 'Applied'
+      status TEXT DEFAULT 'Applied',
+      scanned_at TEXT
     );
 
     CREATE INDEX IF NOT EXISTS idx_applied_jobs_applied_at ON applied_jobs(applied_at DESC);
@@ -157,6 +158,7 @@ function getDb() {
   try { dbInstance.exec('ALTER TABLE applied_jobs ADD COLUMN tailored_resume_json TEXT;'); } catch (_) { }
   try { dbInstance.exec('ALTER TABLE applied_jobs ADD COLUMN pdf_base64 TEXT;'); } catch (_) { }
   try { dbInstance.exec('ALTER TABLE applied_jobs ADD COLUMN notes TEXT;'); } catch (_) { }
+  try { dbInstance.exec('ALTER TABLE applied_jobs ADD COLUMN scanned_at TEXT;'); } catch (_) { }
 
   // Backfill/repair any applied or pending jobs with missing or empty job_url
   try {
@@ -341,14 +343,15 @@ function saveAppliedJob(job) {
   const recruiterLinkedin = String(job.recruiter_linkedin || '');
   const appliedAt = job.appliedAt || job.applied_at || new Date().toISOString();
   const status = String(job.status || 'Applied');
+  const scannedAt = String(job.scanned_at || job.scannedAt || job.created_at || appliedAt);
 
   const stmt = db.prepare(`
     INSERT INTO applied_jobs (
       id, job_id, title, company, location, job_url, source,
       match_score, ats_keyword_fit, tailored_summary, tailored_experience,
       cover_letter, pdf_path, pdf_filename, recruiter_name, recruiter_email,
-      recruiter_linkedin, applied_at, status, categorized_skills, tailored_resume_json, pdf_base64
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      recruiter_linkedin, applied_at, status, categorized_skills, tailored_resume_json, pdf_base64, scanned_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       title = excluded.title,
       company = excluded.company,
@@ -369,14 +372,15 @@ function saveAppliedJob(job) {
       status = excluded.status,
       categorized_skills = excluded.categorized_skills,
       tailored_resume_json = excluded.tailored_resume_json,
-      pdf_base64 = excluded.pdf_base64
+      pdf_base64 = excluded.pdf_base64,
+      scanned_at = excluded.scanned_at
   `);
 
   stmt.run(
     id, jobId, title, company, location, jobUrl, source,
     matchScore, atsKeywordFit, tailoredSummary, tailoredExperience,
     coverLetter, pdfPath, pdfFilename, recruiterName, recruiterEmail,
-    recruiterLinkedin, appliedAt, status, categorizedSkills, tailoredResumeJson, pdfBase64
+    recruiterLinkedin, appliedAt, status, categorizedSkills, tailoredResumeJson, pdfBase64, scannedAt
   );
 
   // Also save to dedicated tailored_resumes table
@@ -401,19 +405,23 @@ function saveAppliedJob(job) {
 function getAppliedJobs(limit = null) {
   try {
     const db = getDb();
+    let rows;
     if (limit && Number(limit) > 0) {
-      const rows = db.prepare(`
+      rows = db.prepare(`
         SELECT * FROM applied_jobs
         ORDER BY applied_at DESC
         LIMIT ?
       `).all(Number(limit));
-      return rows;
+    } else {
+      rows = db.prepare(`
+        SELECT * FROM applied_jobs
+        ORDER BY applied_at DESC
+      `).all();
     }
-    const rows = db.prepare(`
-      SELECT * FROM applied_jobs
-      ORDER BY applied_at DESC
-    `).all();
-    return rows;
+    return rows.map(r => ({
+      ...r,
+      scanned_at: r.scanned_at || r.applied_at
+    }));
   } catch (err) {
     console.error('Error querying applied_jobs from SQLite:', err.message);
     return [];
@@ -522,8 +530,12 @@ function savePendingJob(job) {
       jobUrl = `https://www.google.com/search?q=${encodeURIComponent(title + ' ' + company + ' job')}`;
     }
     const score = parseInt(job.match_score || job.score || 0, 10);
-    const payload = JSON.stringify(job);
     const now = new Date().toISOString();
+    const jobWithScanned = {
+      ...job,
+      scanned_at: job.scanned_at || job.scannedAt || now
+    };
+    const payload = JSON.stringify(jobWithScanned);
 
     db.prepare(`
       INSERT INTO pending_jobs (id, job_id, title, company, location, job_url, match_score, payload_json, created_at)
@@ -544,15 +556,23 @@ function savePendingJob(job) {
 function getPendingJobs(limit = null) {
   try {
     const db = getDb();
+    let rows;
     if (limit && Number(limit) > 0) {
-      const rows = db.prepare(`SELECT * FROM pending_jobs ORDER BY created_at DESC LIMIT ?`).all(Number(limit));
-      return rows.map(r => {
-        try { return JSON.parse(r.payload_json); } catch (_) { return r; }
-      });
+      rows = db.prepare(`SELECT * FROM pending_jobs ORDER BY created_at DESC LIMIT ?`).all(Number(limit));
+    } else {
+      rows = db.prepare(`SELECT * FROM pending_jobs ORDER BY created_at DESC`).all();
     }
-    const rows = db.prepare(`SELECT * FROM pending_jobs ORDER BY created_at DESC`).all();
     return rows.map(r => {
-      try { return JSON.parse(r.payload_json); } catch (_) { return r; }
+      try {
+        const parsed = JSON.parse(r.payload_json);
+        return {
+          ...parsed,
+          scanned_at: parsed.scanned_at || parsed.scannedAt || r.created_at,
+          created_at: r.created_at
+        };
+      } catch (_) {
+        return { ...r, scanned_at: r.created_at };
+      }
     });
   } catch (_) {
     return [];

@@ -117,7 +117,7 @@ async function refreshWorkflowGuide() {
 let wizardCurrentStep = 1;
 let wizardRolesList = [];
 let wizardLocationsList = [];
-let wizardSchedulePreset = 'daily9am';
+let wizardSchedulePreset = 'DAILY';
 let wizardCountryCode = 'CA';
 let isWizardParsingResume = false;
 
@@ -127,7 +127,7 @@ function openWelcomeWizard() {
   // Initialize roles from global state or defaults
   if (Array.isArray(window.targetRolesList) && window.targetRolesList.length) {
     wizardRolesList = [...window.targetRolesList];
-  } else if (currentProfile && (currentProfile.role || currentProfile.target_titles)) {
+  } else if (typeof currentProfile !== 'undefined' && currentProfile && (currentProfile.role || currentProfile.target_titles)) {
     wizardRolesList = Array.isArray(currentProfile.target_titles) && currentProfile.target_titles.length
       ? [...currentProfile.target_titles]
       : (currentProfile.role ? [currentProfile.role] : ['Full Stack Developer']);
@@ -138,7 +138,7 @@ function openWelcomeWizard() {
   // Initialize locations from global state or defaults
   if (Array.isArray(window.targetLocationsList) && window.targetLocationsList.length) {
     wizardLocationsList = [...window.targetLocationsList];
-  } else if (currentProfile && currentProfile.locations && currentProfile.locations.length) {
+  } else if (typeof currentProfile !== 'undefined' && currentProfile && currentProfile.locations && currentProfile.locations.length) {
     wizardLocationsList = [...currentProfile.locations];
   } else {
     wizardLocationsList = ['Toronto, Ontario', 'Remote'];
@@ -170,6 +170,11 @@ function openWelcomeWizard() {
 
   renderWizardRoles();
   renderWizardLocations();
+
+  // Check if AI key is already connected and reflect in Step 3 badge
+  checkWizardAiConnectionStatus();
+
+  // Synchronize scheduler preset to DAILY default or current settings
   selectWizardSchedulePreset(wizardSchedulePreset);
   setupWizardInputListeners();
 
@@ -177,6 +182,25 @@ function openWelcomeWizard() {
   if (modal) modal.classList.remove('hidden');
 
   goToWizardStep(1);
+}
+
+function checkWizardAiConnectionStatus() {
+  const badge = document.getElementById('wizard-ai-status-badge');
+  if (!badge) return;
+
+  const isConnected = Boolean(
+    window._llmKeyConnected ||
+    (window.currentEnv && (window.currentEnv.GEMINI_API_KEY || window.currentEnv.OPENAI_API_KEY || window.currentEnv.ANTHROPIC_API_KEY)) ||
+    (typeof hasConnectedAiKey === 'function' && hasConnectedAiKey())
+  );
+
+  if (isConnected) {
+    badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25';
+    badge.innerHTML = '● Connected';
+  } else {
+    badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-amber-500/10 text-amber-400 border border-amber-500/25';
+    badge.innerHTML = '● Not Connected';
+  }
 }
 
 function closeWelcomeWizard() {
@@ -198,7 +222,7 @@ function skipWelcomeWizard() {
 }
 
 function goToWizardStep(stepNum) {
-  if (isWizardParsingResume && stepNum > 1) {
+  if (isWizardParsingResume && stepNum > 2) {
     if (typeof showToast === 'function') {
       showToast('⏳ Please wait for resume parsing to complete before proceeding.', 'warning');
     }
@@ -213,19 +237,20 @@ function goToWizardStep(stepNum) {
   const indicatorText = document.getElementById('wizard-step-indicator-text');
 
   const stepTitles = [
-    'Upload Resume',
+    'Connect Your AI Scoring Engine',
+    'Provide Your Resume Baseline',
     'Target Roles & Locations',
-    'Scan Frequency',
-    'Ready to Start'
+    'Automated Scan Schedule',
+    'Review & Start Finding Jobs'
   ];
 
-  const pct = Math.round((stepNum / 4) * 100);
+  const pct = Math.round((stepNum / 5) * 100);
   if (progressBar) progressBar.style.width = `${pct}%`;
   if (progressPercent) progressPercent.innerText = `${pct}%`;
-  if (indicatorText) indicatorText.innerText = `Step ${stepNum} of 4: ${stepTitles[stepNum - 1]}`;
+  if (indicatorText) indicatorText.innerText = `Step ${stepNum} of 5: ${stepTitles[stepNum - 1]}`;
 
   // Toggle step panels
-  for (let i = 1; i <= 4; i++) {
+  for (let i = 1; i <= 5; i++) {
     const el = document.getElementById(`wizard-step-${i}`);
     if (el) {
       if (i === stepNum) el.classList.remove('hidden');
@@ -244,7 +269,7 @@ function goToWizardStep(stepNum) {
   const nextBtn = document.getElementById('wizard-btn-next');
   const finishBtn = document.getElementById('wizard-btn-finish');
   if (nextBtn && finishBtn) {
-    if (stepNum === 4) {
+    if (stepNum === 5) {
       nextBtn.classList.add('hidden');
       finishBtn.classList.remove('hidden');
       updateWizardSummary();
@@ -256,7 +281,7 @@ function goToWizardStep(stepNum) {
 }
 
 function nextWizardStep() {
-  if (wizardCurrentStep < 4) {
+  if (wizardCurrentStep < 5) {
     goToWizardStep(wizardCurrentStep + 1);
   }
 }
@@ -511,9 +536,101 @@ async function onWizardCountryChange() {
   }
 }
 
+function onWizardLlmProviderChange() {
+  const provider = document.getElementById('wizard-llm-provider')?.value || 'gemini';
+  const input = document.getElementById('wizard-llm-key-input');
+  const helpText = document.getElementById('wizard-key-help-text');
+  const keyLink = document.getElementById('wizard-key-link');
+
+  if (provider === 'openai') {
+    if (input) input.placeholder = 'Paste your OpenAI key (sk-proj-... or sk-...)';
+    if (helpText) helpText.innerText = 'OpenAI API key (GPT-4o / GPT-4o-mini).';
+    if (keyLink) keyLink.href = 'https://platform.openai.com/api-keys';
+  } else if (provider === 'claude') {
+    if (input) input.placeholder = 'Paste your Anthropic Claude key (sk-ant-...)';
+    if (helpText) helpText.innerText = 'Anthropic Claude key (Claude 3.5 Sonnet).';
+    if (keyLink) keyLink.href = 'https://console.anthropic.com/';
+  } else {
+    if (input) input.placeholder = 'Paste your Google Gemini API key (AIzaSy...)';
+    if (helpText) helpText.innerText = 'Free API key available at Google AI Studio.';
+    if (keyLink) keyLink.href = 'https://aistudio.google.com/app/apikey';
+  }
+}
+
+function toggleWizardLlmKeyVisibility() {
+  const input = document.getElementById('wizard-llm-key-input');
+  if (!input) return;
+  input.type = input.type === 'password' ? 'text' : 'password';
+}
+
+async function verifyWizardAiKey() {
+  const provider = document.getElementById('wizard-llm-provider')?.value || 'gemini';
+  const input = document.getElementById('wizard-llm-key-input');
+  const apiKey = (input?.value || '').trim();
+  const feedback = document.getElementById('wizard-ai-feedback');
+  const statusBadge = document.getElementById('wizard-ai-status-badge');
+  const btn = document.getElementById('wizard-btn-verify-key');
+  const btnText = document.getElementById('wizard-btn-verify-text');
+
+  if (!apiKey) {
+    if (feedback) {
+      feedback.className = 'text-xs p-2.5 rounded-lg border font-medium bg-rose-500/10 border-rose-500/30 text-rose-400 block';
+      feedback.innerText = '⚠️ Please enter an API key to test & connect.';
+    }
+    return;
+  }
+
+  if (btn) btn.disabled = true;
+  if (btnText) btnText.innerText = 'Verifying with live API...';
+  if (feedback) feedback.className = 'hidden';
+
+  try {
+    const res = await fetch('/api/settings/llm-key', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider, apiKey })
+    });
+    const data = await res.json();
+
+    if (data.success) {
+      window._llmKeyConnected = true;
+      if (feedback) {
+        feedback.className = 'text-xs p-2.5 rounded-lg border font-medium bg-emerald-500/10 border-emerald-500/30 text-emerald-400 block';
+        feedback.innerHTML = `✅ ${data.message} <span class="font-mono text-emerald-300">(${data.maskedKey})</span>`;
+      }
+      if (statusBadge) {
+        statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25';
+        statusBadge.innerHTML = `● ${provider.toUpperCase()} Connected`;
+      }
+      if (typeof updateSettingsTabBadges === 'function') {
+        updateSettingsTabBadges();
+      }
+      if (typeof showToast === 'function') {
+        showToast(`🎉 ${provider.toUpperCase()} connected successfully!`);
+      }
+    } else {
+      if (feedback) {
+        feedback.className = 'text-xs p-2.5 rounded-lg border font-medium bg-rose-500/10 border-rose-500/30 text-rose-400 block';
+        feedback.innerText = `❌ ${data.error || 'API validation failed. Check your key.'}`;
+      }
+      if (typeof showToast === 'function') {
+        showToast('API key validation failed', 'error');
+      }
+    }
+  } catch (err) {
+    if (feedback) {
+      feedback.className = 'text-xs p-2.5 rounded-lg border font-medium bg-rose-500/10 border-rose-500/30 text-rose-400 block';
+      feedback.innerText = `❌ Network error: ${err.message}`;
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+    if (btnText) btnText.innerText = 'Test & Connect Key';
+  }
+}
+
 function selectWizardSchedulePreset(presetId) {
   wizardSchedulePreset = presetId;
-  const presets = ['daily9am', 'twice_daily', 'every_4h', 'manual'];
+  const presets = ['DAILY', 'TWICE', '3X', '5X', '4H'];
 
   presets.forEach(p => {
     const btn = document.getElementById(`wizard-preset-${p}`);
@@ -530,18 +647,37 @@ function updateWizardSummary() {
   const rolesEl = document.getElementById('wizard-summary-roles');
   const locsEl = document.getElementById('wizard-summary-locations');
   const schedEl = document.getElementById('wizard-summary-schedule');
+  const aiEl = document.getElementById('wizard-summary-ai');
 
   if (rolesEl) rolesEl.innerText = wizardRolesList.length ? wizardRolesList.join(', ') : 'Open to All Roles';
   const countryTag = (wizardCountryCode && wizardCountryCode !== 'AUTO') ? ` (${wizardCountryCode})` : '';
   if (locsEl) locsEl.innerText = (wizardLocationsList.length ? wizardLocationsList.join(', ') : 'All Open Locations') + countryTag;
 
+  const isConnected = Boolean(
+    window._llmKeyConnected ||
+    (window.currentEnv && (window.currentEnv.GEMINI_API_KEY || window.currentEnv.OPENAI_API_KEY || window.currentEnv.ANTHROPIC_API_KEY)) ||
+    (typeof hasConnectedAiKey === 'function' && hasConnectedAiKey())
+  );
+
+  if (aiEl) {
+    if (isConnected) {
+      const prov = document.getElementById('wizard-llm-provider')?.value || 'AI';
+      aiEl.className = 'font-semibold text-emerald-400 font-mono';
+      aiEl.innerText = `Connected (${prov.toUpperCase()})`;
+    } else {
+      aiEl.className = 'font-semibold text-[#9AA0A6] font-mono';
+      aiEl.innerText = 'Not connected (optional)';
+    }
+  }
+
   const scheduleLabels = {
-    'daily9am': 'Daily at 9:00 AM (Recommended)',
-    'twice_daily': 'Twice Daily (9 AM & 5 PM)',
-    'every_4h': 'Every 4 Hours',
-    'manual': 'Manual Only'
+    'DAILY': '1x Daily Morning (8:30 AM)',
+    'TWICE': '2x Morning & Evening (8:30 AM & 5:30 PM)',
+    '3X': '3x Workday Pulse (8:30 AM, 1 PM, 5:30 PM)',
+    '5X': '5x Peak Coverage (Every 3-4 Hours)',
+    '4H': 'Every 4 Hours'
   };
-  if (schedEl) schedEl.innerText = scheduleLabels[wizardSchedulePreset] || 'Daily at 9:00 AM';
+  if (schedEl) schedEl.innerText = scheduleLabels[wizardSchedulePreset] || '1x Daily Morning (8:30 AM)';
 }
 
 async function finishWelcomeWizard() {
@@ -568,7 +704,7 @@ async function finishWelcomeWizard() {
     wpSelect.value = 'all';
   }
 
-  // Apply scheduler preset
+  // Apply scheduler preset with unified presets
   if (typeof selectSchedulerPreset === 'function') {
     selectSchedulerPreset(wizardSchedulePreset);
   }
@@ -653,4 +789,7 @@ window.selectWizardSchedulePreset = selectWizardSchedulePreset;
 window.nextWizardStep = nextWizardStep;
 window.prevWizardStep = prevWizardStep;
 window.finishWelcomeWizard = finishWelcomeWizard;
+window.onWizardLlmProviderChange = onWizardLlmProviderChange;
+window.toggleWizardLlmKeyVisibility = toggleWizardLlmKeyVisibility;
+window.verifyWizardAiKey = verifyWizardAiKey;
 

@@ -945,11 +945,12 @@ function isJobRoleRelevant(jobTitle, targetTitles = []) {
   if (isExecTitle && !wantsExec) return false;
   if (isManagerTitle && !wantsManager && !/\b(manager)\b/i.test(targetTitles.join(' '))) return false;
   if (isStudentTitle && !wantsStudent) return false;
+  if (isLeadTitle && !wantsLead && !targetTitles.some(t => /\bsenior\b/i.test(t) && !/\b(principal|staff|head|chief)\b/i.test(titleLower))) return false;
 
   // 3. Domain Boundary Guards (Filter out cross-industry false positive traps)
-  // A. Electrical / Power Grid trap: e.g. "Power Systems Senior Consultant (Power Grid SME)"
-  const isPowerGridJob = /\b(power systems?|power grid|power plant|substation|high voltage|electrical utility|transmission lines?)\b/i.test(titleLower);
-  const wantsPowerGrid = targetTitles.some(t => /\b(power systems?|power grid|electrical|substation|utility)\b/i.test(t));
+  // A. Electrical / Power Grid / Power Engineer trap: e.g. "Power Systems Senior Consultant", "Power Engineer"
+  const isPowerGridJob = /\b(power systems?|power grid|power plant|substation|high voltage|electrical utility|transmission lines?|power engineer(?:ing)?|stationary engineer|operating engineer|boiler operator)\b/i.test(titleLower);
+  const wantsPowerGrid = targetTitles.some(t => /\b(power systems?|power grid|electrical|substation|utility|power engineer)\b/i.test(t));
   if (isPowerGridJob && !wantsPowerGrid) return false;
 
   // B. Cybersecurity / Data Loss Prevention (DLP) trap: e.g. "Senior Specialist, Data Loss Prevention"
@@ -969,15 +970,15 @@ function isJobRoleRelevant(jobTitle, targetTitles = []) {
 
   // E. Financial / Banking / Accounting / Tax / Underwriting Analyst trap
   const wantsFinance = targetTitles.some(t => /\b(finance|financial|accounting|accountant|credit|tax|underwriter|underwriting|banking|actuarial|audit|investment|wealth|fraud)\b/i.test(t));
-  const isFinanceAnalystTitle = /\b(financial analyst|credit analyst|tax analyst|underwriting analyst|actuarial analyst|investment analyst|wealth analyst|budget analyst|accounting analyst|billing analyst|claims analyst)\b/i.test(titleLower);
-  if (isFinanceAnalystTitle && !wantsFinance && !targetTitles.some(t => expandHyphenatedTokens(t).some(tok => !GENERIC_ROLE_NOUNS.has(tok) && titleLower.includes(tok)))) {
+  const isFinanceAnalystTitle = /\b(financial|finance|credit|tax|underwriting|actuarial|investment|wealth|budget|accounting|billing|claims)\b.*?\b(analyst|associate|consultant|specialist)\b/i.test(titleLower);
+  if (isFinanceAnalystTitle && !wantsFinance) {
     return false;
   }
 
   // F. Healthcare / Clinical / Laboratory / Science / Behavior Analyst trap
   const wantsClinicalOrScience = targetTitles.some(t => /\b(clinical|medical|lab|laboratory|healthcare|nursing|pharmacy|behavior|behavioral|chemist|chemistry|biology)\b/i.test(t));
-  const isClinicalOrScienceAnalystTitle = /\b(clinical analyst|behavior analyst|applied behavior|lab analyst|laboratory analyst|chemist analyst|chemistry analyst|pharmacy analyst|pathology analyst|wet lab)\b/i.test(titleLower);
-  if (isClinicalOrScienceAnalystTitle && !wantsClinicalOrScience && !targetTitles.some(t => expandHyphenatedTokens(t).some(tok => !GENERIC_ROLE_NOUNS.has(tok) && titleLower.includes(tok)))) {
+  const isClinicalOrScienceAnalystTitle = /\b(clinical|behavior|applied behavior|lab|laboratory|chemist|chemistry|pharmacy|pathology|wet lab)\b.*?\b(analyst|associate|consultant|specialist)\b/i.test(titleLower);
+  if (isClinicalOrScienceAnalystTitle && !wantsClinicalOrScience) {
     return false;
   }
 
@@ -985,6 +986,20 @@ function isJobRoleRelevant(jobTitle, targetTitles = []) {
   const isGenericAdminOrService = /\b(administrative assistant|customer service|customer support|call center|receptionist|cashier|retail associate|warehouse associate|material handler|driver|security guard|truck driver)\b/i.test(titleLower);
   const wantsAdminOrService = targetTitles.some(t => /\b(administrative|customer service|support|receptionist|driver|warehouse|cashier)\b/i.test(t));
   if (isGenericAdminOrService && !wantsAdminOrService) {
+    return false;
+  }
+
+  // H. Database Administration / Clerical Data Entry trap
+  const isDataAdminOrClerk = /\b(database administrator|data administrator|dba\b|data entry|data clerk|records clerk)\b/i.test(titleLower);
+  const wantsDataAdmin = targetTitles.some(t => /\b(database administrator|data administrator|dba|administrator|admin|data entry)\b/i.test(t));
+  if (isDataAdminOrClerk && !wantsDataAdmin) {
+    return false;
+  }
+
+  // I. Data Engineering / DataOps trap (infrastructure roles when candidate targets only analyst/developer)
+  const wantsDataEngineering = targetTitles.some(t => /\b(data engineer|data engineering|dataops|cloud data engineer|big data engineer)\b/i.test(t));
+  const isDataEngineeringRole = /\b(data engineer|data engineering|dataops|cloud data engineer)\b/i.test(titleLower);
+  if (isDataEngineeringRole && !wantsDataEngineering) {
     return false;
   }
 
@@ -1001,10 +1016,16 @@ function isJobRoleRelevant(jobTitle, targetTitles = []) {
   const targetDomainStems = new Set();
   const allowedRoleNouns = new Set();
 
+  const targetLowerAll = targetTitles.map(t => t.toLowerCase().trim());
+  const hasPowerBiTarget = targetLowerAll.some(t => /\bpower\s*bi\b/i.test(t));
+
   targetTitles.forEach(t => {
+    const tLow = t.toLowerCase().trim();
+    const isThisPowerBi = /\bpower\s*bi\b/i.test(tLow);
     const tokens = expandHyphenatedTokens(t);
     tokens.forEach(clean => {
       if (ROLE_STOP_WORDS.has(clean) || SENIORITY_MODIFIERS.has(clean)) return;
+      if (clean === 'power' && isThisPowerBi) return; // Do not isolate generic "power" from compound "power bi"
       if (GENERIC_ROLE_NOUNS.has(clean)) {
         allowedRoleNouns.add(clean);
         // Expand compatible role noun family
@@ -1024,8 +1045,12 @@ function isJobRoleRelevant(jobTitle, targetTitles = []) {
   const matchedDomainTokens = jobTokens.filter(w => 
     !SENIORITY_MODIFIERS.has(w) && 
     !GENERIC_ROLE_NOUNS.has(w) && 
-    (targetDomainTokens.has(w) || targetDomainStems.has(stemRoleToken(w)) || (w.startsWith('data') && targetDomainTokens.has('data')))
+    (targetDomainTokens.has(w) || targetDomainStems.has(stemRoleToken(w)) || ((w === 'data' || w === 'database' || w === 'datasets') && targetDomainTokens.has('data')))
   );
+
+  if (hasPowerBiTarget && /\bpower\s*bi\b/i.test(titleLower)) {
+    matchedDomainTokens.push('powerbi');
+  }
 
   const hasRoleNounMatch = jobTokens.some(w => allowedRoleNouns.has(w));
 
@@ -1036,8 +1061,8 @@ function isJobRoleRelevant(jobTitle, targetTitles = []) {
   // Rule B: Matches 2 or more distinct domain core tokens
   if (matchedDomainTokens.length >= 2) return true;
 
-  // Rule C: If job title is brief (1-2 words) and matches domain core
-  if (jobTokens.length <= 2 && matchedDomainTokens.length >= 1) return true;
+  // Rule C: If job title is brief (1-2 words), matches domain core AND has a compatible noun (or no conflicting generic noun)
+  if (jobTokens.length <= 2 && matchedDomainTokens.length >= 1 && (hasRoleNounMatch || !jobTokens.some(w => GENERIC_ROLE_NOUNS.has(w)))) return true;
 
   return false;
 }
@@ -1066,7 +1091,7 @@ const UNIVERSAL_CAREER_TAXONOMY = {
     requiredTokens: ['mechanical', 'manufacturing', 'industrial', 'automotive', 'robotics', 'aerospace', 'cad', 'solidworks', 'engineer', 'hvac', 'machinist']
   },
   electrical_hardware: {
-    pattern: /\b(electrical|electronics|hardware|pcb|embedded|firmware|semiconductor|fpga|microcontroller|power systems?|power grid|high voltage)\b/i,
+    pattern: /\b(electrical|electronics|hardware|pcb|embedded|firmware|semiconductor|fpga|microcontroller|power systems?|power grid|high voltage|power engineer)\b/i,
     requiredTokens: ['electrical', 'electronics', 'hardware', 'embedded', 'firmware', 'pcb', 'semiconductor', 'engineer', 'circuits']
   },
   civil_construction: {
@@ -1131,14 +1156,25 @@ function verifyRoleCategoryRelevance(jobTitle, jobDescription = '', targetTitles
   // If candidate's target titles belong to known professional disciplines:
   if (candidateDisciplines.size > 0) {
     // Check if the incoming job title belongs to an explicitly conflicting discipline
+    const baseTitle = tLower.split(/[([/]/)[0].trim();
     for (const [discKey, discMeta] of Object.entries(UNIVERSAL_CAREER_TAXONOMY)) {
-      if (!candidateDisciplines.has(discKey) && discMeta.pattern.test(tLower)) {
-        // Conflicting discipline found in title. Check if job also contains any candidate discipline tokens
-        const hasCandidateDisciplineInTitle = Array.from(candidateDisciplines).some(cd => 
-          UNIVERSAL_CAREER_TAXONOMY[cd].pattern.test(tLower)
-        );
-        if (!hasCandidateDisciplineInTitle) {
-          return false; // Cross-domain collision (e.g. Financial Analyst for Data candidate, or Software for Nurse)
+      if (!candidateDisciplines.has(discKey)) {
+        if (discMeta.pattern.test(baseTitle)) {
+          // Conflicting discipline found in base title (e.g. "Software Engineer" with "(Python/PL-SQL)")
+          const baseHasCandidateDiscipline = Array.from(candidateDisciplines).some(cd => 
+            UNIVERSAL_CAREER_TAXONOMY[cd].pattern.test(baseTitle)
+          );
+          if (!baseHasCandidateDiscipline) {
+            return false; // Primary role title is in an unrequested discipline
+          }
+        } else if (discMeta.pattern.test(tLower)) {
+          // Conflicting discipline token found anywhere in title
+          const hasCandidateDisciplineInTitle = Array.from(candidateDisciplines).some(cd => 
+            UNIVERSAL_CAREER_TAXONOMY[cd].pattern.test(tLower)
+          );
+          if (!hasCandidateDisciplineInTitle) {
+            return false; // Cross-domain collision
+          }
         }
       }
     }

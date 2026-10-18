@@ -54,8 +54,8 @@ function discoverMarketRoles(existingTitles = [], profile = {}) {
     existingTitles.split(/[,;\n]+/).forEach(addTitle);
   }
 
-  // If candidate already has multiple distinct valid titles (>= 4), respect them without adding filler
-  if (results.length >= 4) {
+  // If candidate already has multiple distinct valid titles (>= 3), respect them without adding filler
+  if (results.length >= 3) {
     return results.slice(0, 10);
   }
 
@@ -66,7 +66,7 @@ function discoverMarketRoles(existingTitles = [], profile = {}) {
     }
   }
 
-  if (results.length >= 4) {
+  if (results.length >= 3) {
     return results.slice(0, 10);
   }
 

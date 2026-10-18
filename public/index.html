@@ -333,25 +333,74 @@
         </div>
 
         <div class="space-y-1">
-          <!-- Search Config -->
-          <button onclick="selectSideTab('config')" id="side-tab-config" data-accent="amber"
-            class="side-nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all text-[#E8E6E1] hover:bg-[#242830]">
+          <!-- Submenu 1: Job & Location -->
+          <button onclick="navigateToSettingsSubmenu('targeting')" id="side-tab-targeting" data-accent="amber"
+            class="side-nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all text-[#E8E6E1] hover:bg-[#242830] cursor-pointer">
             <div
               class="w-8 h-8 rounded-md bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                  d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
-              </svg>
+              <span class="text-sm">🎯</span>
             </div>
             <div class="flex-1 min-w-0">
-              <span class="text-xs font-semibold text-[#E8E6E1] block">Job Search Settings</span>
-              <p class="text-[11px] text-[#9AA0A6] truncate mt-0.5">Target roles, locations & board filters</p>
+              <span class="text-xs font-semibold text-[#E8E6E1] block">Job & Location</span>
+              <p class="text-[11px] text-[#9AA0A6] truncate mt-0.5">Target roles, country & cities</p>
+            </div>
+          </button>
+
+          <!-- Submenu 2: Job Boards -->
+          <button onclick="navigateToSettingsSubmenu('boards')" id="side-tab-boards" data-accent="blue"
+            class="side-nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all text-[#E8E6E1] hover:bg-[#242830] cursor-pointer">
+            <div
+              class="w-8 h-8 rounded-md bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0">
+              <span class="text-sm">🌐</span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <span class="text-xs font-semibold text-[#E8E6E1] block">Job Boards</span>
+              <p class="text-[11px] text-[#9AA0A6] truncate mt-0.5">Active boards & scraper sources</p>
+            </div>
+          </button>
+
+          <!-- Submenu 3: Schedule -->
+          <button onclick="navigateToSettingsSubmenu('automation')" id="side-tab-automation" data-accent="emerald"
+            class="side-nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all text-[#E8E6E1] hover:bg-[#242830] cursor-pointer">
+            <div
+              class="w-8 h-8 rounded-md bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
+              <span class="text-sm">⏰</span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <span class="text-xs font-semibold text-[#E8E6E1] block">Schedule</span>
+              <p class="text-[11px] text-[#9AA0A6] truncate mt-0.5">Daily scan times & auto-search</p>
+            </div>
+          </button>
+
+          <!-- Submenu 4: AI Connection -->
+          <button onclick="navigateToSettingsSubmenu('ai')" id="side-tab-ai" data-accent="purple"
+            class="side-nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all text-[#E8E6E1] hover:bg-[#242830] cursor-pointer">
+            <div
+              class="w-8 h-8 rounded-md bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 shrink-0">
+              <span class="text-sm">🧠</span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <span class="text-xs font-semibold text-[#E8E6E1] block">AI Connection</span>
+              <p class="text-[11px] text-[#9AA0A6] truncate mt-0.5">Gemini, Claude & OpenAI API keys</p>
+            </div>
+          </button>
+
+          <!-- Submenu 5: Reset & Clean Slate -->
+          <button onclick="navigateToSettingsSubmenu('hygiene')" id="side-tab-hygiene" data-accent="rose"
+            class="side-nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all text-[#E8E6E1] hover:bg-[#242830] cursor-pointer">
+            <div
+              class="w-8 h-8 rounded-md bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 shrink-0">
+              <span class="text-sm">⚙️</span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <span class="text-xs font-semibold text-rose-300 block">Reset & Clean Slate</span>
+              <p class="text-[11px] text-[#9AA0A6] truncate mt-0.5">Clear queue, new resume, or wipe</p>
             </div>
           </button>
 
           <!-- Getting Started Guide -->
           <button onclick="selectSideTab('guide')" id="side-tab-guide" data-accent="amber"
-            class="side-nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all text-[#E8E6E1] hover:bg-[#242830]">
+            class="side-nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all text-[#E8E6E1] hover:bg-[#242830] cursor-pointer">
             <div
               class="w-8 h-8 rounded-md bg-[#D9A441]/10 border border-[#D9A441]/20 flex items-center justify-center text-[#D9A441] shrink-0">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -672,43 +721,74 @@
               <span class="text-amber-400 font-mono lowercase">preferences</span>
             </div>
 
-            <!-- Subcategory 1: Job Search Preferences -->
-            <button onclick="selectNavTab('config')" id="tab-config" data-accent="amber"
-              class="nav-dropdown-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-md hover:bg-[#242830] text-left transition-colors text-[#E8E6E1] group">
+            <!-- Submenu 1: Job & Location -->
+            <button onclick="navigateToSettingsSubmenu('targeting')" id="tab-nav-targeting" data-accent="amber"
+              class="nav-dropdown-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-md hover:bg-[#242830] text-left transition-colors text-[#E8E6E1] group cursor-pointer">
               <div
                 class="w-8 h-8 rounded-md bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0 group-hover:bg-amber-500/20">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
-                </svg>
+                <span class="text-base">🎯</span>
               </div>
               <div class="flex-1 min-w-0">
-                <span class="text-xs font-semibold text-[#E8E6E1] group-hover:text-amber-400 block">Job Search
-                  Settings</span>
-                <p class="text-[11px] text-[#9AA0A6] truncate mt-0.5">Target roles, locations & board filters</p>
+                <span class="text-xs font-semibold text-[#E8E6E1] group-hover:text-amber-400 block">Job & Location</span>
+                <p class="text-[11px] text-[#9AA0A6] truncate mt-0.5">Target job titles, country & cities</p>
               </div>
             </button>
 
-            <!-- Subcategory 2: Schedule & Automation -->
-            <button
-              onclick="selectNavTab('config'); setTimeout(() => { const el = document.getElementById('scheduler-card'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 150);"
-              id="tab-scheduler" data-accent="emerald"
-              class="nav-dropdown-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-md hover:bg-[#242830] text-left transition-colors text-[#E8E6E1] group">
+            <!-- Submenu 2: Job Boards -->
+            <button onclick="navigateToSettingsSubmenu('boards')" id="tab-nav-boards" data-accent="blue"
+              class="nav-dropdown-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-md hover:bg-[#242830] text-left transition-colors text-[#E8E6E1] group cursor-pointer">
               <div
-                class="w-8 h-8 rounded-md bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0 group-hover:bg-emerald-500/20">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
+                class="w-8 h-8 rounded-md bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0 group-hover:bg-blue-500/20">
+                <span class="text-base">🌐</span>
               </div>
               <div class="flex-1 min-w-0">
                 <div class="flex items-center justify-between">
-                  <span class="text-xs font-semibold text-[#E8E6E1] group-hover:text-emerald-400">Automatic
-                    Schedule</span>
-                  <span
-                    class="text-[10px] font-mono text-emerald-400 font-semibold px-1.5 py-0.2 rounded bg-emerald-500/10">Active</span>
+                  <span class="text-xs font-semibold text-[#E8E6E1] group-hover:text-blue-400">Job Boards</span>
+                  <span id="nav-dropdown-boards-count" class="text-[10px] font-mono text-[#9AA0A6] px-1.5 py-0.2 rounded bg-[#242830]"></span>
                 </div>
-                <p class="text-[11px] text-[#9AA0A6] truncate mt-0.5">Background scan schedule & timing</p>
+                <p class="text-[11px] text-[#9AA0A6] truncate mt-0.5">Active boards & scraper sources</p>
+              </div>
+            </button>
+
+            <!-- Submenu 3: Schedule & Automation -->
+            <button onclick="navigateToSettingsSubmenu('automation')" id="tab-nav-automation" data-accent="emerald"
+              class="nav-dropdown-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-md hover:bg-[#242830] text-left transition-colors text-[#E8E6E1] group cursor-pointer">
+              <div
+                class="w-8 h-8 rounded-md bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0 group-hover:bg-emerald-500/20">
+                <span class="text-base">⏰</span>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-[#E8E6E1] group-hover:text-emerald-400">Schedule</span>
+                  <span id="nav-dropdown-sched-badge" class="text-[10px] font-mono text-emerald-400 font-semibold px-1.5 py-0.2 rounded bg-emerald-500/10">Active</span>
+                </div>
+                <p class="text-[11px] text-[#9AA0A6] truncate mt-0.5">Daily scan times & auto-search</p>
+              </div>
+            </button>
+
+            <!-- Submenu 4: AI Connection -->
+            <button onclick="navigateToSettingsSubmenu('ai')" id="tab-nav-ai" data-accent="purple"
+              class="nav-dropdown-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-md hover:bg-[#242830] text-left transition-colors text-[#E8E6E1] group cursor-pointer">
+              <div
+                class="w-8 h-8 rounded-md bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 shrink-0 group-hover:bg-purple-500/20">
+                <span class="text-base">🧠</span>
+              </div>
+              <div class="flex-1 min-w-0">
+                <span class="text-xs font-semibold text-[#E8E6E1] group-hover:text-purple-400 block">AI Connection</span>
+                <p class="text-[11px] text-[#9AA0A6] truncate mt-0.5">Gemini, Claude & OpenAI API keys</p>
+              </div>
+            </button>
+
+            <!-- Submenu 5: Reset & Clean Slate -->
+            <button onclick="navigateToSettingsSubmenu('hygiene')" id="tab-nav-hygiene" data-accent="rose"
+              class="nav-dropdown-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-md hover:bg-[#242830] text-left transition-colors text-[#E8E6E1] group cursor-pointer">
+              <div
+                class="w-8 h-8 rounded-md bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 shrink-0 group-hover:bg-rose-500/20">
+                <span class="text-base">⚙️</span>
+              </div>
+              <div class="flex-1 min-w-0">
+                <span class="text-xs font-semibold text-rose-300 group-hover:text-rose-200 block">Reset & Clean Slate</span>
+                <p class="text-[11px] text-[#9AA0A6] truncate mt-0.5">Clear queue, new resume, or wipe</p>
               </div>
             </button>
           </div>
@@ -917,6 +997,7 @@
             <select id="opp-sort-select" onchange="onOppSortChange(this.value)"
               class="custom-filter-select px-2.5 py-1.5 rounded-lg bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] font-medium outline-none cursor-pointer">
               <option value="relevance">Relevance / Match Score</option>
+              <option value="scanned_time">Scanned Time</option>
               <option value="skills">Skill Match % (Highest)</option>
               <option value="distance">Nearest / Distance</option>
               <option value="date_desc">Most Recent</option>
@@ -932,12 +1013,10 @@
               id="opp-score-filter">
               <button type="button" onclick="setScoreFilter('all')" data-score="all"
                 class="opp-score-btn px-2.5 py-1 rounded text-[11px] font-medium bg-[#242830] text-[#E8E6E1] transition-all">ALL</button>
-              <button type="button" onclick="setScoreFilter(85)" data-score="85"
-                class="opp-score-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#9AA0A6] hover:text-[#E8E6E1] transition-all">85%+ Top</button>
               <button type="button" onclick="setScoreFilter(75)" data-score="75"
                 class="opp-score-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#9AA0A6] hover:text-[#E8E6E1] transition-all">75%+ Strong</button>
-              <button type="button" onclick="setScoreFilter(60)" data-score="60" id="opp-threshold-filter-btn"
-                class="opp-score-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#9AA0A6] hover:text-[#E8E6E1] transition-all">60%+ Qualified</button>
+              <button type="button" onclick="setScoreFilter(85)" data-score="85"
+                class="opp-score-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#9AA0A6] hover:text-[#E8E6E1] transition-all">85%+ Top</button>
             </div>
 
             <!-- Workplace Mode Filter -->
@@ -1051,62 +1130,64 @@
               Customize target roles, country & city locations, match thresholds, and active job boards.
             </p>
           </div>
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="openWelcomeWizard()"
-              class="px-3.5 py-1.5 text-xs font-semibold rounded-md bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] hover:border-[#D9A441]/50 flex items-center gap-1.5 active:scale-[0.98] cursor-pointer shadow-xs"
-              title="Launch the 4-step quick onboarding and setup wizard">
-              <span>✨ Setup Wizard</span>
-            </button>
-            <span id="settings-autosave-indicator"
+          <div class="flex items-center justify-end gap-3 w-full md:w-auto">
+            <span id="settings-autosave-indicator" role="status" aria-live="polite"
               class="hidden text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 transition-all"></span>
-            <button onclick="saveAllSettings()" id="btn-save-settings"
-              class="px-3.5 py-1.5 text-xs font-semibold rounded-md bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] active:scale-[0.98]">
-              Save Settings
-            </button>
-            <button onclick="runManualScanWithOverrides()"
-              class="px-3.5 py-1.5 text-xs font-medium rounded-md bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] flex items-center gap-1.5 active:scale-[0.98]">
-              <span>Run Manual Scan</span>
+            <button type="button" id="btn-setup-wizard" onclick="openWelcomeWizard()"
+              class="px-2.5 py-1.5 text-xs font-medium text-[#9AA0A6] hover:text-[#E8E6E1] underline-offset-2 hover:underline cursor-pointer"
+              title="Open the quick setup guide">
+              Setup guide
             </button>
           </div>
         </div>
 
-        <!-- ── Settings Segregated Sub-Menu Tabs Navigation Bar ────────────── -->
+        <!-- Setup incomplete banner (visible if key setup steps are missing) -->
+        <div id="settings-setup-banner" class="hidden mt-4 p-3 rounded-lg border border-[#D9A441]/40 bg-[#D9A441]/10 flex flex-wrap items-center justify-between gap-3">
+          <p class="text-xs text-[#E8E6E1]">Finish setup to start getting matches: add your job titles, locations, and AI key.</p>
+          <button type="button" onclick="openWelcomeWizard()" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-[#D9A441] text-[#14161A] cursor-pointer">Start setup guide</button>
+        </div>
+
+        <!-- ── Settings Segregated Sub-Menu Tabs Navigation Bar (Segmented Pill Rail) ── -->
         <div
-          class="flex items-center gap-1.5 sm:gap-2 border-b border-[#2B3036] pb-3 pt-3 overflow-x-auto scrollbar-none"
-          id="settings-subtabs-nav" role="tablist">
-          <button type="button" role="tab" aria-selected="true" onclick="switchSettingsSection('targeting')"
-            id="tab-btn-targeting"
-            class="settings-subtab active px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border border-[#D9A441] bg-[#242830] text-[#E8E6E1] shrink-0 shadow-xs">
-            <span>🎯</span>
-            <span>Roles & Cities</span>
+          class="flex items-center gap-1 sm:gap-1.5 p-1 sm:p-1.5 bg-[#111317] border border-[#2B3036] rounded-xl my-4 overflow-x-auto scrollbar-none"
+          id="settings-subtabs-nav" role="tablist" aria-label="Job search settings sections">
+          <button type="button" role="tab" aria-selected="true" id="tab-btn-targeting" data-section="targeting" data-slug="job-location"
+            aria-controls="settings-sec-targeting" tabindex="0" onclick="switchSettingsSection('targeting')"
+            class="settings-subtab active px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border border-transparent text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#1C1F24] shrink-0">
+            <span class="settings-tab-icon" aria-hidden="true">🎯</span>
+            <span>Job & Location</span>
           </button>
-          <button type="button" role="tab" aria-selected="false" onclick="switchSettingsSection('boards')"
-            id="tab-btn-boards"
-            class="settings-subtab px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border border-transparent text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#1C1F24] shrink-0">
-            <span>🌐</span>
-            <span>Job Sites</span>
+          <button type="button" role="tab" aria-selected="false" id="tab-btn-boards" data-section="boards" data-slug="job-boards"
+            aria-controls="settings-sec-boards" tabindex="-1" onclick="switchSettingsSection('boards')"
+            class="settings-subtab px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer border border-transparent text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#1C1F24] shrink-0">
+            <span class="settings-tab-icon" aria-hidden="true">🌐</span>
+            <span>Job Boards</span>
+            <span id="tab-badge-boards" class="settings-tab-badge" aria-live="polite"></span>
           </button>
-          <button type="button" role="tab" aria-selected="false" onclick="switchSettingsSection('automation')"
-            id="tab-btn-automation"
-            class="settings-subtab px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border border-transparent text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#1C1F24] shrink-0">
-            <span>⏰</span>
-            <span>Auto Scan</span>
+          <button type="button" role="tab" aria-selected="false" id="tab-btn-automation" data-section="automation" data-slug="schedule"
+            aria-controls="settings-sec-automation" tabindex="-1" onclick="switchSettingsSection('automation')"
+            class="settings-subtab px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer border border-transparent text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#1C1F24] shrink-0">
+            <span class="settings-tab-icon" aria-hidden="true">⏰</span>
+            <span>Schedule</span>
+            <span id="tab-badge-automation" class="settings-tab-badge" aria-live="polite"></span>
           </button>
-          <button type="button" role="tab" aria-selected="false" onclick="switchSettingsSection('ai')" id="tab-btn-ai"
-            class="settings-subtab px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border border-transparent text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#1C1F24] shrink-0">
-            <span>🧠</span>
-            <span>AI Key</span>
+          <button type="button" role="tab" aria-selected="false" id="tab-btn-ai" data-section="ai" data-slug="ai-connection"
+            aria-controls="settings-sec-ai" tabindex="-1" onclick="switchSettingsSection('ai')"
+            class="settings-subtab px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer border border-transparent text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#1C1F24] shrink-0">
+            <span class="settings-tab-icon" aria-hidden="true">🧠</span>
+            <span>AI Connection</span>
+            <span id="tab-badge-ai" class="settings-tab-badge" aria-live="polite"></span>
           </button>
-          <button type="button" role="tab" aria-selected="false" onclick="switchSettingsSection('hygiene')"
-            id="tab-btn-hygiene"
-            class="settings-subtab px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border border-transparent text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#1C1F24] shrink-0">
-            <span>⚙️</span>
+          <button type="button" role="tab" aria-selected="false" id="tab-btn-hygiene" data-section="hygiene" data-slug="reset"
+            aria-controls="settings-sec-hygiene" tabindex="-1" onclick="switchSettingsSection('hygiene')"
+            class="settings-subtab px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer border border-transparent text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#1C1F24] shrink-0">
+            <span class="settings-tab-icon" aria-hidden="true">⚙️</span>
             <span>Reset</span>
           </button>
         </div>
 
         <!-- ── SUB-MENU 1: Roles & Cities Preferences ────────────────────────── -->
-        <div id="settings-sec-targeting" class="settings-section space-y-6 mt-6">
+        <div id="settings-sec-targeting" role="tabpanel" aria-labelledby="tab-btn-targeting" tabindex="0" class="settings-section space-y-6 mt-6">
           <div class="border-b border-[#2B3036] pb-2">
             <h3 class="text-xs font-semibold uppercase tracking-wider text-[#E8E6E1]">
               Where & What to Search
@@ -1256,18 +1337,18 @@
                   </label>
                   <span
                     class="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-bold bg-[#D9A441]/10 text-[#D9A441] border border-[#D9A441]/30">
-                    <span id="lbl-radius">25</span>&nbsp;km
+                    <span id="lbl-radius">50</span>&nbsp;km
                   </span>
                 </div>
                 <div class="relative w-full">
-                  <input type="range" id="cfg-radius" min="0" max="100" step="5" value="25"
+                  <input type="range" id="cfg-radius" min="0" max="100" step="5" value="50"
                     oninput="document.getElementById('lbl-radius').innerText = this.value"
                     class="w-full h-2 bg-[#242830] rounded-lg appearance-none cursor-pointer accent-[#D9A441] m-0 block">
                   <div class="relative w-full h-5 text-[10px] text-[#9AA0A6] mt-1.5 font-mono select-none">
                     <span class="absolute left-0 text-left">0 km</span>
-                    <span class="absolute left-1/4 -translate-x-1/2 text-center text-[#D9A441] font-semibold">25 km
+                    <span class="absolute left-1/4 -translate-x-1/2 text-center">25 km</span>
+                    <span class="absolute left-1/2 -translate-x-1/2 text-center text-[#D9A441] font-semibold">50 km
                       (Default)</span>
-                    <span class="absolute left-1/2 -translate-x-1/2 text-center">50 km</span>
                     <span class="absolute right-0 text-right">100 km</span>
                   </div>
                 </div>
@@ -1281,7 +1362,7 @@
         </div>
 
         <!-- ── SUB-MENU 2: Job Sites ─────────────────────────────────────────── -->
-        <div id="settings-sec-boards" class="settings-section hidden space-y-6 mt-6">
+        <div id="settings-sec-boards" role="tabpanel" aria-labelledby="tab-btn-boards" tabindex="0" class="settings-section hidden space-y-6 mt-6">
           <div
             class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-[#2B3036] pb-3">
             <div>
@@ -1308,7 +1389,7 @@
         </div>
 
         <!-- ── SUB-MENU 3: Auto Scan Schedule ────────────────────────────────── -->
-        <div id="settings-sec-automation" class="settings-section hidden space-y-6 mt-6">
+        <div id="settings-sec-automation" role="tabpanel" aria-labelledby="tab-btn-automation" tabindex="0" class="settings-section hidden space-y-6 mt-6">
           <div class="border-b border-[#2B3036] pb-2">
             <h3 class="text-xs font-semibold uppercase tracking-wider text-[#E8E6E1]">
               Automatic Search
@@ -1568,7 +1649,7 @@
         </div>
 
         <!-- ── SUB-MENU 4: AI Key ────────────────────────────────────────────── -->
-        <div id="settings-sec-ai" class="settings-section hidden space-y-6 mt-6">
+        <div id="settings-sec-ai" role="tabpanel" aria-labelledby="tab-btn-ai" tabindex="0" class="settings-section hidden space-y-6 mt-6">
           <div class="border-b border-[#2B3036] pb-2">
             <h3 class="text-xs font-semibold uppercase tracking-wider text-[#E8E6E1]">
               AI Connection
@@ -1652,71 +1733,83 @@
           </div>
         </div>
 
-        <!-- ── SUB-MENU 5: Clear & Reset ────────────────────────────────────── -->
-        <div id="settings-sec-hygiene" class="settings-section hidden space-y-6 mt-6">
+        <!-- ── SUB-MENU 5: Reset & Clean Slate ──────────────────────────────── -->
+        <div id="settings-sec-hygiene" role="tabpanel" aria-labelledby="tab-btn-hygiene" tabindex="0" class="settings-section hidden space-y-6 mt-6">
           <div class="border-b border-[#2B3036] pb-2">
             <h3 class="text-xs font-semibold uppercase tracking-wider text-[#E8E6E1]">
-              Clear & Reset
+              Clear & Reset (Clean Slate)
             </h3>
             <p class="text-[11px] text-[#9AA0A6] mt-0.5">
-              Clear current listings, restore default settings, or start fresh with a clean slate.
+              Choose the level of reset you need. Confirmation is required before any data is cleared.
             </p>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-            <!-- Action 1: Clear Opportunities -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- Option 1: Clear Opportunities -->
             <div
-              class="p-4 rounded-lg border border-[#2B3036] bg-[#111317] hover:border-[#5FA8A0]/50 transition-all flex flex-col justify-between gap-3 shadow-xs">
+              class="p-4 rounded-xl border border-[#2B3036] bg-[#111317] hover:border-[#5FA8A0]/50 transition-all flex flex-col justify-between gap-4 shadow-xs">
               <div>
-                <div class="flex items-center gap-2 font-bold text-xs text-[#E8E6E1]">
+                <div class="flex items-center gap-2 font-bold text-sm text-[#E8E6E1]">
                   <span class="text-base text-[#5FA8A0]">🧹</span>
                   <span>Clear Opportunities</span>
                 </div>
-                <p class="text-[11px] text-[#9AA0A6] mt-1.5 leading-snug">
-                  Purges current unapplied opportunities and unblocks recent jobs. Run a manual scan from the header
-                  when you are ready.
+                <p class="text-xs text-[#9AA0A6] mt-2 leading-relaxed">
+                  Purges active unapplied opportunities and unblocks recent jobs so fresh openings appear on your next scan.
                 </p>
+                <div class="mt-3 text-[11px] text-emerald-400/90 font-medium space-y-1">
+                  <div>✓ Keeps candidate profile & resumes</div>
+                  <div>✓ Keeps all tracked job applications</div>
+                  <div>✓ Keeps search preferences & API keys</div>
+                </div>
               </div>
               <button type="button" onclick="executeSettingsReset('clear_queue')" id="btn-reset-queue"
-                class="w-full py-2 px-3 rounded text-xs font-semibold bg-[#242830] hover:bg-[#2B3036] text-[#5FA8A0] border border-[#5FA8A0]/30 hover:border-[#5FA8A0] flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer">
+                class="w-full py-2.5 px-3 rounded-lg text-xs font-semibold bg-[#242830] hover:bg-[#2B3036] text-[#5FA8A0] border border-[#5FA8A0]/30 hover:border-[#5FA8A0] flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer transition-all">
                 <span>Clear Opportunities</span>
               </button>
             </div>
 
-            <!-- Action 2: Reset Preferences to Default -->
+            <!-- Option 2: Reset Resume & Search -->
             <div
-              class="p-4 rounded-lg border border-[#2B3036] bg-[#111317] hover:border-[#D9A441]/50 transition-all flex flex-col justify-between gap-3 shadow-xs">
+              class="p-4 rounded-xl border border-[#2B3036] bg-[#111317] hover:border-[#D9A441]/50 transition-all flex flex-col justify-between gap-4 shadow-xs">
               <div>
-                <div class="flex items-center gap-2 font-bold text-xs text-[#E8E6E1]">
-                  <span class="text-base text-[#D9A441]">⚙️</span>
-                  <span>Reset Search Preferences</span>
+                <div class="flex items-center gap-2 font-bold text-sm text-[#E8E6E1]">
+                  <span class="text-base text-[#D9A441]">📄</span>
+                  <span>Reset Resume & Search</span>
                 </div>
-                <p class="text-[11px] text-[#9AA0A6] mt-1.5 leading-snug">
-                  Restores default match threshold (60%), commute radius (25 km), 72h freshness, and all job boards
-                  without touching your resume.
+                <p class="text-xs text-[#9AA0A6] mt-2 leading-relaxed">
+                  Wipes candidate profile, uploaded resumes, and active opportunities to start a fresh job search with a new resume.
                 </p>
+                <div class="mt-3 text-[11px] text-amber-400/90 font-medium space-y-1">
+                  <div>✓ Keeps all tracked job applications</div>
+                  <div>✓ Keeps interview notes & history</div>
+                  <div>✓ Keeps connected API keys</div>
+                </div>
               </div>
-              <button type="button" onclick="executeSettingsReset('reset_preferences')" id="btn-reset-prefs"
-                class="w-full py-2 px-3 rounded text-xs font-semibold bg-[#242830] hover:bg-[#2B3036] text-[#D9A441] border border-[#D9A441]/30 hover:border-[#D9A441] flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer">
-                <span>Restore Default Settings</span>
+              <button type="button" onclick="executeSettingsReset('reset_resume_and_opportunities')" id="btn-reset-resume-opps"
+                class="w-full py-2.5 px-3 rounded-lg text-xs font-semibold bg-[#242830] hover:bg-[#2B3036] text-[#D9A441] border border-[#D9A441]/30 hover:border-[#D9A441] flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer transition-all">
+                <span>Reset Resume & Search</span>
               </button>
             </div>
 
-            <!-- Action 3: Start from Fresh (Full Reset) -->
+            <!-- Option 3: Full Reset (Start Fresh) -->
             <div
-              class="p-4 rounded-lg border border-rose-500/30 bg-[#161214] hover:border-rose-500/60 transition-all flex flex-col justify-between gap-3 shadow-xs">
+              class="p-4 rounded-xl border border-rose-500/30 bg-[#161214] hover:border-rose-500/60 transition-all flex flex-col justify-between gap-4 shadow-xs">
               <div>
-                <div class="flex items-center gap-2 font-bold text-xs text-rose-300">
-                  <span class="text-base">Delete 🗑️</span>
-                  <span>Start from Fresh (Full Reset)</span>
+                <div class="flex items-center gap-2 font-bold text-sm text-rose-300">
+                  <span class="text-base">🗑️</span>
+                  <span>Wipe All & Start Fresh</span>
                 </div>
-                <p class="text-[11px] text-zinc-400 mt-1.5 leading-snug">
-                  Wipes candidate profile, uploaded resumes, all job tracking history (seen, pending, rejected), and
-                  restores default settings for a clean day-1 slate.
+                <p class="text-xs text-zinc-400 mt-2 leading-relaxed">
+                  Full factory wipe. Erases candidate profile, uploaded resumes, all job tracking (seen, pending, applied, rejected), search settings, and API keys.
                 </p>
+                <div class="mt-3 text-[11px] text-rose-400/90 font-medium space-y-1">
+                  <div>⚠️ Deletes candidate profile & resumes</div>
+                  <div>⚠️ Deletes all job applications & notes</div>
+                  <div>⚠️ Clears stored API keys</div>
+                </div>
               </div>
               <button type="button" onclick="executeSettingsReset('fresh_start')" id="btn-reset-fresh"
-                class="w-full py-2 px-3 rounded text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:border-rose-500 flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer">
+                class="w-full py-2.5 px-3 rounded-lg text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:border-rose-500 flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer transition-all">
                 <span>Wipe All & Start Fresh</span>
               </button>
             </div>
@@ -1867,14 +1960,8 @@
             </button>
             <span id="profile-autosave-indicator"
               class="hidden text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 transition-all"></span>
-            <!-- Save Profile Button -->
-            <button type="button" onclick="saveMasterProfile()" id="btn-save-profile"
-              class="px-4 py-2 text-xs font-semibold rounded-md bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] active:scale-[0.98] flex items-center gap-1.5">
-              <svg class="w-3.5 h-3.5 fill=" none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-              </svg>
-              <span>Save Profile</span>
-            </button>
+            <!-- Hidden element preserved for legacy/test script compatibility -->
+            <button type="button" onclick="saveMasterProfile()" id="btn-save-profile" class="hidden" aria-hidden="true"></button>
           </div>
         </div>
 
@@ -1895,7 +1982,7 @@
                 have standard resume info or work experience. The existing Master Profile JSON was preserved without
                 modification.</div>
               <div class="text-[#8AB4F8] font-medium pt-1">👉 Please fill in your work history, skills, and education
-                using the forms below and click "Save Profile".</div>
+                using the forms below (changes are saved automatically).</div>
             </div>
           </div>
           <button type="button" onclick="document.getElementById('prof-validation-banner').classList.add('hidden')"
@@ -2204,6 +2291,7 @@
             <select id="applied-sort-select" onchange="onAppliedSortChange(this.value)"
               class="custom-filter-select px-2.5 py-1.5 rounded-lg bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] font-medium outline-none cursor-pointer">
               <option value="relevance">Relevance / Match Score</option>
+              <option value="scanned_time">Scanned Time</option>
               <option value="skills">Skill Match % (Highest)</option>
               <option value="distance">Nearest / Distance</option>
               <option value="date_desc">Most Recent</option>
@@ -2219,12 +2307,10 @@
               id="applied-score-filter">
               <button type="button" onclick="setAppliedScoreFilter('all')" data-applied-score="all"
                 class="applied-score-btn px-2.5 py-1 rounded text-[11px] font-medium bg-[#242830] text-[#E8E6E1] transition-all">ALL</button>
-              <button type="button" onclick="setAppliedScoreFilter(85)" data-applied-score="85"
-                class="applied-score-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#9AA0A6] hover:text-[#E8E6E1] transition-all">85%+ Top</button>
               <button type="button" onclick="setAppliedScoreFilter(75)" data-applied-score="75"
                 class="applied-score-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#9AA0A6] hover:text-[#E8E6E1] transition-all">75%+ Strong</button>
-              <button type="button" onclick="setAppliedScoreFilter(60)" data-applied-score="60"
-                class="applied-score-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#9AA0A6] hover:text-[#E8E6E1] transition-all">60%+ Qualified</button>
+              <button type="button" onclick="setAppliedScoreFilter(85)" data-applied-score="85"
+                class="applied-score-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#9AA0A6] hover:text-[#E8E6E1] transition-all">85%+ Top</button>
             </div>
 
             <!-- Stage Filter Pills -->
@@ -2799,6 +2885,79 @@
         </div>
       </div>
 
+      <!-- Scan Execution Timing Bar (Start Time, End Time & Duration) -->
+      <div id="scan-timing-bar" class="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-[#111317] border border-[#2B3036] text-xs shrink-0">
+        <div class="flex items-center gap-2">
+          <div class="w-6 h-6 rounded bg-[#181B20] border border-[#2B3036] flex items-center justify-center text-[#D9A441] shrink-0">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="text-[9px] uppercase tracking-wider text-[#9AA0A6] font-mono font-semibold">Scan Start Time</div>
+            <div id="scan-start-time" class="text-[11px] font-mono text-[#E8E6E1] font-medium truncate">—</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <div class="w-6 h-6 rounded bg-[#181B20] border border-[#2B3036] flex items-center justify-center text-emerald-400 shrink-0">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="text-[9px] uppercase tracking-wider text-[#9AA0A6] font-mono font-semibold">Scan End Time</div>
+            <div id="scan-end-time" class="text-[11px] font-mono text-[#E8E6E1] font-medium truncate">—</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <div class="w-6 h-6 rounded bg-[#181B20] border border-[#2B3036] flex items-center justify-center text-blue-400 shrink-0">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="text-[9px] uppercase tracking-wider text-[#9AA0A6] font-mono font-semibold">Duration</div>
+            <div id="scan-duration" class="text-[11px] font-mono text-[#E8E6E1] font-medium truncate">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Funnel Precision Diagnostics: Why only N qualified? -->
+      <div id="scan-funnel-diagnostics" class="shrink-0 space-y-1.5">
+        <div class="flex items-center justify-between text-xs text-[#9AA0A6]">
+          <span class="font-semibold uppercase tracking-wider text-[10px]">Funnel Precision Diagnostics</span>
+          <span id="scan-funnel-qualified" class="font-mono text-emerald-400 font-bold">0 Qualified</span>
+        </div>
+        <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 p-2 rounded-lg bg-[#111317] border border-[#2B3036] text-[10px] font-mono">
+          <div class="p-1.5 rounded bg-[#181B20] text-center border border-[#2B3036]/60">
+            <div class="text-[#9AA0A6] text-[9px] uppercase">Examined</div>
+            <div id="funnel-total" class="font-bold text-[#E8E6E1]">0</div>
+          </div>
+          <div class="p-1.5 rounded bg-[#181B20] text-center border border-[#2B3036]/60">
+            <div class="text-[#9AA0A6] text-[9px] uppercase">> Window</div>
+            <div id="funnel-freshness" class="font-bold text-amber-400">0</div>
+          </div>
+          <div class="p-1.5 rounded bg-[#181B20] text-center border border-[#2B3036]/60">
+            <div class="text-[#9AA0A6] text-[9px] uppercase">> 50km</div>
+            <div id="funnel-geo" class="font-bold text-amber-400">0</div>
+          </div>
+          <div class="p-1.5 rounded bg-[#181B20] text-center border border-[#2B3036]/60">
+            <div class="text-[#9AA0A6] text-[9px] uppercase">Work Mode</div>
+            <div id="funnel-workplace" class="font-bold text-amber-400">0</div>
+          </div>
+          <div class="p-1.5 rounded bg-[#181B20] text-center border border-[#2B3036]/60">
+            <div class="text-[#9AA0A6] text-[9px] uppercase">Off-Role</div>
+            <div id="funnel-role" class="font-bold text-rose-400">0</div>
+          </div>
+          <div class="p-1.5 rounded bg-[#181B20] text-center border border-[#2B3036]/60">
+            <div class="text-[#9AA0A6] text-[9px] uppercase">Duplicate</div>
+            <div id="funnel-duplicate" class="font-bold text-[#9AA0A6]">0</div>
+          </div>
+        </div>
+      </div>
+
       <!-- Job Board Yield Breakdown Cards -->
       <div class="shrink-0 space-y-1.5">
         <div class="flex items-center justify-between text-xs text-[#9AA0A6]">
@@ -3085,241 +3244,333 @@
 
   <!-- First-Time Welcome & Quick Setup Wizard Modal -->
   <div id="welcome-wizard-modal"
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm hidden p-4">
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm hidden p-3 sm:p-4 overflow-hidden">
     <div
-      class="bg-[#1C1F24] border border-[#2B3036] rounded-2xl p-6 sm:p-8 max-w-2xl w-full mx-auto shadow-2xl space-y-6 animate-in fade-in zoom-in duration-150">
-      <!-- Header with step indicator & close button -->
-      <div class="flex items-start justify-between border-b border-[#2B3036] pb-4">
-        <div class="flex items-center gap-3">
-          <div
-            class="w-10 h-10 rounded-xl bg-[#D9A441]/10 border border-[#D9A441]/25 flex items-center justify-center text-[#D9A441] text-xl font-bold shrink-0">
-            👋
-          </div>
-          <div>
-            <h2 class="text-lg font-bold text-[#E8E6E1] tracking-tight">Welcome to Jobryt AI</h2>
-            <p class="text-xs text-[#9AA0A6]">Get up and running with personalized job discovery in 4 simple steps</p>
-          </div>
-        </div>
-        <button type="button" onclick="closeWelcomeWizard()"
-          class="text-[#9AA0A6] hover:text-[#E8E6E1] p-1.5 rounded-lg hover:bg-[#242830] transition-colors cursor-pointer"
-          title="Close">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-
-      <!-- Step Progress Bar & Indicators -->
-      <div>
-        <div class="flex items-center justify-between text-xs font-medium text-[#9AA0A6] mb-2">
-          <span id="wizard-step-indicator-text">Step 1 of 4: Upload Resume</span>
-          <span id="wizard-progress-percentage" class="font-mono text-[#D9A441]">25%</span>
-        </div>
-        <div class="w-full bg-[#111317] h-2 rounded-full overflow-hidden border border-[#2B3036]">
-          <div id="wizard-progress-bar" class="bg-[#D9A441] h-full transition-all duration-300" style="width: 25%">
-          </div>
-        </div>
-      </div>
-
-      <!-- Wizard Step 1: Upload Resume -->
-      <div id="wizard-step-1" class="wizard-step-content space-y-4">
-        <div class="p-4 rounded-xl bg-[#111317] border border-[#2B3036] space-y-3">
-          <h3 class="text-sm font-bold text-[#E8E6E1] flex items-center gap-2">
-            <span>📄</span>
-            <span>Step 1: Provide Your Resume Baseline</span>
-          </h3>
-          <p class="text-xs text-[#9AA0A6] leading-relaxed">
-            Jobryt never fabricates or invents experience. We extract your verified career history, work achievements,
-            and tools to match against real job postings.
-          </p>
-          <div class="flex flex-col sm:flex-row items-center gap-3 pt-2">
-            <button type="button" id="wizard-btn-upload" onclick="triggerResumeUploadFromWizard()"
-              class="w-full sm:w-auto px-4 py-2.5 rounded-lg text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] flex items-center justify-center gap-2 shadow-xs cursor-pointer">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-              </svg>
-              <span>Upload Resume (PDF, DOCX, TXT)</span>
-            </button>
-            <span id="wizard-resume-status" class="text-xs text-[#9AA0A6] font-mono">No file chosen yet</span>
-          </div>
-        </div>
-        <div class="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400">
-          💡 Already have your profile entered? You can click <strong>Next</strong> to proceed directly.
-        </div>
-      </div>
-
-      <!-- Wizard Step 2: Target Roles & Locations -->
-      <div id="wizard-step-2" class="wizard-step-content hidden space-y-4">
-        <div class="p-4 rounded-xl bg-[#111317] border border-[#2B3036] space-y-4">
-          <h3 class="text-sm font-bold text-[#E8E6E1] flex items-center gap-2">
-            <span>🎯</span>
-            <span>Step 2: What roles and locations are you looking for?</span>
-          </h3>
-          <div>
-            <label class="block text-xs font-medium text-[#E8E6E1] mb-1.5">Target Job Roles (Add multiple)</label>
-            <div id="wizard-roles-container"
-              class="flex flex-wrap items-center gap-1.5 p-2 min-h-[42px] rounded-lg bg-[#181B20] border border-[#2B3036] focus-within:border-[#D9A441]">
-              <input type="text" id="wizard-role-input"
-                placeholder="e.g. Data Analyst, Financial Analyst, Registered Nurse, Product Manager, Mechanical Engineer..."
-                class="flex-1 min-w-[160px] bg-transparent border-0 text-xs text-[#E8E6E1] focus:ring-0 focus:outline-none p-1">
+      class="bg-[#1C1F24] border border-[#2B3036] rounded-2xl max-w-2xl w-full mx-auto shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in duration-150">
+      <!-- Pinned Header with step indicator & close button -->
+      <div class="p-5 sm:p-6 pb-4 border-b border-[#2B3036] shrink-0 bg-[#1C1F24] space-y-3">
+        <div class="flex items-start justify-between">
+          <div class="flex items-center gap-3">
+            <div
+              class="w-10 h-10 rounded-xl bg-[#D9A441]/10 border border-[#D9A441]/25 flex items-center justify-center text-[#D9A441] text-xl font-bold shrink-0">
+              👋
             </div>
-            <div class="flex items-center gap-1.5 flex-wrap mt-2">
-              <span class="text-[11px] text-[#9AA0A6]">Quick suggestions:</span>
-              <button type="button" onclick="addWizardRole('Software Engineer')"
-                class="text-[11px] px-2 py-0.5 rounded bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] cursor-pointer">+
-                Software Engineer</button>
-              <button type="button" onclick="addWizardRole('Data Analyst')"
-                class="text-[11px] px-2 py-0.5 rounded bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] cursor-pointer">+
-                Data Analyst</button>
-              <button type="button" onclick="addWizardRole('Financial Analyst')"
-                class="text-[11px] px-2 py-0.5 rounded bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] cursor-pointer">+
-                Financial Analyst</button>
-              <button type="button" onclick="addWizardRole('Registered Nurse')"
-                class="text-[11px] px-2 py-0.5 rounded bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] cursor-pointer">+
-                Registered Nurse</button>
-              <button type="button" onclick="addWizardRole('Project Manager')"
-                class="text-[11px] px-2 py-0.5 rounded bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] cursor-pointer">+
-                Project Manager</button>
-              <button type="button" onclick="addWizardRole('Marketing Specialist')"
-                class="text-[11px] px-2 py-0.5 rounded bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] cursor-pointer">+
-                Marketing Specialist</button>
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-[#E8E6E1] tracking-tight">Welcome to Jobryt AI</h2>
+              <p class="text-xs text-[#9AA0A6]">Get up and running with personalized job discovery in 5 quick steps</p>
             </div>
           </div>
+          <button type="button" onclick="closeWelcomeWizard()"
+            class="text-[#9AA0A6] hover:text-[#E8E6E1] p-1.5 rounded-lg hover:bg-[#242830] transition-colors cursor-pointer"
+            title="Close">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
 
-          <div>
-            <label class="block text-xs font-medium text-[#E8E6E1] mb-1.5">Target Country & Global Market</label>
-            <select id="wizard-country-select" onchange="onWizardCountryChange()"
-              class="w-full px-3 py-2 rounded-lg bg-[#181B20] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none cursor-pointer">
-              <option value="AUTO">🤖 AUTO (Detect from profile)</option>
-              <option value="US">🇺🇸 United States</option>
-              <option value="GB">🇬🇧 United Kingdom</option>
-              <option value="CA">🇨🇦 Canada</option>
-              <option value="DE">🇩🇪 Germany (DACH)</option>
-              <option value="AU">🇦🇺 Australia</option>
-              <option value="FR">🇫🇷 France</option>
-              <option value="IN">🇮🇳 India</option>
-              <option value="NL">🇳🇱 Netherlands</option>
-              <option value="AE">🇦🇪 UAE & Gulf (Middle East)</option>
-              <option value="SG">🇸🇬 Singapore</option>
-              <option value="JP">🇯🇵 Japan</option>
-              <option value="BR">🇧🇷 Brazil</option>
-              <option value="IT">🇮🇹 Italy</option>
-              <option value="PL">🇵🇱 Poland</option>
-              <option value="ZA">🇿🇦 South Africa</option>
-              <option value="AT">🇦🇹 Austria</option>
-              <option value="NZ">🇳🇿 New Zealand</option>
-              <option value="MX">🇲🇽 Mexico</option>
-              <option value="US_CA">🌎 North America (USA & Canada)</option>
-              <option value="GLOBAL">🌐 Worldwide / Global Remote</option>
-            </select>
-            <p class="text-[10px] text-[#9AA0A6] mt-1">Directly calibrates job boards, scrapers, and city suggestions to
-              this market.</p>
+        <!-- Step Progress Bar & Indicators -->
+        <div>
+          <div class="flex items-center justify-between text-xs font-medium text-[#9AA0A6] mb-1.5">
+            <span id="wizard-step-indicator-text">Step 1 of 5: Connect Your AI Scoring Engine</span>
+            <span id="wizard-progress-percentage" class="font-mono text-[#D9A441]">20%</span>
           </div>
-
-          <div>
-            <div class="flex items-center justify-between mb-1.5">
-              <label class="block text-xs font-medium text-[#E8E6E1]">Target Locations (Add multiple)</label>
-              <span id="wizard-country-badge" class="text-[10px] text-[#5FA8A0] font-mono">Global Autocomplete</span>
-            </div>
-            <div id="wizard-locations-container"
-              class="flex flex-wrap items-center gap-1.5 p-2 min-h-[42px] rounded-lg bg-[#181B20] border border-[#2B3036] focus-within:border-[#D9A441]">
-              <input type="text" id="wizard-location-input" list="global-cities-datalist"
-                placeholder="Select or type city, press Enter..."
-                class="flex-1 min-w-[160px] bg-transparent border-0 text-xs text-[#E8E6E1] focus:ring-0 focus:outline-none p-1">
-            </div>
-            <div id="wizard-location-suggestions" class="flex items-center gap-1.5 flex-wrap mt-2">
-              <!-- Dynamically populated via onWizardCountryChange -->
+          <div class="w-full bg-[#111317] h-2 rounded-full overflow-hidden border border-[#2B3036]">
+            <div id="wizard-progress-bar" class="bg-[#D9A441] h-full transition-all duration-300" style="width: 20%">
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Wizard Step 3: Scan Frequency -->
-      <div id="wizard-step-3" class="wizard-step-content hidden space-y-4">
-        <div class="p-4 rounded-xl bg-[#111317] border border-[#2B3036] space-y-3">
-          <h3 class="text-sm font-bold text-[#E8E6E1] flex items-center gap-2">
-            <span>⏰</span>
-            <span>Step 3: Choose How Often to Search for Jobs</span>
-          </h3>
-          <p class="text-xs text-[#9AA0A6] leading-relaxed">
-            Pick an automated schedule that fits your routine. You can change this at any time in Settings.
-          </p>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            <button type="button" onclick="selectWizardSchedulePreset('daily9am')" id="wizard-preset-daily9am"
-              class="p-3 rounded-lg border text-left transition-all border-[#D9A441] bg-[#D9A441]/10 cursor-pointer">
-              <div class="text-xs font-bold text-[#E8E6E1]">Daily at 9:00 AM ⭐</div>
-              <div class="text-[11px] text-[#9AA0A6] mt-0.5">Scans every morning (Recommended)</div>
-            </button>
-            <button type="button" onclick="selectWizardSchedulePreset('twice_daily')" id="wizard-preset-twice_daily"
-              class="p-3 rounded-lg border text-left transition-all border-[#2B3036] bg-[#181B20] hover:border-[#3D444D] cursor-pointer">
-              <div class="text-xs font-bold text-[#E8E6E1]">Twice a Day (9 AM & 5 PM)</div>
-              <div class="text-[11px] text-[#9AA0A6] mt-0.5">Morning & evening fresh batches</div>
-            </button>
-            <button type="button" onclick="selectWizardSchedulePreset('every_4h')" id="wizard-preset-every_4h"
-              class="p-3 rounded-lg border text-left transition-all border-[#2B3036] bg-[#181B20] hover:border-[#3D444D] cursor-pointer">
-              <div class="text-xs font-bold text-[#E8E6E1]">Every 4 Hours</div>
-              <div class="text-[11px] text-[#9AA0A6] mt-0.5">For urgent active job hunts</div>
-            </button>
-            <button type="button" onclick="selectWizardSchedulePreset('manual')" id="wizard-preset-manual"
-              class="p-3 rounded-lg border text-left transition-all border-[#2B3036] bg-[#181B20] hover:border-[#3D444D] cursor-pointer">
-              <div class="text-xs font-bold text-[#E8E6E1]">Manual Only</div>
-              <div class="text-[11px] text-[#9AA0A6] mt-0.5">Scan only when you click "Run Scan"</div>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Wizard Step 4: Summary & Ready -->
-      <div id="wizard-step-4" class="wizard-step-content hidden space-y-4">
-        <div class="p-4 rounded-xl bg-[#111317] border border-[#2B3036] space-y-3">
-          <h3 class="text-sm font-bold text-[#E8E6E1] flex items-center gap-2">
-            <span>🎉</span>
-            <span>Step 4: You're All Set!</span>
-          </h3>
-          <p class="text-xs text-[#9AA0A6] leading-relaxed">
-            Your preferences have been configured. Jobryt AI is ready to search major job boards, score opportunities
-            according to your profile, and tailor ATS resumes with one click.
-          </p>
-          <div class="p-3 rounded-lg bg-[#181B20] border border-[#2B3036] space-y-2 text-xs">
+      <!-- Scrollable Step Body -->
+      <div class="overflow-y-auto flex-1 p-5 sm:p-6 space-y-4">
+        <!-- Wizard Step 1: Connect Your AI Scoring Engine -->
+        <div id="wizard-step-1" class="wizard-step-content space-y-4">
+          <div class="p-4 rounded-xl bg-[#111317] border border-[#2B3036] space-y-4">
             <div class="flex items-center justify-between">
-              <span class="text-[#9AA0A6]">Target Roles:</span>
-              <span id="wizard-summary-roles"
-                class="font-semibold text-[#E8E6E1] text-right truncate max-w-[280px]">Configured</span>
+              <h3 class="text-sm font-bold text-[#E8E6E1] flex items-center gap-2">
+                <span>🧠</span>
+                <span>Step 1: Connect Your AI Scoring Engine</span>
+              </h3>
+              <span id="wizard-ai-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-amber-500/10 text-amber-400 border border-amber-500/25">
+                ● Not Connected
+              </span>
             </div>
-            <div class="flex items-center justify-between">
-              <span class="text-[#9AA0A6]">Target Locations:</span>
-              <span id="wizard-summary-locations"
-                class="font-semibold text-[#E8E6E1] text-right truncate max-w-[280px]">Configured</span>
+
+            <p class="text-xs text-[#9AA0A6] leading-relaxed">
+              Jobryt connects directly to leading AI engines (Google Gemini, OpenAI, or Anthropic Claude) to analyze your resume with genuine intelligence, extract authentic skills, and score live opportunities without fabrications.
+            </p>
+
+            <div class="space-y-3 pt-1">
+              <div>
+                <label class="block text-xs font-medium text-[#E8E6E1] mb-1.5">AI Provider</label>
+                <select id="wizard-llm-provider" onchange="onWizardLlmProviderChange()"
+                  class="w-full px-3 py-2 rounded-lg bg-[#181B20] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none cursor-pointer">
+                  <option value="gemini">Google Gemini (Recommended · Free Tier Available)</option>
+                  <option value="openai">OpenAI (GPT-4o / GPT-4o-mini)</option>
+                  <option value="claude">Anthropic Claude (Claude 3.5 Sonnet)</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-medium text-[#E8E6E1] mb-1.5">API Key</label>
+                <div class="relative flex items-center">
+                  <input type="password" id="wizard-llm-key-input"
+                    placeholder="Paste your Google Gemini API key (AIzaSy...)"
+                    class="w-full px-3 py-2 pr-10 rounded-lg bg-[#181B20] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none font-mono">
+                  <button type="button" onclick="toggleWizardLlmKeyVisibility()"
+                    class="absolute right-2.5 text-[#9AA0A6] hover:text-[#E8E6E1] p-1 cursor-pointer"
+                    title="Toggle Visibility">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                  </button>
+                </div>
+                <div class="flex items-center justify-between mt-1.5 text-[11px] text-[#9AA0A6]">
+                  <span id="wizard-key-help-text">Free API key available at Google AI Studio.</span>
+                  <a id="wizard-key-link" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer"
+                    class="text-[#D9A441] hover:underline flex items-center gap-1">
+                    <span>Get Key</span>
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+                  </a>
+                </div>
+              </div>
+
+              <div class="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <button type="button" id="wizard-btn-verify-key" onclick="verifyWizardAiKey()"
+                  class="px-4 py-2 rounded-lg text-xs font-semibold bg-[#242830] hover:bg-[#2B3036] text-[#D9A441] border border-[#D9A441]/40 hover:border-[#D9A441] flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <span id="wizard-btn-verify-text">Test & Connect Key</span>
+                </button>
+                <button type="button" onclick="nextWizardStep()"
+                  class="px-3.5 py-2 rounded-lg text-xs font-medium text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#242830] border border-transparent hover:border-[#2B3036] transition-colors cursor-pointer text-center">
+                  Skip for now →
+                </button>
+              </div>
+
+              <!-- Live Feedback Message Container -->
+              <div id="wizard-ai-feedback" class="hidden text-xs p-3 rounded-lg border font-medium"></div>
+
+              <div class="p-3 rounded-lg bg-[#181B20] border border-[#2B3036] text-[11px] text-[#9AA0A6] flex items-start gap-2">
+                <span class="text-emerald-400 font-bold shrink-0">🔒</span>
+                <span>Your API key is securely saved locally to your environment file and never shared. You can also skip for now and use local baseline parsing.</span>
+              </div>
             </div>
-            <div class="flex items-center justify-between">
-              <span class="text-[#9AA0A6]">Scan Schedule:</span>
-              <span id="wizard-summary-schedule" class="font-semibold text-[#D9A441]">Daily at 9:00 AM</span>
+          </div>
+        </div>
+
+        <!-- Wizard Step 2: Upload Resume -->
+        <div id="wizard-step-2" class="wizard-step-content hidden space-y-4">
+          <div class="p-4 rounded-xl bg-[#111317] border border-[#2B3036] space-y-3">
+            <h3 class="text-sm font-bold text-[#E8E6E1] flex items-center gap-2">
+              <span>📄</span>
+              <span>Step 2: Provide Your Resume Baseline</span>
+            </h3>
+            <p class="text-xs text-[#9AA0A6] leading-relaxed">
+              Now your connected AI model parses your real resume and extracts authentic career history, skills, and target roles with zero fabrications or canned archetypes.
+            </p>
+            <div class="flex flex-col sm:flex-row items-center gap-3 pt-2">
+              <button type="button" id="wizard-btn-upload" onclick="triggerResumeUploadFromWizard()"
+                class="w-full sm:w-auto px-4 py-2.5 rounded-lg text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-all active:scale-95">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+                <span>Upload Resume (PDF, DOCX, TXT)</span>
+              </button>
+              <span id="wizard-resume-status" class="text-xs text-[#9AA0A6] font-mono">No file chosen yet</span>
+            </div>
+          </div>
+          <div class="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400">
+            💡 Already entered your profile earlier? You can click <strong>Next</strong> to proceed directly.
+          </div>
+        </div>
+
+        <!-- Wizard Step 3: Target Roles & Locations -->
+        <div id="wizard-step-3" class="wizard-step-content hidden space-y-4">
+          <div class="p-4 rounded-xl bg-[#111317] border border-[#2B3036] space-y-4">
+            <h3 class="text-sm font-bold text-[#E8E6E1] flex items-center gap-2">
+              <span>🎯</span>
+              <span>Step 3: Review & Refine Target Roles & Locations</span>
+            </h3>
+            <div>
+              <label class="block text-xs font-medium text-[#E8E6E1] mb-1.5">Target Job Roles (Add multiple)</label>
+              <div id="wizard-roles-container"
+                class="flex flex-wrap items-center gap-1.5 p-2 min-h-[42px] rounded-lg bg-[#181B20] border border-[#2B3036] focus-within:border-[#D9A441]">
+                <input type="text" id="wizard-role-input"
+                  placeholder="e.g. Data Analyst, Financial Analyst, Registered Nurse, Product Manager, Mechanical Engineer..."
+                  class="flex-1 min-w-[160px] bg-transparent border-0 text-xs text-[#E8E6E1] focus:ring-0 focus:outline-none p-1">
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap mt-2">
+                <span class="text-[11px] text-[#9AA0A6]">Quick suggestions:</span>
+                <button type="button" onclick="addWizardRole('Software Engineer')"
+                  class="text-[11px] px-2 py-0.5 rounded bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] cursor-pointer">+
+                  Software Engineer</button>
+                <button type="button" onclick="addWizardRole('Data Analyst')"
+                  class="text-[11px] px-2 py-0.5 rounded bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] cursor-pointer">+
+                  Data Analyst</button>
+                <button type="button" onclick="addWizardRole('Financial Analyst')"
+                  class="text-[11px] px-2 py-0.5 rounded bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] cursor-pointer">+
+                  Financial Analyst</button>
+                <button type="button" onclick="addWizardRole('Registered Nurse')"
+                  class="text-[11px] px-2 py-0.5 rounded bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] cursor-pointer">+
+                  Registered Nurse</button>
+                <button type="button" onclick="addWizardRole('Project Manager')"
+                  class="text-[11px] px-2 py-0.5 rounded bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] cursor-pointer">+
+                  Project Manager</button>
+                <button type="button" onclick="addWizardRole('Marketing Specialist')"
+                  class="text-[11px] px-2 py-0.5 rounded bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] cursor-pointer">+
+                  Marketing Specialist</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-[#E8E6E1] mb-1.5">Target Country & Global Market</label>
+              <select id="wizard-country-select" onchange="onWizardCountryChange()"
+                class="w-full px-3 py-2 rounded-lg bg-[#181B20] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none cursor-pointer">
+                <option value="AUTO">🤖 AUTO (Detect from profile)</option>
+                <option value="US">🇺🇸 United States</option>
+                <option value="GB">🇬🇧 United Kingdom</option>
+                <option value="CA">🇨🇦 Canada</option>
+                <option value="DE">🇩🇪 Germany (DACH)</option>
+                <option value="AU">🇦🇺 Australia</option>
+                <option value="FR">🇫🇷 France</option>
+                <option value="IN">🇮🇳 India</option>
+                <option value="NL">🇳🇱 Netherlands</option>
+                <option value="AE">🇦🇪 UAE & Gulf (Middle East)</option>
+                <option value="SG">🇸🇬 Singapore</option>
+                <option value="JP">🇯🇵 Japan</option>
+                <option value="BR">🇧🇷 Brazil</option>
+                <option value="IT">🇮🇹 Italy</option>
+                <option value="PL">🇵🇱 Poland</option>
+                <option value="ZA">🇿🇦 South Africa</option>
+                <option value="AT">🇦🇹 Austria</option>
+                <option value="NZ">🇳🇿 New Zealand</option>
+                <option value="MX">🇲🇽 Mexico</option>
+                <option value="US_CA">🌎 North America (USA & Canada)</option>
+                <option value="GLOBAL">🌐 Worldwide / Global Remote</option>
+              </select>
+              <p class="text-[10px] text-[#9AA0A6] mt-1">Directly calibrates job boards, scrapers, and city suggestions to this market.</p>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="block text-xs font-medium text-[#E8E6E1]">Target Locations (Add multiple)</label>
+                <span id="wizard-country-badge" class="text-[10px] text-[#5FA8A0] font-mono">Global Autocomplete</span>
+              </div>
+              <div id="wizard-locations-container"
+                class="flex flex-wrap items-center gap-1.5 p-2 min-h-[42px] rounded-lg bg-[#181B20] border border-[#2B3036] focus-within:border-[#D9A441]">
+                <input type="text" id="wizard-location-input" list="global-cities-datalist"
+                  placeholder="Select or type city, press Enter..."
+                  class="flex-1 min-w-[160px] bg-transparent border-0 text-xs text-[#E8E6E1] focus:ring-0 focus:outline-none p-1">
+              </div>
+              <div id="wizard-location-suggestions" class="flex items-center gap-1.5 flex-wrap mt-2">
+                <!-- Dynamically populated via onWizardCountryChange -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Wizard Step 4: Scan Frequency -->
+        <div id="wizard-step-4" class="wizard-step-content hidden space-y-4">
+          <div class="p-4 rounded-xl bg-[#111317] border border-[#2B3036] space-y-3">
+            <h3 class="text-sm font-bold text-[#E8E6E1] flex items-center gap-2">
+              <span>⏰</span>
+              <span>Step 4: Choose How Often to Search for Jobs</span>
+            </h3>
+            <p class="text-xs text-[#9AA0A6] leading-relaxed">
+              Pick an automated schedule that fits your routine. All options sync directly with your Settings automation.
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <button type="button" onclick="selectWizardSchedulePreset('DAILY')" id="wizard-preset-DAILY"
+                class="p-3 rounded-lg border text-left transition-all border-[#D9A441] bg-[#D9A441]/10 cursor-pointer shadow-xs">
+                <div class="text-xs font-bold text-[#E8E6E1]">1x Daily Morning (8:30 AM) ⭐</div>
+                <div class="text-[11px] text-[#9AA0A6] mt-0.5">Scans every morning at 8:30 AM (Recommended)</div>
+              </button>
+              <button type="button" onclick="selectWizardSchedulePreset('TWICE')" id="wizard-preset-TWICE"
+                class="p-3 rounded-lg border text-left transition-all border-[#2B3036] bg-[#181B20] hover:border-[#3D444D] cursor-pointer">
+                <div class="text-xs font-bold text-[#E8E6E1]">2x Morning & Evening</div>
+                <div class="text-[11px] text-[#9AA0A6] mt-0.5">8:30 AM & 5:30 PM fresh batches</div>
+              </button>
+              <button type="button" onclick="selectWizardSchedulePreset('3X')" id="wizard-preset-3X"
+                class="p-3 rounded-lg border text-left transition-all border-[#2B3036] bg-[#181B20] hover:border-[#3D444D] cursor-pointer">
+                <div class="text-xs font-bold text-[#E8E6E1]">3x Workday Pulse</div>
+                <div class="text-[11px] text-[#9AA0A6] mt-0.5">8:30 AM, 1:00 PM & 5:30 PM</div>
+              </button>
+              <button type="button" onclick="selectWizardSchedulePreset('5X')" id="wizard-preset-5X"
+                class="p-3 rounded-lg border text-left transition-all border-[#2B3036] bg-[#181B20] hover:border-[#3D444D] cursor-pointer">
+                <div class="text-xs font-bold text-[#E8E6E1]">5x Peak Coverage</div>
+                <div class="text-[11px] text-[#9AA0A6] mt-0.5">Every 3-4 hours across the workday</div>
+              </button>
+              <button type="button" onclick="selectWizardSchedulePreset('4H')" id="wizard-preset-4H"
+                class="p-3 rounded-lg border text-left transition-all border-[#2B3036] bg-[#181B20] hover:border-[#3D444D] cursor-pointer sm:col-span-2">
+                <div class="text-xs font-bold text-[#E8E6E1]">Every 4 Hours</div>
+                <div class="text-[11px] text-[#9AA0A6] mt-0.5">For active hunts needing continuous updates</div>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Wizard Step 5: Summary & Ready -->
+        <div id="wizard-step-5" class="wizard-step-content hidden space-y-4">
+          <div class="p-4 rounded-xl bg-[#111317] border border-[#2B3036] space-y-3">
+            <h3 class="text-sm font-bold text-[#E8E6E1] flex items-center gap-2">
+              <span>🎉</span>
+              <span>Step 5: You're All Set!</span>
+            </h3>
+            <p class="text-xs text-[#9AA0A6] leading-relaxed">
+              Your preferences have been configured. Jobryt AI is ready to search major job boards, score opportunities
+              according to your profile, and tailor ATS resumes with one click.
+            </p>
+            <div class="p-3.5 rounded-lg bg-[#181B20] border border-[#2B3036] space-y-2.5 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="text-[#9AA0A6]">Target Roles:</span>
+                <span id="wizard-summary-roles"
+                  class="font-semibold text-[#E8E6E1] text-right truncate max-w-[280px]">Configured</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-[#9AA0A6]">Target Locations:</span>
+                <span id="wizard-summary-locations"
+                  class="font-semibold text-[#E8E6E1] text-right truncate max-w-[280px]">Configured</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-[#9AA0A6]">AI Scoring Engine:</span>
+                <span id="wizard-summary-ai" class="font-semibold text-emerald-400 font-mono">Checking...</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-[#9AA0A6]">Scan Schedule:</span>
+                <span id="wizard-summary-schedule" class="font-semibold text-[#D9A441]">1x Daily Morning (8:30 AM)</span>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Wizard Bottom Navigation -->
-      <div class="flex items-center justify-between pt-4 border-t border-[#2B3036]">
+      <!-- Wizard Bottom Navigation (Pinned Footer) -->
+      <div class="shrink-0 border-t border-[#2B3036] bg-[#17191E] p-4 sm:p-5 flex items-center justify-between sticky bottom-0 z-10">
         <button type="button" onclick="skipWelcomeWizard()"
-          class="text-xs text-[#9AA0A6] hover:text-[#E8E6E1] px-2 py-1 cursor-pointer">
+          class="text-xs text-[#9AA0A6] hover:text-[#E8E6E1] px-2 py-1.5 rounded hover:bg-[#242830] transition-colors cursor-pointer">
           Skip for now
         </button>
         <div class="flex items-center gap-2">
           <button type="button" id="wizard-btn-prev" onclick="prevWizardStep()"
-            class="hidden px-4 py-2 rounded-lg text-xs font-semibold bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] active:scale-95 cursor-pointer">
+            class="hidden px-4 py-2 rounded-lg text-xs font-semibold bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] active:scale-95 cursor-pointer transition-all">
             Previous
           </button>
           <button type="button" id="wizard-btn-next" onclick="nextWizardStep()"
-            class="px-5 py-2 rounded-lg text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] active:scale-95 shadow-xs cursor-pointer flex items-center gap-1.5">
+            class="px-5 py-2 rounded-lg text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] active:scale-95 shadow-xs cursor-pointer flex items-center gap-1.5 transition-all">
             <span>Next</span>
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
             </svg>
           </button>
           <button type="button" id="wizard-btn-finish" onclick="finishWelcomeWizard()"
-            class="hidden px-5 py-2 rounded-lg text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] active:scale-95 shadow-xs cursor-pointer flex items-center gap-1.5">
+            class="hidden px-5 py-2 rounded-lg text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] active:scale-95 shadow-xs cursor-pointer flex items-center gap-1.5 transition-all">
             <span>🚀 Start Finding Jobs</span>
           </button>
         </div>

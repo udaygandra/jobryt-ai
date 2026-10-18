@@ -36,7 +36,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   cron_description: '5 times daily (8:30 AM, 11:30 AM, 2:30 PM, 5:30 PM, 8:30 PM)',
   custom_times: ['08:30', '11:30', '14:30', '17:30', '20:30'], // Daily scan times (up to 5)
   work_type: 'Open to All',      // Remote, Hybrid, Onsite, or all
-  commute_radius_km: 25,         // Commute radius in kilometers (0-100, default 25)
+  commute_radius_km: 50,         // Commute radius in kilometers (0-100, default 50)
   country_scope: 'AUTO',         // CA, US, US_CA, GLOBAL, or AUTO-detect
   timezone: getSystemTimezone(), // Candidate timezone for scheduling (dynamically detected)
   boards_enabled: {
@@ -135,9 +135,9 @@ function sanitizeSettings(raw, masterProfile = null) {
     sanitized.target_locations = raw.target_locations;
   }
 
-  // Clamp commute_radius_km between 0 and 100 (default 25)
+  // Clamp commute_radius_km between 0 and 100 (default 50)
   const radius = parseInt(sanitized.commute_radius_km, 10);
-  sanitized.commute_radius_km = (!isNaN(radius) && radius >= 0 && radius <= 100) ? radius : 25;
+  sanitized.commute_radius_km = (!isNaN(radius) && radius >= 0 && radius <= 100) ? radius : 50;
 
   // Sanitize custom_times: up to 5 valid HH:MM times
   if (Array.isArray(raw.custom_times)) {

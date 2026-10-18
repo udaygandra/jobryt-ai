@@ -101,6 +101,7 @@ async function tailorJobApplication(job, profile, customTone = 'Professional & D
         cover_letter_txt_path: artifacts.txtPath,
         status: job.status || 'Tailored',
         applied_at: cached.created_at || new Date().toISOString(),
+        scanned_at: job.scanned_at || job.scannedAt || cached.created_at || new Date().toISOString(),
         is_cached: true
       };
 
@@ -268,6 +269,7 @@ ${candidateName}`;
     provider_used: providerUsed,
     status: job.status || 'Tailored',
     applied_at: new Date().toISOString(),
+    scanned_at: job.scanned_at || job.scannedAt || job.created_at || new Date().toISOString(),
     is_cached: false
   };
 

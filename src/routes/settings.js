@@ -210,7 +210,7 @@ router.post('/reset', async (req, res) => {
       const current = settingsHelper.getSettings();
       const defaultPrefs = {
         score_threshold: 60,
-        commute_radius_km: 25,
+        commute_radius_km: 50,
         freshness_hours: 24,
         work_type: 'Open to All',
         country_scope: current.country_scope || 'AUTO',
@@ -237,6 +237,60 @@ router.post('/reset', async (req, res) => {
       };
       updatedSettings = settingsHelper.updateSettings(defaultPrefs);
       message = 'Preferences reset to defaults (60% score, 25 km radius, 24h freshness, all boards enabled).';
+    } else if (action === 'reset_resume_and_opportunities') {
+      // 2. Wipe candidate profile, uploaded resumes, and active opportunities
+      // Explicitly preserves applied_jobs (applications & notes) and API keys!
+      jobsDb.clearPendingJobs();
+      jobsDb.clearSeenJobs();
+      if (typeof jobsDb.clearRejectedJobs === 'function') {
+        jobsDb.clearRejectedJobs();
+      }
+
+      // Wipe last_scan_result.json
+      const lastScanPath = path.join(dataDir, 'tracking', 'last_scan_result.json');
+      if (fs.existsSync(lastScanPath)) {
+        try { fs.unlinkSync(lastScanPath); } catch (_) {}
+      }
+
+      // Reset master-profile.json to clean empty initial state
+      const profilePath = path.join(profilesDir, 'master-profile.json');
+      const cleanProfile = {
+        name: '',
+        role: '',
+        headline: '',
+        contact: { email: '', phone: '', location: '' },
+        skills: [],
+        skills_familiar: [],
+        skills_unstated_default: false,
+        experience: [],
+        education: [],
+        target_titles: [],
+        locations: [],
+        writing_sample: '',
+        updated: new Date().toISOString()
+      };
+      fs.writeFileSync(profilePath, JSON.stringify(cleanProfile, null, 2), 'utf8');
+
+      // Unlink any uploaded resume documents in profilesDir
+      try {
+        if (fs.existsSync(profilesDir)) {
+          const files = fs.readdirSync(profilesDir);
+          for (const f of files) {
+            if (f.startsWith('upload-') || f.endsWith('.pdf') || f.endsWith('.docx') || f.endsWith('.txt')) {
+              try { fs.unlinkSync(path.join(profilesDir, f)); } catch (_) {}
+            }
+          }
+        }
+      } catch (_) {}
+
+      // Clear targeting roles and locations in settings so user can start fresh with a new resume
+      updatedSettings = settingsHelper.updateSettings({
+        target_titles: [],
+        target_locations: [],
+        locations: []
+      });
+
+      message = 'Candidate profile, uploaded resumes, and search opportunities cleared. Tracked job applications and API keys were preserved.';
     } else if (action === 'fresh_start') {
       // 3. Full factory reset
       jobsDb.clearAllTrackingData();
@@ -280,7 +334,35 @@ router.post('/reset', async (req, res) => {
 
       // Reset settings.json to clean factory defaults with empty roles & locations
       updatedSettings = settingsHelper.factoryResetSettings();
-      message = 'All profile data, uploaded resumes, job tracking queues, and search preferences have been fully wiped. Ready for fresh setup!';
+
+      // Wipe API keys from .env & process.env so user can start fresh from day 1
+      const envPath = path.join(rootDir, '.env');
+      if (fs.existsSync(envPath)) {
+        try {
+          const apiKeysToWipe = [
+            'GEMINI_API_KEY',
+            'OPENAI_API_KEY',
+            'ANTHROPIC_API_KEY',
+            'MISTRAL_API_KEY',
+            'GROQ_API_KEY',
+            'COHERE_API_KEY',
+            'OLLAMA_BASE_URL',
+            'ADZUNA_APP_ID',
+            'ADZUNA_APP_KEY'
+          ];
+          for (const k of apiKeysToWipe) {
+            delete process.env[k];
+          }
+          const envLines = fs.readFileSync(envPath, 'utf8').split('\n');
+          const filteredLines = envLines.filter(line => {
+            const key = line.split('=')[0]?.trim();
+            return !apiKeysToWipe.includes(key);
+          });
+          fs.writeFileSync(envPath, filteredLines.join('\n'), 'utf8');
+        } catch (_) {}
+      }
+
+      message = 'All profile data, uploaded resumes, job tracking queues, settings, and API keys have been fully wiped. Ready for fresh setup!';
     } else {
       return res.status(400).json({ error: `Unknown reset action: ${action}` });
     }

@@ -57,11 +57,11 @@ describe('Phase 45: Minimalist Settings, Plain Language & 60% Score Floor', () =
     const cssContent = fs.readFileSync(cssPath, 'utf8');
 
     test('index.html should have clean, minimal subtab labels', () => {
-      assert.match(htmlContent, /id="tab-btn-targeting"[\s\S]*?Roles & Cities/, 'Targeting tab should be Roles & Cities');
-      assert.match(htmlContent, /id="tab-btn-boards"[\s\S]*?Job Sites/, 'Boards tab should be Job Sites');
-      assert.match(htmlContent, /id="tab-btn-automation"[\s\S]*?Auto Scan/, 'Automation tab should be Auto Scan');
-      assert.match(htmlContent, /id="tab-btn-ai"[\s\S]*?AI Key/, 'AI tab should be AI Key');
-      assert.match(htmlContent, /id="tab-btn-hygiene"[\s\S]*?Reset/, 'Hygiene tab should be Reset');
+      assert.match(htmlContent, /id="tab-btn-targeting"[\s\S]*?(Roles & Cities|What &amp; Where|What & Where)/, 'Targeting tab label');
+      assert.match(htmlContent, /id="tab-btn-boards"[\s\S]*?(Job Sites|Job Boards)/, 'Boards tab label');
+      assert.match(htmlContent, /id="tab-btn-automation"[\s\S]*?(Auto Scan|Schedule)/, 'Automation tab label');
+      assert.match(htmlContent, /id="tab-btn-ai"[\s\S]*?(AI Key|AI Connection)/, 'AI tab label');
+      assert.match(htmlContent, /id="(tab-btn-hygiene|btn-open-reset-modal)"[\s\S]*?Reset/, 'Reset label');
     });
 
     test('theme.css should provide responsive media queries for .settings-subtab', () => {

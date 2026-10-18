@@ -470,4 +470,67 @@ updated: 2026-10-08T17:36:00Z
 - [x] [Plan 45.4: Plain Everyday Language Overhaul Across All Settings & Site Copy](.planning/phases/45/45-PLAN.md)
 - [x] [Plan 45.5: Automated Verification & Responsive Layout Testing](.planning/phases/45/45-PLAN.md)
 
+---
+
+### Phase 46: Segmented Pill Rail Navigation, Clean Slate Sub-Menu & Zero-Friction Autosave UX
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** Replace camouflaged settings sub-menu tabs with a distinct recessed segmented pill rail (Linear/Raycast style) and elevated active pills; arrange score filters in an ascending ladder (`ALL` -> `75%+ Strong` -> `85%+ Top`); provide an in-page Reset sub-menu with 3 clear blast-radius options (Clear Opportunities, Reset Resume & Search while preserving applied applications, and Full Factory Reset with API key wipe); purge redundant manual save and scan buttons in Settings and Profile headers in favor of zero-friction debounced autosave indicators; and provide full ARIA accessibility, arrow-key navigation, and deep-linking URL hash sync.
+
+**Plans:**
+- [x] [Plan 46.1: HTML Structure, Segmented Pill Rail & Header Hierarchy](.planning/phases/46/46-PLAN.md)
+- [x] [Plan 46.2: Dual-Theme Segmented Pill Rail Styling](.planning/phases/46/46-PLAN.md)
+- [x] [Plan 46.3: Client Logic, Keyboard Nav, Deep Linking & Reset Actions](.planning/phases/46/46-PLAN.md)
+- [x] [Plan 46.4: Backend Reset Route Implementation](.planning/phases/46/46-PLAN.md)
+- [x] [Plan 46.5: Verification & Automated Test Suite](.planning/phases/46/46-PLAN.md)
+
+---
+
+### Phase 47: Settings UX Polish, Top Nav Sub-Menus, Responsive Layouts & Setup Wizard AI Key
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** Eliminate the sticky active border bug on the first settings pill and rebrand to professional standard `Job & Location`; expose all 5 settings sub-menus in the top navigation dropdown and mobile drawer for instant 1-click subtab navigation; optimize mobile and tablet viewports for smooth touch interactions; convert Setup Wizard to height-contained flex layout with pinned footer action buttons so buttons never overflow off screen; integrate an AI Engine API key connection step into Setup Wizard so scanning works out of the box; and unify scheduler presets between Wizard and Settings.
+
+**Plans:**
+- [x] [Plan 47.1: Pill Active State Fix, Rebranding & CSS Isolation](.planning/phases/47/47-PLAN.md)
+- [x] [Plan 47.2: Top Navbar Settings Dropdown & Mobile Drawer Sub-Menu Expansion](.planning/phases/47/47-PLAN.md)
+- [x] [Plan 47.3: Setup Wizard Viewport Height Containment & Sticky Footer](.planning/phases/47/47-PLAN.md)
+- [x] [Plan 47.4: Setup Wizard AI Key Step & Scheduler Parity](.planning/phases/47/47-PLAN.md)
+- [x] [Plan 47.5: Mobile & Tablet Settings Page UX Polish & Verification](.planning/phases/47/47-PLAN.md)
+
+---
+
+### Phase 48: Setup Wizard AI-First Flow Reordering & Dynamic Resume Role Extraction
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** Reorder the Setup Wizard into an AI-First onboarding sequence (Step 1: AI Engine Connection -> Step 2: Resume Baseline Upload -> Step 3: Target Roles & Locations -> Step 4: Scan Schedule -> Step 5: Review & Start Finding Jobs) so that when candidates upload their resume, their connected AI model directly parses their experience with real multimodal intelligence. Remove synthetic canned role archetypes from market role discovery to reflect authentic work history without generic filler.
+
+**Plans:**
+- [x] [Plan 48.1: Setup Wizard HTML Reordering (AI-First 5-Step Architecture)](.planning/phases/48/48-PLAN.md)
+- [x] [Plan 48.2: Setup Wizard Client Logic & State Synchronization](.planning/phases/48/48-PLAN.md)
+- [x] [Plan 48.3: Authentic Resume Role Extraction & Purge of Canned Archetypes](.planning/phases/48/48-PLAN.md)
+- [x] [Plan 48.4: Verification & Automated Test Suite](.planning/phases/48/48-PLAN.md)
+
+---
+
+### Phase 49: Opportunity & Application Sorting by Scanned Time & Scan Insights Execution Timestamps
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** Add "Scanned Time" (newest first) sorting option to both Opportunities and My Applications sorting dropdowns, backed by end-to-end database persistence in SQLite and pipeline scoring. Add dedicated Scan Start Time, Scan End Time, and Duration execution metrics to the Scan Insights & Logs modal backed by `/api/pipeline/status`.
+
+**Plans:**
+- [x] [Plan 49.1: Scanned Time Sorting in Opportunities & My Applications UI & Logic](.planning/phases/49/49-PLAN.md)
+- [x] [Plan 49.2: Backend Persistence & Route Synchronization for Scanned Timestamps](.planning/phases/49/49-PLAN.md)
+- [x] [Plan 49.3: Scan Insights & Logs Scan Start Time, End Time & Duration Display](.planning/phases/49/49-PLAN.md)
+- [x] [Plan 49.4: Automated Test Suite & Regression Verification](.planning/phases/49/49-PLAN.md)
+
+
+---
+
+### Phase 50: Scan Yield Funnel Diagnostics & Strict Role-Relevance Precision
+**Status:** ⏳ Planned (Milestone v1.2)
+**Objective:** Explain per-gate why listings are dropped (2795 examined -> 16 qualified), eliminate off-role qualifiers (power engineer, data administrator, data engineer, financial data analyst) with a phrase-aware relevance engine, calibrate thin-posting scoring, and fix ingestion hygiene (HTML entities, reposts).
+
+**Plans:**
+- [ ] [Plan 50.1: Per-Gate Funnel Diagnostics](.planning/phases/50/50-PLAN.md)
+- [ ] [Plan 50.2: Phrase-Aware Role Relevance Engine](.planning/phases/50/50-PLAN.md)
+- [ ] [Plan 50.3: Scoring Calibration & LLM Coverage](.planning/phases/50/50-PLAN.md)
+- [ ] [Plan 50.4: Ingestion Hygiene](.planning/phases/50/50-PLAN.md)
+- [ ] [Plan 50.5: Tests & Regression](.planning/phases/50/50-PLAN.md)
 

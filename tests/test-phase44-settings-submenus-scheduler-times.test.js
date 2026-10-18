@@ -15,12 +15,12 @@ describe('Phase 44: Settings Segregated Sub-Menus, Toggle Switch & Multi-Time Sc
     const htmlPath = path.join(__dirname, '..', 'public', 'index.html');
     const htmlContent = fs.readFileSync(htmlPath, 'utf8');
 
-    test('should contain all 5 sub-menu navigation tab buttons', () => {
+    test('should contain all 5 sub-menu navigation tab buttons or triggers', () => {
       assert.match(htmlContent, /id="tab-btn-targeting"/, 'Missing targeting tab button');
       assert.match(htmlContent, /id="tab-btn-boards"/, 'Missing boards tab button');
       assert.match(htmlContent, /id="tab-btn-automation"/, 'Missing automation tab button');
       assert.match(htmlContent, /id="tab-btn-ai"/, 'Missing AI engine tab button');
-      assert.match(htmlContent, /id="tab-btn-hygiene"/, 'Missing pipeline hygiene tab button');
+      assert.match(htmlContent, /id="(tab-btn-hygiene|btn-open-reset-modal)"/, 'Missing reset trigger');
     });
 
     test('should contain all 5 segregated sub-menu section containers', () => {

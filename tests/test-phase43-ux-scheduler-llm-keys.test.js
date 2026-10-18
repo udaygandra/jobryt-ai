@@ -32,25 +32,22 @@ test('Phase 43 - Score Threshold Locking to 60 Floor', async (t) => {
 });
 
 test('Phase 43 - Opportunities & Applied Filter Tabs Synchronization', async (t) => {
-  await t.test('verifies Opportunities has ALL, 85%+ Top, 75%+ Strong, 60%+ Qualified', () => {
+  await t.test('verifies Opportunities has ALL, 75%+ Strong, 85%+ Top', () => {
     const htmlPath = path.join(__dirname, '..', 'public', 'index.html');
     const content = fs.readFileSync(htmlPath, 'utf8');
 
     assert.ok(content.includes('onclick="setScoreFilter(\'all\')" data-score="all"'));
-    assert.ok(content.includes('onclick="setScoreFilter(85)" data-score="85"'));
     assert.ok(content.includes('onclick="setScoreFilter(75)" data-score="75"'));
-    assert.ok(content.includes('onclick="setScoreFilter(60)" data-score="60"'));
-    assert.ok(content.includes('60%+ Qualified'));
+    assert.ok(content.includes('onclick="setScoreFilter(85)" data-score="85"'));
   });
 
-  await t.test('verifies Applied has ALL, 85%+ Top, 75%+ Strong, 60%+ Qualified', () => {
+  await t.test('verifies Applied has ALL, 75%+ Strong, 85%+ Top', () => {
     const htmlPath = path.join(__dirname, '..', 'public', 'index.html');
     const content = fs.readFileSync(htmlPath, 'utf8');
 
     assert.ok(content.includes('onclick="setAppliedScoreFilter(\'all\')" data-applied-score="all"'));
-    assert.ok(content.includes('onclick="setAppliedScoreFilter(85)" data-applied-score="85"'));
     assert.ok(content.includes('onclick="setAppliedScoreFilter(75)" data-applied-score="75"'));
-    assert.ok(content.includes('onclick="setAppliedScoreFilter(60)" data-applied-score="60"'));
+    assert.ok(content.includes('onclick="setAppliedScoreFilter(85)" data-applied-score="85"'));
   });
 });
 

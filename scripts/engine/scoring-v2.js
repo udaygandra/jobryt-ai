@@ -42,7 +42,7 @@ function locationGate(job = {}, profile = {}, settings = {}) {
       ? Number(settings.target_radius)
       : ((profile && profile.commute_radius_km !== undefined)
         ? Number(profile.commute_radius_km)
-        : ((profile && profile.target_radius !== undefined) ? Number(profile.target_radius) : 25)));
+        : ((profile && profile.target_radius !== undefined) ? Number(profile.target_radius) : 50)));
 
   const mode = classifyWorkMode(jobTitle, jobLoc, jobDesc, { sourceRemote: job.remote === true });
   const isRemote = mode === 'remote';
