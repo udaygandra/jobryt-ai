@@ -334,7 +334,7 @@ Guarded Title: {{GUARDED_TITLE}} | Years: {{YEARS_EXPERIENCE}}
 <job_posting>Title: {{JOB_TITLE}} | Company: {{COMPANY}}
 {{JOB_DESCRIPTION}}</job_posting>
 
-Return ONLY JSON: {"tailored_role_title": "{{GUARDED_TITLE}}", "tailored_summary": "...", "core_competencies": [], "categorized_skills": {}, "tailored_experience": [], "cover_letter": "...", "unmatched_requirements": [], "suggested_skills_to_confirm": [], "metric_questions": []}`;
+Return ONLY JSON: {"fit_level": "strong", "fit_note": "Core requirements evidenced", "tailored_role_title": "{{GUARDED_TITLE}}", "headline_keywords": [], "tailored_summary": "...", "core_competencies": [], "categorized_skills": {}, "tailored_experience": [], "cover_letter": "...", "unmatched_requirements": [], "suggested_skills_to_confirm": [], "metric_questions": []}`;
 
   return loadPrompt('resume-tailoring.txt', {
     PROFILE_JSON: profileJsonStr,

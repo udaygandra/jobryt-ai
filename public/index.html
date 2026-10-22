@@ -3070,6 +3070,7 @@
               <h3 class="font-bold text-[#E8E6E1] text-base tracking-tight" id="pkg-modal-title">Tailored Package Ready!</h3>
               <span id="pkg-modal-score-badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">88% Match</span>
               <span id="pkg-modal-ats-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">92% ATS Fit</span>
+              <span id="pkg-modal-fit-level-badge" class="hidden px-2 py-0.5 rounded-full text-[11px] font-bold"></span>
             </div>
             <p class="text-xs text-[#9AA0A6] truncate" id="pkg-modal-subtitle">Target Role • Employer</p>
           </div>
@@ -3150,6 +3151,11 @@
                 Why You Fit This Role
               </span>
               <span class="text-[11px] text-[#9AA0A6]">Verified Evidence</span>
+            </div>
+
+            <!-- Fit Note Alert if present -->
+            <div id="pkg-modal-fit-note-box" class="hidden p-2.5 rounded bg-blue-500/10 border border-blue-500/20 text-xs text-blue-200">
+              <span id="pkg-modal-fit-note-text"></span>
             </div>
 
             <!-- Key Matching Strengths List -->

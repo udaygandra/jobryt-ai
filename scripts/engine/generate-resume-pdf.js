@@ -10,6 +10,7 @@ function buildFullDepthResumePdf({
   coreCompetencies = [],
   categorizedSkills,
   tailoredExperience,
+  headlineKeywords = [],
   outputPath
 }) {
   return new Promise((resolve, reject) => {
@@ -47,11 +48,17 @@ function buildFullDepthResumePdf({
     const candidateProfession = (targetRole && targetRole !== 'Target Role')
       ? targetRole
       : ((profile.target_titles && profile.target_titles[0]) || profile.profession || 'Professional');
+
+    let headerTitle = candidateProfession.toUpperCase();
+    if (Array.isArray(headlineKeywords) && headlineKeywords.length > 0) {
+      headerTitle += '   |   ' + headlineKeywords.slice(0, 3).map(k => String(k).toUpperCase()).join('   |   ');
+    }
+
     doc.font('Helvetica-Bold')
-       .fontSize(10.5)
+       .fontSize(10)
        .fillColor(primaryColor)
        .moveDown(0.15)
-       .text(candidateProfession.toUpperCase(), { align: 'center', characterSpacing: 1.2 });
+       .text(headerTitle, { align: 'center', characterSpacing: 1.1 });
 
     // Contact Information
     const contact = profile.contact || {};
@@ -180,14 +187,17 @@ function buildFullDepthResumePdf({
       // Strictly lock role title and company to candidate's verified profile experience
       const origExp = (profile.experience && profile.experience[expIdx]) || {};
       const verifiedRole = exp.role || origExp.role || 'Role';
+      const roleDescriptor = exp.role_descriptor || origExp.role_descriptor || null;
       const verifiedCompany = exp.company || origExp.company || 'Company';
       const verifiedDates = origExp.dates || exp.dates || '';
+
+      const roleDisplay = roleDescriptor ? `${verifiedRole} (${roleDescriptor})` : verifiedRole;
 
       // Role and Dates header line
       doc.font('Helvetica-Bold')
          .fontSize(9.5)
          .fillColor(darkColor)
-         .text(verifiedRole, { continued: true })
+         .text(roleDisplay, { continued: true })
          .font('Helvetica-Bold')
          .fillColor(primaryColor)
          .text(` — ${verifiedCompany}`, { continued: true })
@@ -199,7 +209,9 @@ function buildFullDepthResumePdf({
 
       const bullets = exp.bullets || [];
       for (const bullet of bullets) {
-        const cleanBullet = bullet.replace(/\*\*(.*?)\*\*/g, '$1').trim();
+        const rawBullet = typeof bullet === 'object' && bullet !== null ? (bullet.text || '') : String(bullet || '');
+        const cleanBullet = rawBullet.replace(/\*\*(.*?)\*\*/g, '$1').trim();
+        if (!cleanBullet) continue;
         doc.font('Helvetica')
            .fontSize(8.5)
            .fillColor(darkColor)

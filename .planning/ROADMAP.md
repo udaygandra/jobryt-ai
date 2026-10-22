@@ -734,6 +734,18 @@ updated: 2026-10-08T17:36:00Z
 - [x] [Plan 68.4: Automated Testing & Browser Verification](.planning/phases/68/68-PLAN.md)
 ---
 
+### Phase 69: Universal Multi-Career Prompt Calibration, Bullet Source-Ref Engine & Strict Truth Invariants
+**Status:** ✅ Completed (2026-10-21)
+**Objective:** (1) Implement universal, multi-career production prompt in `prompts/resume-tailoring.txt` with generic placeholders (`{{role}}`, `{{seniority}}`, `{{country}}`, `{{specialty}}`) and multi-industry examples (Healthcare, Engineering, Finance, Operations, Tech), Fit Assessment (`fit_level`, `fit_note`), provenance-tracked structured bullets (`source_refs`), locked employment facts with `role_descriptor`, verbatim skill qualifiers, and anti-boilerplate rules. (2) Calibrate `tailor-engine.js` to eliminate all hardcoded tech/data fallbacks, normalize structured object bullets and legacy string arrays, preserve provenance, scrub accidental employer mentions from resumes, and record fit level telemetry. (3) Upgrade PDF and Word (.docx) resume generators to safely render structured bullets, role descriptors, and headline keywords. (4) Expose fit level and note telemetry in UI modal. (5) Build multi-domain automated test suite and regression verification.
+
+**Plans:**
+- [x] [Plan 69.1: Multi-Domain Prompt Specification Integration & Invariant Enforcement](.planning/phases/69/69-PLAN.md)
+- [x] [Plan 69.2: Domain-Agnostic Tailoring Engine & Provenance Pipeline](.planning/phases/69/69-PLAN.md)
+- [x] [Plan 69.3: Document Generators Structured Bullet & Role Descriptor Rendering](.planning/phases/69/69-PLAN.md)
+- [x] [Plan 69.4: UI Fit Level & Telemetry Hydration](.planning/phases/69/69-PLAN.md)
+- [x] [Plan 69.5: Multi-Domain Automated Testing Suite & Regression Verification](.planning/phases/69/69-PLAN.md)
+---
+
 
 
 

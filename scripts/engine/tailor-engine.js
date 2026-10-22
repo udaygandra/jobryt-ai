@@ -310,6 +310,7 @@ function buildIntelligentTailoredExperience(rawExperience = [], jdText = '', tar
     return {
       source_id: exp.id || null,
       role: exp.role || 'Role',
+      role_descriptor: exp.role_descriptor || null,
       company: exp.company || 'Company',
       location: exp.location || '',
       dates: exp.dates || '',
@@ -339,8 +340,8 @@ async function tailorJobApplication(jobArg, profileArg, customTone = 'Profession
   profile = profile || {};
   job = job || {};
 
-  const targetRole = job.tailored_title || job.title || (profile.target_titles && profile.target_titles[0]) || 'Target Role';
-  const company = job.company || job.company_name || 'Target Company';
+  const targetRole = (jobArg && jobArg.targetRole) || job.tailored_title || job.title || (profile.target_titles && profile.target_titles[0]) || 'Target Role';
+  const company = (jobArg && jobArg.company) || job.company || job.company_name || 'Target Company';
   const candidateProfession = (profile.target_titles && profile.target_titles[0]) || profile.profession || 'Professional';
   const candidateName = profile.name || 'Candidate';
   const jd = job.description || '';
@@ -490,6 +491,9 @@ async function tailorJobApplication(jobArg, profileArg, customTone = 'Profession
   let unmatchedRequirements = [];
   let suggestedSkillsToConfirm = [];
   let metricQuestions = [];
+  let fitLevel = 'strong';
+  let fitNote = '';
+  let headlineKeywords = [];
 
   const guardedRoleTitle = resolveGuardedRoleTitle(targetRole, profile);
   const yearsExpRaw = profile.years_of_experience || (profile.experience ? profile.experience.length * 2 : 5);
@@ -533,6 +537,12 @@ async function tailorJobApplication(jobArg, profileArg, customTone = 'Profession
       if (parsed.ats_keyword_fit) atsFit = parseInt(parsed.ats_keyword_fit, 10) || 88;
       if (Array.isArray(parsed.key_matching_strengths)) keyMatchingStrengths = parsed.key_matching_strengths;
       if (Array.isArray(parsed.interview_talking_points)) interviewTalkingPoints = parsed.interview_talking_points;
+
+      if (parsed.fit_level) fitLevel = String(parsed.fit_level).toLowerCase().trim();
+      if (parsed.fit_note) fitNote = String(parsed.fit_note).trim();
+      if (Array.isArray(parsed.headline_keywords)) {
+        headlineKeywords = parsed.headline_keywords.map(s => String(s).trim()).filter(Boolean);
+      }
 
       if (Array.isArray(parsed.core_competencies)) {
         coreCompetencies = parsed.core_competencies.map(s => String(s).trim()).filter(Boolean);
@@ -590,15 +600,40 @@ async function tailorJobApplication(jobArg, profileArg, customTone = 'Profession
           ) || parsed.tailored_experience[i];
 
           const rawDate = m.dates || m.period || (matched && (matched.dates || matched.period)) || '';
+
+          let normalizedBullets = [];
+          if (matched && Array.isArray(matched.bullets) && matched.bullets.length > 0) {
+            normalizedBullets = matched.bullets.map((b, bIdx) => {
+              if (typeof b === 'object' && b !== null && b.text) {
+                return {
+                  text: String(b.text).trim(),
+                  source_refs: Array.isArray(b.source_refs) ? b.source_refs : [bIdx]
+                };
+              }
+              if (typeof b === 'string' && b.trim().length > 10) {
+                return {
+                  text: b.trim(),
+                  source_refs: [bIdx]
+                };
+              }
+              return null;
+            }).filter(Boolean);
+          }
+          if (normalizedBullets.length === 0 && Array.isArray(m.bullets)) {
+            normalizedBullets = m.bullets.map((b, bIdx) => ({
+              text: String(b).trim(),
+              source_refs: [bIdx]
+            }));
+          }
+
           sanitized.push({
             source_id: m.id || null,
             role: m.role || 'Specialist',
+            role_descriptor: m.role_descriptor || (matched && matched.role_descriptor) || null,
             company: m.company || 'Organization',
             location: m.location || (matched && matched.location) || '',
             dates: normalizeAtsDateRange(m.dates || m.period || rawDate),
-            bullets: (matched && Array.isArray(matched.bullets) && matched.bullets.length > 0)
-              ? matched.bullets.filter(b => typeof b === 'string' && b.trim().length > 10)
-              : m.bullets || []
+            bullets: normalizedBullets
           });
         }
         if (sanitized.length > 0) tailoredExperience = sanitized;
@@ -613,26 +648,41 @@ async function tailorJobApplication(jobArg, profileArg, customTone = 'Profession
     tailoredRoleTitle = resolveGuardedRoleTitle(targetRole, profile);
   }
 
+  // Helper for Rule 8: The prospective employer's name never appears in resume sections
+  const scrubCompany = (str) => {
+    if (!str || !company || typeof str !== 'string') return str;
+    const cleanComp = company.trim();
+    if (cleanComp.length < 3) return str;
+    const escaped = cleanComp.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return str
+      .replace(new RegExp(`\\b(?:for teams at|at|with|across teams at|within)\\s+${escaped}\\b`, 'gi'), 'across operational teams')
+      .replace(new RegExp(`\\b${escaped}\\b`, 'gi'), 'target organization');
+  };
+
   if (!tailoredSummary) {
     const yearsExp = profile.years_of_experience || (profile.experience ? profile.experience.length * 2 : 5);
     const coreSkills = (profile.skills || []).slice(0, 5).join(', ');
-    tailoredSummary = `${candidateProfession} with around ${yearsExp} years of hands-on experience building and maintaining data solutions, dimensional models, and analytics reporting. Direct technical background with ${coreSkills} focused on data quality, reliable pipeline execution, and clear decision-support tools for teams at ${company}.`;
+    tailoredSummary = `${candidateProfession} with around ${yearsExp} years of hands-on experience delivering verified outcomes, streamlining operations, and applying domain best practices. Practical expertise across ${coreSkills || 'core industry competencies'}, focused on quality execution, cross-functional collaboration, and measurable results.`;
+  } else {
+    tailoredSummary = scrubCompany(tailoredSummary);
   }
 
   if (!coverLetter) {
     const exp = (profile.experience && profile.experience[0]) || {};
-    const b1 = (exp.bullets && exp.bullets[0]) || 'Built and validated core data pipelines to support operational reporting.';
-    const b2 = (exp.bullets && exp.bullets[1]) || 'Collaborated with cross-functional stakeholders to deliver clean, production-ready analytics.';
+    const b1Obj = exp.bullets && exp.bullets[0];
+    const b1 = typeof b1Obj === 'object' && b1Obj !== null ? (b1Obj.text || '') : (b1Obj || 'Delivered key operational initiatives to support organizational objectives.');
+    const b2Obj = exp.bullets && exp.bullets[1];
+    const b2 = typeof b2Obj === 'object' && b2Obj !== null ? (b2Obj.text || '') : (b2Obj || 'Collaborated with cross-functional stakeholders to ensure reliable, high-standard execution.');
     const prevRole = exp.role || candidateProfession;
     const prevComp = exp.company || 'previous organizations';
 
     coverLetter = `Dear Hiring Manager,
 
-I am writing to express my strong interest in the ${tailoredRoleTitle} position at ${company}. With my background as a ${candidateProfession} delivering data solutions across banking, healthcare, and energy trading environments, I focus on building reliable data pipelines, designing clean analytical models, and delivering clear reporting that teams can depend on.
+I am writing to express my strong interest in the ${tailoredRoleTitle} position at ${company}. With my background as a ${candidateProfession} delivering proven results across collaborative environments, I focus on executing high-quality work, solving operational challenges, and collaborating across teams to achieve key organizational goals.
 
-In my recent work at ${prevComp}, I ${b1.charAt(0).toLowerCase() + b1.slice(1)} Additionally, I ${b2.charAt(0).toLowerCase() + b2.slice(1)} My technical competencies in ${(profile.skills || []).slice(0, 4).join(', ')} map directly to the day-to-day requirements for this role.
+In my recent work at ${prevComp}, I ${b1.charAt(0).toLowerCase() + b1.slice(1)} Additionally, I ${b2.charAt(0).toLowerCase() + b2.slice(1)} My professional competencies in ${(profile.skills || []).slice(0, 4).join(', ') || 'essential domain practices'} map directly to the day-to-day requirements for this role.
 
-I would welcome the opportunity to discuss how my hands-on background and technical focus fit the goals of ${company}. Thank you for your time and consideration.
+I would welcome the opportunity to discuss how my background and practical experience align with the goals of ${company}. Thank you for your time and consideration.
 
 Sincerely,
 ${candidateName}`;
@@ -640,16 +690,16 @@ ${candidateName}`;
 
   if (!keyMatchingStrengths || keyMatchingStrengths.length === 0) {
     keyMatchingStrengths = [
-      `Hands-on expertise in ${(profile.skills || []).slice(0, 3).join(', ')} directly aligned with ${tailoredRoleTitle} requirements`,
-      `Practical experience delivering dimensional models, automated checks, and production reporting for teams at ${company}`,
-      `Grounded technical problem-solver with a strong focus on data quality, clear documentation, and steady team execution`
+      `Hands-on expertise in ${(profile.skills || []).slice(0, 3).join(', ') || 'core competencies'} directly aligned with ${tailoredRoleTitle} requirements`,
+      `Practical track record delivering verified results, quality assurance, and operational execution`,
+      `Grounded professional problem-solver with a strong focus on standards adherence, clear communication, and steady team execution`
     ];
   }
 
   if (!interviewTalkingPoints || interviewTalkingPoints.length === 0) {
     interviewTalkingPoints = [
-      `How hands-on experience with ${(profile.skills || []).slice(0, 2).join(' and ')} translates to immediate technical output for ${tailoredRoleTitle}`,
-      `Practical approaches to resolving data quality gaps, pipeline latency, and reporting requirements for ${company}`
+      `How hands-on experience with ${(profile.skills || []).slice(0, 2).join(' and ') || 'primary domain skills'} translates to immediate output for ${tailoredRoleTitle}`,
+      `Practical approaches to resolving operational bottlenecks, maintaining quality standards, and exceeding team goals`
     ];
   }
 
@@ -674,6 +724,21 @@ ${candidateName}`;
     tailoredExperience = buildIntelligentTailoredExperience(profile.experience || [], jd, tailoredRoleTitle);
   }
 
+  // Enforce Rule 8: prospective employer name scrubbed from experience bullets
+  if (Array.isArray(tailoredExperience)) {
+    tailoredExperience.forEach(exp => {
+      if (Array.isArray(exp.bullets)) {
+        exp.bullets.forEach(b => {
+          if (typeof b === 'object' && b !== null && b.text) {
+            b.text = scrubCompany(b.text);
+          } else if (typeof b === 'string') {
+            b = scrubCompany(b);
+          }
+        });
+      }
+    });
+  }
+
   // ── Step 3: Generate the PDF & Word (.docx) Resumes ────────────────────────
   const safeCandidate = candidateName.replace(/[^a-zA-Z0-9]/g, '_');
   const safeCompany = company.replace(/[^a-zA-Z0-9]/g, '_');
@@ -693,6 +758,7 @@ ${candidateName}`;
     categorizedSkills,
     coreCompetencies,
     tailoredExperience,
+    headlineKeywords,
     outputPath: pdfPath
   });
 
@@ -705,6 +771,7 @@ ${candidateName}`;
       categorizedSkills,
       coreCompetencies,
       tailoredExperience,
+      headlineKeywords,
       outputPath: docxPath
     });
   } catch (docxErr) {
@@ -720,6 +787,9 @@ ${candidateName}`;
     tailored_role_title: tailoredRoleTitle,
     company,
     candidateName,
+    fit_level: fitLevel,
+    fit_note: fitNote,
+    headline_keywords: headlineKeywords,
     tailored_summary: tailoredSummary,
     ats_keyword_fit: atsFit,
     key_matching_strengths: keyMatchingStrengths,
@@ -764,6 +834,9 @@ ${candidateName}`;
     source: job.source || 'Manual',
     match_score: parseInt(job.score || job.match_score || 85, 10),
     ats_keyword_fit: atsFit,
+    fit_level: fitLevel,
+    fit_note: fitNote,
+    headline_keywords: headlineKeywords,
     tailored_summary: tailoredSummary,
     categorized_skills: categorizedSkills,
     core_competencies: coreCompetencies,

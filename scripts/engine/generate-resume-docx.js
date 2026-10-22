@@ -71,12 +71,17 @@ async function buildFullDepthResumeDocx({
   categorizedSkills = null,
   coreCompetencies = [],
   tailoredExperience = [],
+  headlineKeywords = [],
   outputPath
 }) {
   const candidateName = (profile.name || 'Candidate').toUpperCase();
-  const candidateRole = (targetRole && targetRole !== 'Target Role')
+  let candidateRole = (targetRole && targetRole !== 'Target Role')
     ? targetRole.toUpperCase()
     : ((profile.target_titles && profile.target_titles[0]) || profile.profession || 'PROFESSIONAL').toUpperCase();
+
+  if (Array.isArray(headlineKeywords) && headlineKeywords.length > 0) {
+    candidateRole += '   |   ' + headlineKeywords.slice(0, 3).map(k => String(k).toUpperCase()).join('   |   ');
+  }
 
   // Contact line
   const contact = profile.contact || {};
@@ -239,9 +244,12 @@ async function buildFullDepthResumeDocx({
     experiences.forEach((exp, expIdx) => {
       const origExp = (profile.experience && profile.experience[expIdx]) || {};
       const verifiedRole = exp.role || origExp.role || 'Role';
+      const roleDescriptor = exp.role_descriptor || origExp.role_descriptor || null;
       const verifiedCompany = exp.company || origExp.company || 'Company';
       const rawDates = origExp.dates || exp.dates || '';
       const verifiedDates = normalizeAtsDateRange(rawDates);
+
+      const roleDisplay = roleDescriptor ? `${verifiedRole} (${roleDescriptor})` : verifiedRole;
 
       // Role, Company, Dates Header line
       paragraphs.push(
@@ -249,7 +257,7 @@ async function buildFullDepthResumeDocx({
           spacing: { before: expIdx === 0 ? 60 : 140, after: 40 },
           children: [
             new TextRun({
-              text: verifiedRole,
+              text: roleDisplay,
               bold: true,
               size: 20, // 10pt
               color: '0F172A',
@@ -275,7 +283,9 @@ async function buildFullDepthResumeDocx({
       // Bullets
       const bullets = exp.bullets || [];
       bullets.forEach(bullet => {
-        const cleanBullet = bullet.replace(/\*\*(.*?)\*\*/g, '$1').trim();
+        const rawBullet = typeof bullet === 'object' && bullet !== null ? (bullet.text || '') : String(bullet || '');
+        const cleanBullet = rawBullet.replace(/\*\*(.*?)\*\*/g, '$1').trim();
+        if (!cleanBullet) return;
         paragraphs.push(
           new Paragraph({
             bullet: { level: 0 },

@@ -1599,10 +1599,31 @@ function showApplicationPrompt(appliedJob, opts = {}) {
   // 1. Populate Header Badges
   const scoreBadge = document.getElementById('pkg-modal-score-badge');
   const atsBadge = document.getElementById('pkg-modal-ats-badge');
+  const fitLevelBadge = document.getElementById('pkg-modal-fit-level-badge');
   const matchScore = appliedJob.match_score || appliedJob.score || 85;
   const atsScore = appliedJob.ats_keyword_fit || 90;
   if (scoreBadge) scoreBadge.textContent = `${matchScore}% Match`;
   if (atsBadge) atsBadge.textContent = `${atsScore}% ATS Fit`;
+
+  if (fitLevelBadge) {
+    const rawFit = appliedJob.fit_level ? String(appliedJob.fit_level).toLowerCase().trim() : '';
+    if (rawFit) {
+      fitLevelBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold border ';
+      if (rawFit === 'strong') {
+        fitLevelBadge.textContent = 'Strong Fit';
+        fitLevelBadge.className += 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+      } else if (rawFit === 'moderate') {
+        fitLevelBadge.textContent = 'Moderate Fit';
+        fitLevelBadge.className += 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+      } else {
+        fitLevelBadge.textContent = 'Low Fit';
+        fitLevelBadge.className += 'bg-orange-500/15 text-orange-300 border-orange-500/30';
+      }
+      fitLevelBadge.classList.remove('hidden');
+    } else {
+      fitLevelBadge.classList.add('hidden');
+    }
+  }
 
   // 2. Populate Cover Letter Word Count
   const letterText = appliedJob.cover_letter || '';
@@ -1666,6 +1687,18 @@ function showApplicationPrompt(appliedJob, opts = {}) {
         <span>${escapeHtml(s)}</span>
       </li>
     `).join('');
+  }
+
+  // 3.5. Populate Fit Note if present
+  const fitNoteBox = document.getElementById('pkg-modal-fit-note-box');
+  const fitNoteText = document.getElementById('pkg-modal-fit-note-text');
+  if (fitNoteBox && fitNoteText) {
+    if (appliedJob.fit_note && typeof appliedJob.fit_note === 'string' && appliedJob.fit_note.trim().length > 0) {
+      fitNoteText.textContent = appliedJob.fit_note.trim();
+      fitNoteBox.classList.remove('hidden');
+    } else {
+      fitNoteBox.classList.add('hidden');
+    }
   }
 
   // 4. Populate Fit Summary: Core Competencies Cloud
