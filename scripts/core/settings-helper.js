@@ -26,6 +26,58 @@ function getSystemTimezone() {
   }
 }
 
+/**
+ * Hydrates process.env with API keys saved in settings.json.
+ * Ensures credentials persist even across container restarts or read-only .env environments.
+ */
+function bootHydrateApiKeys() {
+  try {
+    const settingsPath = path.join(__dirname, '..', '..', 'data', 'config', 'settings.json');
+    const settings = readJsonFile(settingsPath, null);
+    if (!settings || !settings.api_keys) return;
+
+    // 1. LLM API Key
+    const llm = settings.api_keys.llm;
+    if (llm && llm.key) {
+      const provider = (llm.provider || 'gemini').toLowerCase();
+      if (provider === 'openai' && !process.env.OPENAI_API_KEY) {
+        process.env.OPENAI_API_KEY = llm.key;
+      } else if ((provider === 'claude' || provider === 'anthropic') && !process.env.ANTHROPIC_API_KEY) {
+        process.env.ANTHROPIC_API_KEY = llm.key;
+      } else if ((provider === 'gemini' || provider === 'google') && !process.env.GEMINI_API_KEY && !process.env.GOOGLE_API_KEY) {
+        process.env.GEMINI_API_KEY = llm.key;
+      } else if (provider === 'groq' && !process.env.GROQ_API_KEY) {
+        process.env.GROQ_API_KEY = llm.key;
+      } else if (provider === 'deepseek' && !process.env.DEEPSEEK_API_KEY) {
+        process.env.DEEPSEEK_API_KEY = llm.key;
+      } else if (provider === 'openrouter' && !process.env.OPENROUTER_API_KEY) {
+        process.env.OPENROUTER_API_KEY = llm.key;
+      }
+    }
+
+    // Direct provider keys
+    if ((settings.api_keys.gemini || settings.api_keys.google) && !process.env.GEMINI_API_KEY && !process.env.GOOGLE_API_KEY) {
+      process.env.GEMINI_API_KEY = settings.api_keys.gemini || settings.api_keys.google;
+    }
+    if (settings.api_keys.openai && !process.env.OPENAI_API_KEY) {
+      process.env.OPENAI_API_KEY = settings.api_keys.openai;
+    }
+    if ((settings.api_keys.claude || settings.api_keys.anthropic) && !process.env.ANTHROPIC_API_KEY) {
+      process.env.ANTHROPIC_API_KEY = settings.api_keys.claude || settings.api_keys.anthropic;
+    }
+    if (settings.api_keys.groq && !process.env.GROQ_API_KEY) {
+      process.env.GROQ_API_KEY = settings.api_keys.groq;
+    }
+    if (settings.api_keys.deepseek && !process.env.DEEPSEEK_API_KEY) {
+      process.env.DEEPSEEK_API_KEY = settings.api_keys.deepseek;
+    }
+    if (settings.api_keys.openrouter && !process.env.OPENROUTER_API_KEY) {
+      process.env.OPENROUTER_API_KEY = settings.api_keys.openrouter;
+    }
+  } catch (_) {}
+}
+bootHydrateApiKeys();
+
 // ── Default Settings ────────────────────────────────────────────────────────
 // These values are used when settings.json is missing or has incomplete data.
 // They define a sensible starting configuration for a new user.
@@ -592,4 +644,5 @@ module.exports = {
   renderSubMenu,
   handleSettingCallback,
   syncProfileToSettings,
+  bootHydrateApiKeys,
 };

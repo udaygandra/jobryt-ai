@@ -491,120 +491,9 @@ function normalizeCategorizedSkills(rawCategorized = [], flatSkills = []) {
   return result;
 }
 
-function extractDocxText(buf) {
-  if (!buf || !Buffer.isBuffer(buf) || buf.length < 30) return '';
-
-  function xmlToText(xml) {
-    if (!xml || typeof xml !== 'string') return '';
-    return xml
-      .replace(/<w:p[^>]*>/g, '\n')
-      .replace(/<w:br[^>]*>/g, '\n')
-      .replace(/<w:tab[^>]*>/g, '\t')
-      .replace(/<w:tr[^>]*>/g, '\n')
-      .replace(/<w:tc[^>]*>/g, '  ')
-      .replace(/<[^>]+>/g, '')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&quot;/g, '"')
-      .replace(/&apos;/g, "'")
-      .replace(/&amp;/g, '&')
-      .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(parseInt(code, 10)))
-      .replace(/[ \t]+/g, ' ')
-      .replace(/\n\s*\n+/g, '\n\n')
-      .trim();
-  }
-
-  try {
-    // 1. Preferred & Standard: Central Directory (EOCD) Scan
-    // Correctly extracts docx entries even when local file headers use streaming/data descriptors (compSize = 0)
-    let eocdOffset = -1;
-    for (let i = buf.length - 22; i >= 0 && i >= buf.length - 65557; i--) {
-      if (buf.readUInt32LE(i) === 0x06054b50) {
-        eocdOffset = i;
-        break;
-      }
-    }
-
-    const xmlParts = [];
-
-    if (eocdOffset !== -1) {
-      const cdOffset = buf.readUInt32LE(eocdOffset + 16);
-      const totalEntries = buf.readUInt16LE(eocdOffset + 10);
-      let offset = cdOffset;
-      const targetXmls = {};
-
-      for (let i = 0; i < totalEntries && offset < eocdOffset; i++) {
-        if (buf.readUInt32LE(offset) !== 0x02014b50) break;
-        const compMethod = buf.readUInt16LE(offset + 10);
-        const compSize = buf.readUInt32LE(offset + 20);
-        const fileNameLen = buf.readUInt16LE(offset + 28);
-        const extraLen = buf.readUInt16LE(offset + 30);
-        const commentLen = buf.readUInt16LE(offset + 32);
-        const localHeaderOffset = buf.readUInt32LE(offset + 42);
-        const fileName = buf.slice(offset + 46, offset + 46 + fileNameLen).toString('utf8');
-
-        if (fileName === 'word/document.xml' || fileName.startsWith('word/header') || fileName.startsWith('word/footer')) {
-          try {
-            const localFileNameLen = buf.readUInt16LE(localHeaderOffset + 26);
-            const localExtraLen = buf.readUInt16LE(localHeaderOffset + 28);
-            const dataStart = localHeaderOffset + 30 + localFileNameLen + localExtraLen;
-            const compData = buf.slice(dataStart, dataStart + compSize);
-            const xml = compMethod === 8 ? zlib.inflateRawSync(compData).toString('utf8') : compData.toString('utf8');
-            targetXmls[fileName] = xml;
-          } catch (e) {
-            console.warn(`[Docx Part Decompress Warning] ${fileName}: ${e.message}`);
-          }
-        }
-        offset += 46 + fileNameLen + extraLen + commentLen;
-      }
-
-      // Concatenate header parts (often contains candidate name/contact), then main body, then footer
-      const headerKeys = Object.keys(targetXmls).filter(k => k.startsWith('word/header')).sort();
-      for (const hk of headerKeys) {
-        const txt = xmlToText(targetXmls[hk]);
-        if (txt) xmlParts.push(txt);
-      }
-      if (targetXmls['word/document.xml']) {
-        const bodyTxt = xmlToText(targetXmls['word/document.xml']);
-        if (bodyTxt) xmlParts.push(bodyTxt);
-      }
-      const footerKeys = Object.keys(targetXmls).filter(k => k.startsWith('word/footer')).sort();
-      for (const fk of footerKeys) {
-        const txt = xmlToText(targetXmls[fk]);
-        if (txt) xmlParts.push(txt);
-      }
-
-      if (xmlParts.length > 0) {
-        return cleanDocxAndMarkdownArtifacts(xmlParts.join('\n\n'));
-      }
-    }
-
-    // 2. Fallback: Local File Header Scan
-    let offset = 0;
-    while (offset < buf.length - 30) {
-      if (buf.readUInt32LE(offset) === 0x04034b50) {
-        const compMethod = buf.readUInt16LE(offset + 8);
-        const compSize = buf.readUInt32LE(offset + 18);
-        const fileNameLen = buf.readUInt16LE(offset + 26);
-        const extraLen = buf.readUInt16LE(offset + 28);
-        const fileName = buf.slice(offset + 30, offset + 30 + fileNameLen).toString('utf8');
-        const dataStart = offset + 30 + fileNameLen + extraLen;
-        if (fileName === 'word/document.xml' && compSize > 0) {
-          const compData = buf.slice(dataStart, dataStart + compSize);
-          const xml = compMethod === 8 ? zlib.inflateRawSync(compData).toString('utf8') : compData.toString('utf8');
-          const bodyTxt = xmlToText(xml);
-          if (bodyTxt) return cleanDocxAndMarkdownArtifacts(bodyTxt);
-        }
-        offset = dataStart + Math.max(1, compSize);
-      } else {
-        offset++;
-      }
-    }
-  } catch (e) {
-    console.warn('[Docx Extraction Warning]', e.message);
-  }
-
-  return '';
+async function extractDocxText(buf) {
+  const { extractDocxText: extractDocx } = require('./local-resume-extractor');
+  return await extractDocx(buf);
 }
 
 // ── Step 2: Profile Normalization & Core Parsing Logic ──────────────────────
@@ -972,7 +861,7 @@ async function parseResume(inputFilePath, options = {}) {
         console.warn('PDF text extraction error:', e.message);
       }
     } else if (ext === '.docx') {
-      resumeText = extractDocxText(fileBuf);
+      resumeText = await extractDocxText(fileBuf);
     } else {
       resumeText = fileBuf.toString('utf8');
     }
@@ -1015,7 +904,7 @@ async function parseResume(inputFilePath, options = {}) {
         generationConfig: { response_mime_type: 'application/json' }
       };
     } else if (ext === '.docx') {
-      const extractedText = extractDocxText(fileBuf);
+      const extractedText = await extractDocxText(fileBuf);
       if (!extractedText || extractedText.trim().length === 0) {
         throw new Error('Unable to extract readable text from DOCX document. Please ensure the document contains text and is not password-protected, or convert to PDF.');
       }
@@ -1257,5 +1146,6 @@ module.exports = {
   cleanDocxAndMarkdownArtifacts,
   filterSkillsByPrimaryProfession,
   extractProfessionKeywords,
-  isSkillRelevant
+  isSkillRelevant,
+  extractDocxText
 };

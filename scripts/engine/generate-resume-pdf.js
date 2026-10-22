@@ -7,6 +7,7 @@ function buildFullDepthResumePdf({
   targetRole,
   companyName,
   tailoredSummary,
+  coreCompetencies = [],
   categorizedSkills,
   tailoredExperience,
   outputPath
@@ -42,8 +43,10 @@ function buildFullDepthResumePdf({
        .fillColor(darkColor)
        .text(candidateName.toUpperCase(), { align: 'center', characterSpacing: 1 });
 
-    // Lock candidate header profession to their authentic verified target title from profile
-    const candidateProfession = (profile.target_titles && profile.target_titles[0]) || profile.profession || 'Professional';
+    // Render adaptive target role for hiring manager impact, falling back to profile profession
+    const candidateProfession = (targetRole && targetRole !== 'Target Role')
+      ? targetRole
+      : ((profile.target_titles && profile.target_titles[0]) || profile.profession || 'Professional');
     doc.font('Helvetica-Bold')
        .fontSize(10.5)
        .fillColor(primaryColor)
@@ -94,6 +97,17 @@ function buildFullDepthResumePdf({
 
     // 3. CORE COMPETENCIES & SKILLS
     addSectionHeader('Core Competencies & Skills');
+
+    if (Array.isArray(coreCompetencies) && coreCompetencies.length > 0) {
+      doc.font('Helvetica-Bold')
+         .fontSize(8.5)
+         .fillColor(primaryColor)
+         .text('Key Focus: ', { continued: true })
+         .font('Helvetica')
+         .fillColor(darkColor)
+         .text(coreCompetencies.join(' • '))
+         .moveDown(0.2);
+    }
 
     function parseSkillGroups(input, fallbackSkills = []) {
       const groups = {};

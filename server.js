@@ -102,7 +102,19 @@ app.get('/api/status', (req, res) => {
       modelInfo = getActiveModelInfo();
     } catch (_) {}
 
-    const hasGeminiKey = Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY);
+    const hasAnyAiKey = Boolean(
+      process.env.GEMINI_API_KEY ||
+      process.env.GOOGLE_API_KEY ||
+      process.env.OPENAI_API_KEY ||
+      process.env.ANTHROPIC_API_KEY ||
+      process.env.GROQ_API_KEY ||
+      process.env.DEEPSEEK_API_KEY ||
+      process.env.OPENROUTER_API_KEY ||
+      settings.api_keys?.llm?.key ||
+      settings.api_keys?.gemini ||
+      settings.api_keys?.openai ||
+      settings.api_keys?.claude
+    );
 
     res.json({
       status: 'operational',
@@ -128,7 +140,7 @@ app.get('/api/status', (req, res) => {
         top_model: modelInfo.top_model,
         revisit_in_seconds: modelInfo.revisit_in_seconds,
         is_cooling_down: modelInfo.is_cooling_down,
-        hasKey: hasGeminiKey,
+        hasKey: hasAnyAiKey,
         callsToday: modelInfo.calls_today,
         rpdLimit: modelInfo.rpd_limit
       },

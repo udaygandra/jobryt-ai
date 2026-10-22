@@ -96,9 +96,30 @@ router.post('/upload-resume', async (req, res) => {
     return res.status(400).json({ error: 'No resume file content provided' });
   }
 
-  const tempName = filename
-    ? `upload-${Date.now()}-${filename.replace(/[^a-zA-Z0-9._-]/g, '_')}`
-    : `upload-${Date.now()}.pdf`;
+  let ext = '';
+  if (filename) {
+    const lastDot = filename.lastIndexOf('.');
+    if (lastDot !== -1) {
+      ext = filename.slice(lastDot).toLowerCase();
+    }
+  }
+
+  // If no extension found on filename, inspect fileBase64 magic bytes (PK for docx, %PDF for pdf)
+  if (!ext && fileBase64) {
+    try {
+      const headerBuf = Buffer.from(fileBase64.slice(0, 32), 'base64');
+      if (headerBuf.length >= 4 && headerBuf[0] === 0x50 && headerBuf[1] === 0x4B && headerBuf[2] === 0x03 && headerBuf[3] === 0x04) {
+        ext = '.docx';
+      } else if (headerBuf.length >= 4 && headerBuf.toString('ascii', 0, 4) === '%PDF') {
+        ext = '.pdf';
+      }
+    } catch (_) {}
+  }
+  if (!ext) ext = fileText ? '.txt' : '.pdf';
+
+  const cleanBaseName = filename ? filename.replace(/[^a-zA-Z0-9._-]/g, '_') : `resume${ext}`;
+  const safeName = cleanBaseName.toLowerCase().endsWith(ext) ? cleanBaseName : `${cleanBaseName}${ext}`;
+  const tempName = `upload-${Date.now()}-${safeName}`;
   const tempPath = path.join(profilesDir, tempName);
 
   try {

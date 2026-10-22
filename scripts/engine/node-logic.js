@@ -163,7 +163,94 @@ function toLightweightJobDTO(rawJob, defaultSource = 'unknown') {
 }
 
 // ── 2. Deterministic Filtering ──────────────────────────────────────────────
-function runFreshnessFilter(items, maxHours = null) {
+/**
+ * Calculates effective freshness window in milliseconds with business-hours ceiling.
+ * If user scans at 11:30 PM on Tuesday with 24h setting, the window ceils back to
+ * previous day's business hours (Monday 08:00 AM), covering ~39.5 hours.
+ * Similarly for 36h (Thursday 11:30 PM -> Wednesday 08:00 AM) and weekend bridging
+ * (Monday/Tuesday morning scans bridge across the weekend back to Friday 08:00 AM).
+ */
+function calculateEffectiveFreshnessWindowMs(freshnessHours, now = new Date(), timezone = null) {
+  const hours = parseFloat(freshnessHours);
+  if (isNaN(hours) || hours <= 0) return Infinity;
+
+  const standardWindowMs = hours * 3600 * 1000;
+  const nowMs = (now instanceof Date) ? now.getTime() : new Date(now).getTime();
+  if (isNaN(nowMs)) return standardWindowMs;
+
+  let tz = timezone;
+  if (!tz) {
+    try {
+      tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    } catch (_) {
+      tz = 'UTC';
+    }
+  }
+
+  // Anchor point: standard window start in time
+  const rawStartMs = nowMs - standardWindowMs;
+
+  // Format raw start date in candidate local timezone
+  let parts;
+  try {
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      weekday: 'short',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+      hour12: false
+    });
+    parts = {};
+    for (const p of formatter.formatToParts(new Date(rawStartMs))) {
+      parts[p.type] = p.value;
+    }
+  } catch (_) {
+    return standardWindowMs;
+  }
+
+  const weekdayMap = { 'Sun': 0, 'Mon': 1, 'Tue': 2, 'Wed': 3, 'Thu': 4, 'Fri': 5, 'Sat': 6 };
+  let startWeekday = weekdayMap[parts.weekday] !== undefined ? weekdayMap[parts.weekday] : new Date(rawStartMs).getDay();
+  let localYear = parseInt(parts.year, 10);
+  let localMonth = parseInt(parts.month, 10);
+  let localDay = parseInt(parts.day, 10);
+
+  // If the standard start lands on Saturday (6) or Sunday (0), push back to Friday (5)
+  let daysBackToFriday = 0;
+  if (startWeekday === 0) { // Sunday -> push back 2 days to Friday
+    daysBackToFriday = 2;
+  } else if (startWeekday === 6) { // Saturday -> push back 1 day to Friday
+    daysBackToFriday = 1;
+  }
+
+  let targetDayOffset = daysBackToFriday;
+  const startHour = parseInt(parts.hour, 10);
+  if (daysBackToFriday === 0 && startHour < 8) {
+    // If it started before 8:00 AM on a weekday, step back to previous business day
+    if (startWeekday === 1) { // Monday early morning -> Friday
+      targetDayOffset = 3;
+    } else {
+      targetDayOffset = 1;
+    }
+  }
+
+  function local8amToEpochMs(y, m, d, offsetDays, timeZone) {
+    const dObj = new Date(Date.UTC(y, m - 1, d - offsetDays, 8, 0, 0));
+    const utcFormatted = new Date(dObj.toLocaleString('en-US', { timeZone: 'UTC' }));
+    const tzFormatted = new Date(dObj.toLocaleString('en-US', { timeZone }));
+    const diff = utcFormatted.getTime() - tzFormatted.getTime();
+    return dObj.getTime() + diff;
+  }
+
+  const ceiledStartMs = local8amToEpochMs(localYear, localMonth, localDay, targetDayOffset, tz);
+  const effectiveWindowMs = nowMs - ceiledStartMs;
+  return Math.max(standardWindowMs, effectiveWindowMs);
+}
+
+function runFreshnessFilter(items, maxHours = null, now = new Date(), timezone = null) {
   let limitHours = maxHours;
 
   if (limitHours == null) {
@@ -185,15 +272,15 @@ function runFreshnessFilter(items, maxHours = null) {
     return items;
   }
 
-  const maxAgeMs = limitHours * 60 * 60 * 1000;
-  const nowMs = Date.now();
+  const effectiveWindowMs = calculateEffectiveFreshnessWindowMs(limitHours, now, timezone);
+  const nowMs = (now instanceof Date) ? now.getTime() : new Date(now).getTime();
 
   return items.filter(item => {
     const job = item.json || item;
     if (!job.created) return true;
     try {
       const createdMs = new Date(job.created).getTime();
-      return isNaN(createdMs) || (nowMs - createdMs) <= maxAgeMs;
+      return isNaN(createdMs) || (nowMs - createdMs) <= effectiveWindowMs;
     } catch (_) {
       return true;
     }
@@ -271,7 +358,8 @@ function runGeoFilter(items, profileObj = null) {
     const mode = classifyWorkMode(title, loc, desc, { sourceRemote: job.remote === true });
     const isRemote = mode === 'remote';
 
-    if (!isJobLocationEligible(loc, locations, countryScope, isRemote, desc)) {
+    const radius = profile.commute_radius_km || 50;
+    if (!isJobLocationEligible(loc, locations, countryScope, isRemote, desc, job.source, radius)) {
       return false;
     }
     if (typeof isJobWorkplaceEligible === 'function' && !isJobWorkplaceEligible(loc, desc, title, workType, isRemote)) {
@@ -401,12 +489,12 @@ function computeHeuristicScore(job, profileObj = null, settingsObj = null) {
   });
 
   if (!hasSkillKeywords && totalJobDemands === 0) {
-    // Unstated skills edge case: 65% if exact title match, 55% if partial/generic
-    skillsScore = hasExactTitleMatch ? 65 : 55;
+    // Unstated skills edge case: 75% if exact title match, 65% if partial/generic role aligned
+    skillsScore = hasExactTitleMatch ? 75 : (isRoleAligned ? 65 : 45);
     skillsUnstated = true;
   } else if (isBriefSnippet && isRoleAligned && (totalJobDemands <= 1 || matchedSkills.length === 0)) {
     // Snippet-Aware Scoring: brief excerpts that don't enumerate technical bullet points
-    skillsScore = hasExactTitleMatch ? 65 : 55;
+    skillsScore = hasExactTitleMatch ? 75 : 65;
     skillsUnstated = true;
   } else if (matchedSkills.length === 0) {
     // 0 skills matched on technical JD: poor fit (38% baseline for transferable/soft skills)
@@ -417,20 +505,20 @@ function computeHeuristicScore(job, profileObj = null, settingsObj = null) {
     let calculated;
 
     if (totalJobDemands >= 10 && matchedSkills.length <= 3) {
-      // Heavy tech stack (10-25 tools) with only 1-3 matched skills -> 50-62% (partial/stretch fit)
-      calculated = Math.round(45 + (matchRatio * 35) + (matchedSkills.length * 3.5));
+      // Wishlist realism: 2-3 core skills against a 10-25 item wishlist indicates solid foundation -> 65-74%
+      calculated = Math.round(55 + (matchRatio * 35) + (matchedSkills.length * 4));
     } else if (matchedSkills.length >= 6 || (matchRatio >= 0.70 && matchedSkills.length >= 3)) {
       // Exceptional fit: high volume of tools or majority of stack -> 85-96%
       calculated = Math.round(75 + (matchRatio * 20) + Math.min(matchedSkills.length, 5));
     } else if (matchedSkills.length >= 3 && matchRatio >= 0.40) {
-      // Solid fit: 3-5 core tools and reasonable coverage -> 70-80%
-      calculated = Math.round(58 + (matchRatio * 25) + (matchedSkills.length * 2));
+      // Solid fit: 3-5 core tools and reasonable coverage -> 72-82%
+      calculated = Math.round(62 + (matchRatio * 25) + (matchedSkills.length * 2));
     } else if (matchedSkills.length >= 2) {
-      // Moderate/partial fit: 2 tools -> 58-66%
-      calculated = Math.round(50 + (matchRatio * 25) + (matchedSkills.length * 3));
+      // Moderate/partial fit: 2 tools -> 60-68%
+      calculated = Math.round(54 + (matchRatio * 25) + (matchedSkills.length * 3));
     } else {
-      // 1 tool match -> 48-55%
-      calculated = Math.round(45 + (matchRatio * 25) + 3);
+      // 1 tool match -> 50-58%
+      calculated = Math.round(48 + (matchRatio * 25) + 3);
     }
 
     skillsScore = Math.min(98, Math.max(35, calculated));
@@ -521,8 +609,8 @@ function computeHeuristicScore(job, profileObj = null, settingsObj = null) {
     priority_level: overall >= 85 ? 'High' : overall >= minThreshold ? 'Medium' : 'Low',
     key_matched_skills: matchedSkills.slice(0, 10).map(s => s.toUpperCase()),
     missing_skills: [],
-    notes_concerns: skillsUnstated ? 'Skills not specified in posting — 70% default applied for recruiter call screening.' : '',
-    reasoning: disqs.length > 0 ? disqs[0] : (skillsUnstated ? 'Skills not specified in posting (70% applied). Location and seniority match verified.' : `Evaluated core skills (${skillsScore}%), seniority (${seniorityScore}%), and location (${locationScore}%).`),
+    notes_concerns: skillsUnstated ? 'Brief or unstated skills posting — positive baseline applied on target role alignment.' : '',
+    reasoning: disqs.length > 0 ? disqs[0] : (skillsUnstated ? 'Brief posting evaluated with positive baseline on target role alignment.' : `Evaluated core skills (${skillsScore}%), seniority (${seniorityScore}%), and location (${locationScore}%).`),
     why_this_fits: disqs.length > 0 ? 'Seniority / level mismatch' : `Alignment across skills (${skillsScore}%) and location (${locationScore}%)`,
     parse_error: false
   };
@@ -647,20 +735,20 @@ function runParseScore(item, profileObj = null, settingsObj = null) {
   // Pillar 1: Skills Match (40% Weight) with 90% Edge Case
   let skillsFit = typeof b.skills_fit_score === 'number'
     ? b.skills_fit_score
-    : (typeof parsed.skills_fit_score === 'number' ? parsed.skills_fit_score : 70);
+    : (typeof parsed.skills_fit_score === 'number' ? parsed.skills_fit_score : 75);
 
   const hasNoSkillsListed = parsed.skills_edge_case === true ||
     parsed.skills_unstated_default === true ||
-    ((b.skills_fit_score === 90 || b.skills_fit_score === 70) && /skills not specified/i.test(parsed.notes_concerns || '')) ||
+    ((b.skills_fit_score === 90 || b.skills_fit_score === 75 || b.skills_fit_score === 70) && /skills not specified|concise posting|positive baseline/i.test(parsed.notes_concerns || '')) ||
     (skillsFit === 0 && descText.length < 300 && !/\b(requirements|qualifications|skills|experience with|proficient in|technologies|tools|requir)\b/i.test(descText));
 
   if (hasNoSkillsListed) {
-    skillsFit = 70;
+    skillsFit = 75;
     parsed.skills_edge_case = true;
     parsed.skills_unstated_default = true;
-    parsed.notes_concerns = parsed.notes_concerns ? `${parsed.notes_concerns} (Skills not specified in posting — 70% default applied for recruiter call screening.)` : 'Skills not specified in posting — 70% default applied for recruiter call screening.';
-  } else if (Array.isArray(parsed.missing_skills) && parsed.missing_skills.length >= 6 && Array.isArray(parsed.key_matched_skills) && parsed.key_matched_skills.length <= 2 && skillsFit > 65) {
-    // Guard against LLM hallucinated score inflation on heavy missing stack
+    parsed.notes_concerns = parsed.notes_concerns ? `${parsed.notes_concerns} (Concise posting — positive baseline applied on target role alignment.)` : 'Concise posting — positive baseline applied on target role alignment.';
+  } else if (Array.isArray(parsed.missing_skills) && parsed.missing_skills.length >= 8 && Array.isArray(parsed.key_matched_skills) && parsed.key_matched_skills.length <= 1 && skillsFit > 65) {
+    // Guard against LLM hallucinated score inflation on heavy missing stack without core tools
     skillsFit = 60;
   }
 
@@ -774,6 +862,7 @@ module.exports = {
   detectContractType,
   normalizeJob,
   toLightweightJobDTO,
+  calculateEffectiveFreshnessWindowMs,
   runFreshnessFilter,
   runDedupFilter,
   runGeoFilter,

@@ -815,16 +815,40 @@ async function fetchGlobalRemoteFeeds() {
       const lowerRole = CTX.role.toLowerCase();
       let jobicyIndustry = '';
       if (/data|analytics|bi\b|database|sql/i.test(lowerRole)) jobicyIndustry = '&industry=data-science';
-      else if (/software|developer|engineer|devops|frontend|backend|fullstack/i.test(lowerRole)) jobicyIndustry = '&industry=dev';
-      else if (/product/i.test(lowerRole)) jobicyIndustry = '&industry=product';
-      else if (/design|ux|ui/i.test(lowerRole)) jobicyIndustry = '&industry=design';
-      else if (/marketing|seo/i.test(lowerRole)) jobicyIndustry = '&industry=marketing';
-      else if (/sales|account exec/i.test(lowerRole)) jobicyIndustry = '&industry=sales';
-      else if (/finance|accounting/i.test(lowerRole)) jobicyIndustry = '&industry=finance';
-      else if (/hr|recruiter|people/i.test(lowerRole)) jobicyIndustry = '&industry=supporting';
+      else if (/software|developer|engineer|devops|frontend|backend|fullstack|qa|tester|cloud/i.test(lowerRole)) jobicyIndustry = '&industry=dev';
+      else if (/product|scrum|project manager/i.test(lowerRole)) jobicyIndustry = '&industry=product';
+      else if (/design|ux|ui|creative|graphic/i.test(lowerRole)) jobicyIndustry = '&industry=design';
+      else if (/marketing|seo|content|growth|social media/i.test(lowerRole)) jobicyIndustry = '&industry=marketing';
+      else if (/sales|account exec|business dev|bd\b/i.test(lowerRole)) jobicyIndustry = '&industry=sales';
+      else if (/finance|accounting|audit|tax|payroll|controller/i.test(lowerRole)) jobicyIndustry = '&industry=finance';
+      else if (/hr|recruiter|people|talent|human resources/i.test(lowerRole)) jobicyIndustry = '&industry=supporting';
+      else if (/operations|supply chain|logistics|procurement/i.test(lowerRole)) jobicyIndustry = '&industry=operations';
+      else if (/legal|compliance|paralegal|counsel/i.test(lowerRole)) jobicyIndustry = '&industry=legal';
+      else if (/customer|support|client success/i.test(lowerRole)) jobicyIndustry = '&industry=customer-support';
+
+      const JOBICY_GEO_MAP = {
+        CA: 'canada',
+        US: 'usa',
+        GB: 'uk',
+        DE: 'europe',
+        FR: 'europe',
+        NL: 'europe',
+        IT: 'europe',
+        PL: 'europe',
+        AT: 'europe',
+        AU: 'australia',
+        NZ: 'australia',
+        IN: 'apac',
+        SG: 'apac',
+        JP: 'apac',
+        BR: 'latam',
+        MX: 'latam',
+        AE: 'apac',
+        ZA: 'apac'
+      };
 
       const cleanTag = CTX.role.toLowerCase().replace(/^(senior|lead|principal|sr\.?)\s+/i, '').trim().replace(/[^a-z0-9]+/g, '-');
-      const geoParam = countryScope === 'CA' ? 'canada' : (countryScope === 'US' ? 'usa' : '');
+      const geoParam = JOBICY_GEO_MAP[countryScope] || '';
       const urlWithTag = geoParam
         ? `https://jobicy.com/api/v2/remote-jobs?count=20&geo=${geoParam}${jobicyIndustry}&tag=${encodeURIComponent(cleanTag)}`
         : `https://jobicy.com/api/v2/remote-jobs?count=20${jobicyIndustry}&tag=${encodeURIComponent(cleanTag)}`;

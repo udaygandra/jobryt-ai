@@ -32,6 +32,7 @@ function locationGate(job = {}, profile = {}, settings = {}) {
   const jobLoc = job.location || '';
   const jobTitle = job.title || '';
   const jobDesc = job.description || job.snippet || '';
+  const boardSource = job.source || '';
 
   const locations = profile.locations || settings.target_locations || (profile.basics?.location ? [profile.basics.location] : []);
   const countryScope = profile.country_scope || settings.target_country || settings.country_scope || 'GLOBAL';
@@ -47,8 +48,8 @@ function locationGate(job = {}, profile = {}, settings = {}) {
   const mode = classifyWorkMode(jobTitle, jobLoc, jobDesc, { sourceRemote: job.remote === true });
   const isRemote = mode === 'remote';
 
-  // 1. Check basic geographic eligibility
-  const eligible = isJobLocationEligible(jobLoc, locations, countryScope, isRemote, jobDesc);
+  // 1. Check basic geographic eligibility with Hierarchical Geo Ladder
+  const eligible = isJobLocationEligible(jobLoc, locations, countryScope, isRemote, jobDesc, boardSource, commuteRadius);
   if (!eligible) {
     return {
       pass: false,
@@ -58,10 +59,10 @@ function locationGate(job = {}, profile = {}, settings = {}) {
     };
   }
 
-  // 2. Compute deterministic radial / remote score
+  // 2. Compute deterministic radial / remote score with Hierarchical Geo Ladder
   let geoScore = 85;
   try {
-    geoScore = calculateLocationFitScore(jobLoc, locations, countryScope, isRemote, workType, commuteRadius, jobDesc);
+    geoScore = calculateLocationFitScore(jobLoc, locations, countryScope, isRemote, workType, commuteRadius, jobDesc, boardSource);
   } catch (_) {
     geoScore = isRemote ? 100 : 85;
   }

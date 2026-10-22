@@ -11,14 +11,24 @@ var currentOpenDropdown = null;
 
 // Application Initialization
 async function init() {
+  window._bootstrapComplete = false;
   initTheme();
 
   // 1. Instant Optimistic Hydration from Local Storage (0ms render on reload)
+  if (typeof hydrateFromCachedSettings === 'function') {
+    hydrateFromCachedSettings();
+  }
   if (typeof hydrateFromCachedStatus === 'function') {
     hydrateFromCachedStatus();
   }
   if (typeof hydrateFromCachedJobs === 'function') {
     hydrateFromCachedJobs();
+  }
+  if (typeof hydrateFromCachedAppliedJobs === 'function') {
+    hydrateFromCachedAppliedJobs();
+  }
+  if (typeof updateSettingsTabBadges === 'function') {
+    updateSettingsTabBadges();
   }
 
   // Restore active tab from local storage (0ms flicker-free tab retention)
@@ -38,9 +48,14 @@ async function init() {
     ]);
   } catch (err) {
     console.error('Bootstrap error:', err);
+  } finally {
+    window._bootstrapComplete = true;
   }
 
-  // 3. Post-hydration onboarding check
+  // 3. Post-hydration onboarding & setup completeness check
+  if (typeof updateSettingsTabBadges === 'function') {
+    updateSettingsTabBadges();
+  }
   if (typeof checkFirstTimeOnboarding === 'function') {
     checkFirstTimeOnboarding();
   }

@@ -147,11 +147,86 @@ router.get('/download/:filename', (req, res) => {
     }
 
     if (!fs.existsSync(filePath)) {
-      return res.status(404).json({ error: 'PDF file not found' });
+      return res.status(404).json({ error: 'File not found' });
     }
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+
+    const isDocx = filename.endsWith('.docx');
+    if (isDocx) {
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    } else {
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+    }
     fs.createReadStream(filePath).pipe(res);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/resume/generate/:id/:format (Just-in-Time Generation from resume.json)
+router.get('/generate/:id/:format', async (req, res) => {
+  try {
+    const cleanId = String(req.params.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const format = (req.params.format || 'docx').toLowerCase();
+    const jsonPath = path.join(dataDir, 'tailored', cleanId, 'resume.json');
+
+    if (!fs.existsSync(jsonPath)) {
+      return res.status(404).json({ error: 'Tailored resume JSON not found for this job' });
+    }
+
+    const cached = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+    const { getMasterProfile } = require('./profile');
+    const { buildFullDepthResumeDocx } = require('../../scripts/engine/generate-resume-docx');
+    const { buildFullDepthResumePdf } = require('../../scripts/engine/generate-resume-pdf');
+
+    const profile = getMasterProfile();
+    const targetRole = cached.tailored_role_title || cached.targetRole || 'Target Role';
+    const company = cached.company || 'Company';
+    const safeCandidate = (cached.candidateName || profile.name || 'Candidate').replace(/[^a-zA-Z0-9]/g, '_');
+    const safeCompany = company.replace(/[^a-zA-Z0-9]/g, '_');
+
+    if (format === 'docx') {
+      const docxFilename = cached.docx_filename || `${safeCandidate}_Resume_${safeCompany}_${Date.now()}.docx`;
+      const docxPath = path.join(dataDir, docxFilename);
+      if (!fs.existsSync(docxPath)) {
+        await buildFullDepthResumeDocx({
+          profile,
+          targetRole,
+          companyName: company,
+          tailoredSummary: cached.tailored_summary,
+          categorizedSkills: cached.categorized_skills,
+          tailoredExperience: cached.tailored_experience || profile.experience || [],
+          outputPath: docxPath
+        });
+        cached.docx_filename = docxFilename;
+        cached.docx_path = docxPath;
+        fs.writeFileSync(jsonPath, JSON.stringify(cached, null, 2), 'utf8');
+      }
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+      res.setHeader('Content-Disposition', `attachment; filename="${docxFilename}"`);
+      return fs.createReadStream(docxPath).pipe(res);
+    } else {
+      const pdfFilename = cached.pdf_filename || `${safeCandidate}_Resume_${safeCompany}_${Date.now()}.pdf`;
+      const pdfPath = path.join(dataDir, pdfFilename);
+      if (!fs.existsSync(pdfPath)) {
+        await buildFullDepthResumePdf({
+          profile,
+          targetRole,
+          companyName: company,
+          tailoredSummary: cached.tailored_summary,
+          categorizedSkills: cached.categorized_skills,
+          tailoredExperience: cached.tailored_experience || profile.experience || [],
+          outputPath: pdfPath
+        });
+        cached.pdf_filename = pdfFilename;
+        cached.pdf_path = pdfPath;
+        fs.writeFileSync(jsonPath, JSON.stringify(cached, null, 2), 'utf8');
+      }
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `inline; filename="${pdfFilename}"`);
+      return fs.createReadStream(pdfPath).pipe(res);
+    }
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

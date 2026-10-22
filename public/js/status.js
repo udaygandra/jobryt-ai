@@ -60,6 +60,15 @@ function applyStatusData(data) {
     }
   }
 
+  // AI Connection State Synchronization across all tabs
+  window.currentStatus = data;
+  if (data.llm && data.llm.hasKey) {
+    window._llmKeyConnected = true;
+    if (typeof updateSettingsTabBadges === 'function') {
+      updateSettingsTabBadges();
+    }
+  }
+
   if (data.integrations?.bridgeRunning) {
     const badge = document.getElementById('tab-tg-status');
     if (badge) {

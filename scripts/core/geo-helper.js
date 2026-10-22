@@ -27,6 +27,10 @@ function getSystemTimezone() {
   }
 }
 
+function deaccent(str) {
+  return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
 // ── 1. Caching & Setup ──────────────────────────────────────────────────────
 let cachedGeo = null;
 let cachedGeoMtime = 0;
@@ -49,25 +53,53 @@ function loadGeoHierarchy() {
       const usStates = new Set();
       const caTokens = new Set(['canada', 'ca']);
       const usTokens = new Set(['usa', 'us', 'united states']);
-      const allKnownAcronyms = new Set(['CA', 'US', 'USA', 'UK', 'Remote', 'GTA', 'NYC']);
+      const countryRegions = new Map(); // Map<countryCode, Set<regionNamesAndCodes>>
+      const countryTokens = new Map();  // Map<countryCode, Set<tokens>>
+      const allKnownAcronyms = new Set(['CA', 'US', 'USA', 'UK', 'Remote', 'GTA', 'NYC', 'NSW', 'VIC', 'QLD', 'WA', 'SA', 'ACT', 'TAS', 'CDMX', 'SP', 'RJ']);
+
+      // Initialize sets for all supported countries
+      for (const sc of SUPPORTED_COUNTRIES) {
+        if (sc.code && sc.code !== 'AUTO' && sc.code !== 'GLOBAL' && sc.code !== 'US_CA') {
+          countryRegions.set(sc.code, new Set());
+          countryTokens.set(sc.code, new Set([sc.code.toLowerCase(), sc.name.toLowerCase()]));
+        }
+      }
 
       if (Array.isArray(data.canadian_provinces)) {
+        const caSet = countryRegions.get('CA') || new Set();
+        countryRegions.set('CA', caSet);
         for (const p of data.canadian_provinces) {
-          if (p.name) { caProvs.add(p.name.toLowerCase()); caTokens.add(p.name.toLowerCase()); }
+          if (p.name) {
+            const nl = p.name.toLowerCase();
+            caProvs.add(nl);
+            caTokens.add(nl);
+            caSet.add(nl);
+          }
           if (p.code) {
-            caProvs.add(p.code.toLowerCase());
-            caTokens.add(p.code.toLowerCase());
+            const cl = p.code.toLowerCase();
+            caProvs.add(cl);
+            caTokens.add(cl);
+            caSet.add(cl);
             allKnownAcronyms.add(p.code.toUpperCase());
           }
         }
       }
 
       if (Array.isArray(data.us_states)) {
+        const usSet = countryRegions.get('US') || new Set();
+        countryRegions.set('US', usSet);
         for (const s of data.us_states) {
-          if (s.name) { usStates.add(s.name.toLowerCase()); usTokens.add(s.name.toLowerCase()); }
+          if (s.name) {
+            const nl = s.name.toLowerCase();
+            usStates.add(nl);
+            usTokens.add(nl);
+            usSet.add(nl);
+          }
           if (s.code) {
-            usStates.add(s.code.toLowerCase());
-            usTokens.add(s.code.toLowerCase());
+            const cl = s.code.toLowerCase();
+            usStates.add(cl);
+            usTokens.add(cl);
+            usSet.add(cl);
             allKnownAcronyms.add(s.code.toUpperCase());
           }
         }
@@ -75,20 +107,37 @@ function loadGeoHierarchy() {
 
       if (Array.isArray(data.cities)) {
         for (const c of data.cities) {
-          const isCa = c.country_code === 'CA';
-          const isUs = c.country_code === 'US';
+          const code = c.country_code ? c.country_code.toUpperCase() : null;
+          const isCa = code === 'CA';
+          const isUs = code === 'US';
+          
+          if (code && !countryRegions.has(code)) countryRegions.set(code, new Set());
+          if (code && !countryTokens.has(code)) countryTokens.set(code, new Set());
+          const regSet = code ? countryRegions.get(code) : null;
+          const tokSet = code ? countryTokens.get(code) : null;
+
+          if (c.region && regSet) {
+            regSet.add(c.region.toLowerCase());
+            regSet.add(deaccent(c.region.toLowerCase()));
+          }
+
           if (Array.isArray(c.names)) {
             for (const n of c.names) {
               const lower = n.toLowerCase();
+              const lowerDeacc = deaccent(lower);
               if (isCa) caTokens.add(lower);
               if (isUs) usTokens.add(lower);
+              if (tokSet) {
+                tokSet.add(lower);
+                tokSet.add(lowerDeacc);
+              }
               if (/^[A-Z]{2,5}$/i.test(n) && n.length <= 4) allKnownAcronyms.add(n.toUpperCase());
             }
           }
         }
       }
 
-      cachedGeo = { data, caProvs, usStates, caTokens, usTokens, allKnownAcronyms };
+      cachedGeo = { data, caProvs, usStates, caTokens, usTokens, countryRegions, countryTokens, allKnownAcronyms };
       return cachedGeo;
     }
   } catch (e) {
@@ -100,6 +149,7 @@ function loadGeoHierarchy() {
     data: { canadian_provinces: [], us_states: [], cities: [] },
     caProvs: new Set(), usStates: new Set(),
     caTokens: new Set(), usTokens: new Set(),
+    countryRegions: new Map(), countryTokens: new Map(),
     allKnownAcronyms: new Set()
   };
 }
@@ -294,9 +344,27 @@ function detectCandidateTimezone(profileObj) {
 
   // Default fallback based on country scope
   const countryScope = detectTargetCountryScope(locList);
-  if (countryScope === 'US') return 'America/New_York';
-  if (countryScope === 'CA') return 'America/Toronto';
-  return defaultFallback;
+  const COUNTRY_TIMEZONES = {
+    US: 'America/New_York',
+    CA: 'America/Toronto',
+    GB: 'Europe/London',
+    DE: 'Europe/Berlin',
+    FR: 'Europe/Paris',
+    NL: 'Europe/Amsterdam',
+    IT: 'Europe/Rome',
+    PL: 'Europe/Warsaw',
+    AT: 'Europe/Vienna',
+    IN: 'Asia/Kolkata',
+    AE: 'Asia/Dubai',
+    SG: 'Asia/Singapore',
+    JP: 'Asia/Tokyo',
+    AU: 'Australia/Sydney',
+    NZ: 'Pacific/Auckland',
+    BR: 'America/Sao_Paulo',
+    MX: 'America/Mexico_City',
+    ZA: 'Africa/Johannesburg'
+  };
+  return COUNTRY_TIMEZONES[countryScope] || defaultFallback;
 }
 
 function getSearchLocationQuery(targetLoc) {
@@ -316,19 +384,154 @@ function getSearchLocationQuery(targetLoc) {
   return formatLocationName(targetLoc);
 }
 
-function isCandidateExplicitNationwide(candLocations = [], countryCode = 'CA') {
-  const list = Array.isArray(candLocations) ? candLocations : [String(candLocations || '')];
-  for (const item of list) {
-    if (!item) continue;
-    const trimmed = item.trim().toLowerCase();
-    if (/all provinces|all states|all regions|nationwide|entire country|any province|any state|all cities/i.test(trimmed)) {
-      return true;
-    }
-    if (countryCode === 'CA' && /^(canada|ca)$/i.test(trimmed)) return true;
-    if (countryCode === 'US' && /^(united states|usa|us|u\.s\.)$/i.test(trimmed)) return true;
-    if (countryCode === 'US_CA' && /^(north america|usa and canada|canada and usa)$/i.test(trimmed)) return true;
+const NATIONWIDE_PATTERNS = Object.freeze({
+  CA: /^(canada|ca|canada wide|nationwide|all canada|across canada)$/i,
+  US: /^(united states|usa|us|u\.s\.|nationwide|all us|all usa|across the us|across us)$/i,
+  GB: /^(united kingdom|uk|great britain|uk wide|nationwide|across the uk|across uk)$/i,
+  DE: /^(germany|deutschland|bundesweit|deutschlandweit|nationwide)$/i,
+  AU: /^(australia|australia wide|nationwide|across australia)$/i,
+  IN: /^(india|pan india|india wide|nationwide|all india)$/i,
+  FR: /^(france|toute la france|france entière|france entiere|nationwide)$/i,
+  NL: /^(netherlands|nederland|landelijk|heel nederland|nationwide)$/i,
+  AE: /^(uae|united arab emirates|gulf|all uae|nationwide)$/i,
+  SG: /^(singapore|islandwide|whole island|nationwide)$/i,
+  JP: /^(japan|all japan|全国|nationwide)$/i,
+  BR: /^(brazil|brasil|todo brasil|nacional|nationwide)$/i,
+  IT: /^(italy|italia|tutta italia|nazionale|nationwide)$/i,
+  PL: /^(poland|polska|cała polska|cala polska|ogólnopolski|ogolnopolski|nationwide)$/i,
+  ZA: /^(south africa|nationwide|across south africa)$/i,
+  AT: /^(austria|österreich|oesterreich|bundesweit|österreichweit|nationwide)$/i,
+  NZ: /^(new zealand|nationwide|all new zealand)$/i,
+  MX: /^(mexico|méxico|república mexicana|republica mexicana|todo méxico|todo mexico|nacional|nationwide)$/i
+});
+
+const COUNTRY_NAME_STRIP_REGEX = /,\s*(canada|united states|usa|u\.s\.|us|united kingdom|uk|great britain|england|scotland|wales|germany|deutschland|australia|india|france|netherlands|nederland|uae|united arab emirates|singapore|japan|brazil|brasil|italy|italia|poland|polska|south africa|austria|österreich|new zealand|mexico|méxico)\b/i;
+
+function stripCountryNames(locStr) {
+  if (!locStr) return '';
+  return locStr.replace(COUNTRY_NAME_STRIP_REGEX, '').trim();
+}
+
+function isCountryNationwide(clean, countryScope) {
+  if (!clean) return false;
+  const c = clean.trim();
+  if (/^(nationwide|entire country|all regions|all provinces|all states|all cities)$/i.test(c)) return true;
+  if (countryScope && NATIONWIDE_PATTERNS[countryScope]) {
+    return NATIONWIDE_PATTERNS[countryScope].test(c);
+  }
+  for (const pattern of Object.values(NATIONWIDE_PATTERNS)) {
+    if (pattern.test(c)) return true;
   }
   return false;
+}
+
+function isCountryPureRegion(clean, countryScope, geo) {
+  if (!clean) return false;
+  const cleanLower = deaccent(String(clean).toLowerCase().trim());
+  const lowerWithoutCountry = deaccent(stripCountryNames(cleanLower).toLowerCase().trim());
+  const geoObj = geo || loadGeoHierarchy();
+
+  // If a specific countryScope is given
+  if (countryScope && geoObj.countryRegions && geoObj.countryRegions.has(countryScope)) {
+    const regSet = geoObj.countryRegions.get(countryScope);
+    if (regSet.has(cleanLower) || regSet.has(lowerWithoutCountry)) return true;
+  }
+
+  // Cross-check all country regions
+  if (geoObj.countryRegions) {
+    for (const [, regSet] of geoObj.countryRegions.entries()) {
+      if (regSet.has(cleanLower) || regSet.has(lowerWithoutCountry)) return true;
+    }
+  }
+
+  // Backward compatibility with caProvs and usStates sets
+  if (geoObj.caProvs && (geoObj.caProvs.has(cleanLower) || geoObj.caProvs.has(lowerWithoutCountry))) return true;
+  if (geoObj.usStates && (geoObj.usStates.has(cleanLower) || geoObj.usStates.has(lowerWithoutCountry))) return true;
+
+  return false;
+}
+
+function detectCountryFromLocation(locStr, geo) {
+  if (!locStr || typeof locStr !== 'string') return null;
+  const raw = locStr.trim().toLowerCase();
+  const clean = deaccent(raw).replace(/^(location|lieu)\s*[:\-]?\s*/i, '').trim();
+  if (!clean || /^(worldwide|global|anywhere|remote|work from home|wfh|unspecified)$/i.test(clean)) {
+    return null; // Global / unrestricted
+  }
+
+  // Check direct country nationwide regexes
+  for (const [code, pattern] of Object.entries(NATIONWIDE_PATTERNS)) {
+    if (pattern.test(clean)) return code;
+  }
+
+  // Check comma-separated country suffixes
+  const parts = clean.split(/[,|\/]/).map(p => p.trim()).filter(Boolean);
+  for (const p of parts) {
+    for (const [code, pattern] of Object.entries(NATIONWIDE_PATTERNS)) {
+      if (pattern.test(p)) return code;
+    }
+    if (/^(usa|united states|u\.s\.|u\.s\.a\.)$/i.test(p)) return 'US';
+    if (/^(canada|ca)$/i.test(p)) return 'CA';
+    if (/^(uk|united kingdom|great britain|england|scotland|wales)$/i.test(p)) return 'GB';
+    if (/^(germany|deutschland)$/i.test(p)) return 'DE';
+    if (/^(australia)$/i.test(p)) return 'AU';
+    if (/^(india)$/i.test(p)) return 'IN';
+    if (/^(france)$/i.test(p)) return 'FR';
+    if (/^(netherlands|nederland)$/i.test(p)) return 'NL';
+    if (/^(uae|united arab emirates|dubai)$/i.test(p)) return 'AE';
+    if (/^(singapore)$/i.test(p)) return 'SG';
+    if (/^(japan)$/i.test(p)) return 'JP';
+    if (/^(brazil|brasil)$/i.test(p)) return 'BR';
+    if (/^(italy|italia)$/i.test(p)) return 'IT';
+    if (/^(poland|polska)$/i.test(p)) return 'PL';
+    if (/^(south africa)$/i.test(p)) return 'ZA';
+    if (/^(austria|österreich|oesterreich)$/i.test(p)) return 'AT';
+    if (/^(new zealand)$/i.test(p)) return 'NZ';
+    if (/^(mexico|méxico)$/i.test(p)) return 'MX';
+  }
+
+  // Check province/state / region lookup
+  const geoObj = geo || loadGeoHierarchy();
+  if (geoObj.caProvs && (geoObj.caProvs.has(clean) || parts.some(p => geoObj.caProvs.has(p)))) return 'CA';
+  if (geoObj.usStates && (geoObj.usStates.has(clean) || parts.some(p => geoObj.usStates.has(p)))) return 'US';
+  if (geoObj.countryRegions) {
+    for (const [code, regSet] of geoObj.countryRegions.entries()) {
+      if (regSet.has(clean) || parts.some(p => regSet.has(p))) return code;
+    }
+  }
+
+  return null;
+}
+
+function getCandidateAllowedCountries(candLocations = [], countryScope = 'CA', geo) {
+  const allowed = new Set();
+  const cScope = String(countryScope || '').toUpperCase().trim();
+
+  if (cScope === 'GLOBAL' || cScope === 'WORLDWIDE') {
+    return 'ALL';
+  }
+
+  const candList = Array.isArray(candLocations) ? candLocations.filter(Boolean) : (candLocations ? [candLocations] : []);
+  if (candList.some(c => /worldwide|global|anywhere/i.test(String(c)))) {
+    return 'ALL';
+  }
+
+  if (cScope && cScope !== 'AUTO' && cScope !== 'GLOBAL') {
+    if (cScope === 'US_CA') {
+      allowed.add('US');
+      allowed.add('CA');
+    } else {
+      allowed.add(cScope);
+    }
+  }
+
+  for (const candLoc of candList) {
+    const c = detectCountryFromLocation(String(candLoc), geo);
+    if (c) allowed.add(c);
+  }
+
+  if (allowed.size === 0) allowed.add('CA');
+  return allowed;
 }
 
 // ── 3. Candidate Matching Logic ─────────────────────────────────────────────
@@ -339,193 +542,339 @@ function isExplicitlyNegativeRemote(text = '') {
     /\bnot\s+(available|eligible)\s+for\s+remote\b/i.test(text);
 }
 
-function isJobLocationEligible(jobLoc, candidateLocations = [], countryScope = 'CA', isJobRemote = false, jobDesc = '') {
-  if (!jobLoc || typeof jobLoc !== 'string') return true;
-  const lower = jobLoc.toLowerCase().trim();
-  const descText = String(jobDesc || '').toLowerCase();
+const BOARD_JURISDICTIONS = Object.freeze({
+  canada_job_bank: 'CA',
+  job_bank: 'CA',
+  usajobs: 'US',
+  arbeitsagentur: 'DE',
+  bundesagentur: 'DE',
+  mycareersfuture: 'SG',
+  reed: 'GB',
+  reed_co_uk: 'GB',
+  naukri: 'IN',
+  naukri_com: 'IN',
+  bayt: 'AE',
+  bayt_com: 'AE',
+  seek: 'AU',
+  seek_com_au: 'AU',
+  wttj: 'FR',
+  welcome_to_the_jungle: 'FR',
+  daijob: 'JP',
+  gaijinpot: 'JP',
+  vagas: 'BR',
+  vagas_com_br: 'BR'
+});
+
+const REMOTE_BOARDS = new Set([
+  'jobicy',
+  'remotive',
+  'himalayas',
+  'arbeitnow_remote'
+]);
+
+/**
+ * Resolves job location progressively across 5 hierarchical levels:
+ * Level 1 (Exact): City + Province/State -> Exact GPS Haversine calculation.
+ * Level 2 (Metro Cluster): Region/Metro (GTA, Bay Area, Tri-State, Greater London) -> Metro center GPS.
+ * Level 3 (Nationwide / Province / State): Ontario, California, Canada Wide -> In-country regional pass (score 85).
+ * Level 4 (Board Jurisdiction): Canada Job Bank, USAJobs, Arbeitsagentur -> In-country pass (score 85).
+ * Level 5 (Remote Board Provenance): Jobicy, Remotive, Himalayas -> 100% remote pass.
+ */
+function resolveHierarchicalGeo(jobLoc, candidateLocations = [], countryScope = 'CA', jobDesc = '', boardSource = '', isJobRemote = false, commuteRadiusKm = 50) {
+  if (typeof jobLoc === 'object' && jobLoc !== null && !Array.isArray(jobLoc)) {
+    const jobObj = jobLoc;
+    const candObj = (typeof candidateLocations === 'object' && candidateLocations !== null && !Array.isArray(candidateLocations))
+      ? candidateLocations
+      : {};
+    jobLoc = jobObj.location || jobObj.loc || '';
+    candidateLocations = candObj.locations || candObj.candidateLocations || (Array.isArray(candidateLocations) ? candidateLocations : []);
+    countryScope = candObj.countryScope || countryScope || 'CA';
+    jobDesc = jobObj.description || jobObj.desc || jobDesc || '';
+    boardSource = jobObj.source || jobObj.board || boardSource || '';
+    isJobRemote = jobObj.isRemote !== undefined ? jobObj.isRemote : isJobRemote;
+    commuteRadiusKm = candObj.commuteRadiusKm !== undefined ? candObj.commuteRadiusKm : commuteRadiusKm;
+  }
+
+  const normSource = String(boardSource || '').toLowerCase().replace(/[^a-z0-9_]/g, '_');
+  const lower = String(jobLoc || '').toLowerCase().trim();
+  const rawClean = lower.replace(/^(location|lieu)\s*[:\-]?\s*/i, '').trim();
+  const clean = deaccent(rawClean);
+  const desc = deaccent(String(jobDesc || '').toLowerCase().trim());
   const geo = loadGeoHierarchy();
 
-  // Normalize isJobRemote if passed as string (e.g. 'onsite', 'hybrid', 'remote', etc.)
-  const isExplicitRemote = typeof isJobRemote === 'boolean'
-    ? isJobRemote
-    : (typeof isJobRemote === 'string' && /^(remote|wfh|telecommute|virtual)$/i.test(isJobRemote.trim()));
+  // Candidate locations list
+  const candList = Array.isArray(candidateLocations) ? candidateLocations.filter(Boolean) : (candidateLocations ? [candidateLocations] : []);
 
-  // 1. Determine if job is located in Canada
-  let isCanada = /\bcanada\b/i.test(lower) || /\bremote\s*[-–(,]?\s*ca\b/i.test(lower);
-  if (!isCanada && Array.isArray(geo.data?.cities)) {
-    isCanada = geo.data.cities.some(c => c.country_code === 'CA' && Array.isArray(c.names) && c.names.some(n => lower === n || lower.includes(n)));
-  }
-  if (!isCanada && Array.isArray(geo.data?.canadian_provinces)) {
-    isCanada = geo.data.canadian_provinces.some(p => lower.includes(p.name.toLowerCase()) || new RegExp(`(,\\s*|\\b)${p.code}(\\b|\\s*$)`, 'i').test(lower));
+  // ── 1. Remote Check (Level 5 & Verified Remote Text) ──
+  let isRemoteBoard = false;
+  for (const rb of REMOTE_BOARDS) {
+    if (normSource.includes(rb)) {
+      isRemoteBoard = true;
+      break;
+    }
   }
 
-  // 2. Determine if job is located in the US
-  let isUS = /\b(usa|united states|u\.s\.)\b/i.test(lower) || /\bremote\s*[-–(,]?\s*us(a)?\b/i.test(lower) || (countryScope === 'US' && /\bmultiple locations\b/i.test(lower));
-  if (!isUS && Array.isArray(geo.data?.cities)) {
-    isUS = geo.data.cities.some(c => c.country_code === 'US' && Array.isArray(c.names) && c.names.some(n => lower === n || lower.includes(n)));
-  }
-  if (!isUS && Array.isArray(geo.data?.us_states)) {
-    isUS = geo.data.us_states.some(s => (s.code === 'CA' ? (!isCanada && (new RegExp(`,\\s*ca(\\b|\\s*$)`, 'i').test(lower) || /\bcalifornia\b/i.test(lower))) : (lower.includes(s.name.toLowerCase()) || new RegExp(`(,\\s*|\\b)${s.code}(\\b|\\s*$)`, 'i').test(lower))));
-  }
-
-  const isGlobal = /^(worldwide|global|remote|anywhere|north america|americas|any)$/i.test(lower) || /\b(worldwide|anywhere|north america|americas)\b/i.test(lower);
-  const candLocsText = (Array.isArray(candidateLocations) ? candidateLocations.join(' ') : String(candidateLocations || '')).toLowerCase();
-  const candidateAllowsWorldwide = /worldwide|global|anywhere/i.test(candLocsText);
-  
-  // Guard against false positive remote detection (e.g. "no remote", "not a remote role", "on-site only")
-  const hasNegativeRemote = isExplicitlyNegativeRemote(lower) || isExplicitlyNegativeRemote(descText);
+  const hasNegativeRemote = isExplicitlyNegativeRemote(lower) || isExplicitlyNegativeRemote(desc);
   const isDetectedRemote = !hasNegativeRemote && (
-    isExplicitRemote ||
-    isGlobal ||
-    /\b(remote|work from home|wfh|telecommute|virtual|anywhere)\b/i.test(lower) ||
-    /\(remote\)|-\s*remote|remote\s*in\b|canada\s*wide\s*remote|remote\s*across/i.test(lower) ||
-    /\b(100% remote|fully remote|remote work available across|remote across canada|remote anywhere in canada)\b/i.test(descText) ||
-    (isExplicitRemote && /\bmultiple locations\b/i.test(lower))
+    isJobRemote ||
+    isRemoteBoard ||
+    /^(worldwide|global|remote|anywhere)$/i.test(clean) ||
+    /\b(remote|work from home|wfh|telecommute|virtual|anywhere)\b/i.test(clean) ||
+    /\(remote\)|-\s*remote|remote\s*in\b|canada\s*wide\s*remote|remote\s*across/i.test(clean) ||
+    /\b(100% remote|fully remote|remote work available across|remote across canada|remote anywhere in canada)\b/i.test(desc)
   );
 
-  // 3. Country Scope Gate (Strict Destination Routing)
-  let countryMatch = true;
-  if (countryScope === 'CA') {
-    countryMatch = isCanada || isGlobal || (candidateAllowsWorldwide && isGlobal);
-  } else if (countryScope === 'US') {
-    countryMatch = isUS || isGlobal || (candidateAllowsWorldwide && isGlobal);
-  } else if (countryScope === 'US_CA') {
-    countryMatch = isCanada || isUS || isGlobal || (candidateAllowsWorldwide && isGlobal);
-  } else if (COUNTRY_PATTERNS[countryScope]) {
-    countryMatch = COUNTRY_PATTERNS[countryScope].test(lower) || isGlobal || (candidateAllowsWorldwide && isGlobal);
-  } else if (countryScope === 'GLOBAL' || countryScope === 'AUTO' || !countryScope) {
-    countryMatch = true;
-  }
-
-  if (!countryMatch) return false;
-
-  // 4. REMOTE JOBS:
-  // If the job is verified REMOTE and within candidate's country scope, it is eligible
   if (isDetectedRemote) {
-    return true;
+    // Country restriction check for remote positions:
+    // If the remote job carries an explicit country restriction (e.g. "United States", "US Only"),
+    // verify against the candidate's allowed countries.
+    const jobCountry = detectCountryFromLocation(clean, geo) || detectCountryFromLocation(rawClean, geo);
+    const candAllowedCountries = getCandidateAllowedCountries(candList, countryScope, geo);
+
+    if (jobCountry && candAllowedCountries !== 'ALL' && !candAllowedCountries.has(jobCountry)) {
+      return {
+        level: 5,
+        pass: false,
+        score: 15,
+        isRemote: true,
+        reason: `Remote role country restriction mismatch (${jobCountry} not in candidate countries: ${Array.from(candAllowedCountries).join(', ')})`
+      };
+    }
+
+    return { level: 5, pass: true, score: 100, isRemote: true, reason: `Remote Role / Board (${normSource || 'verified remote'})` };
   }
 
-  // If candidate selected Worldwide / Global, all jobs in country scope are accepted
-  if (candidateAllowsWorldwide) return true;
+  // ── 2. Check Candidate Global / Nationwide Allowance ──
+  const candidateAllowsWorldwide = candList.length === 0 || candList.some(c => /worldwide|global|anywhere/i.test(String(c)));
+  const candidateAllowsNationwide = candList.some(c => /all provinces|all states|all cities|nationwide|entire country|canada wide|all us/i.test(String(c)));
 
-  // Explicit Nationwide allowances only (must not match generic country name inside a city string)
-  const candidateAllowsAllUS = isCandidateExplicitNationwide(candidateLocations, 'US');
-  const candidateAllowsAllCA = isCandidateExplicitNationwide(candidateLocations, 'CA');
-  const candidateAllowsAllNA = isCandidateExplicitNationwide(candidateLocations, 'US_CA');
-
-  if (candidateAllowsAllNA && (isUS || isCanada)) return true;
-  if (candidateAllowsAllUS && isUS) return true;
-  if (candidateAllowsAllCA && isCanada) return true;
-
-  // 5. HYBRID & ONSITE JOBS:
-  // Must physically match candidate's target commuting location / metropolitan cluster!
-  if (Array.isArray(candidateLocations) && candidateLocations.length > 0) {
-    let physicalCityMatch = false;
-    const candidateAllowedCityTokens = new Set();
-    const candidateAllowedWholeRegionTokens = new Set();
-
-    for (const candLoc of candidateLocations) {
-      if (!candLoc) continue;
-      const cLower = candLoc.toLowerCase().trim();
-      const cFirstPart = cLower.split(',')[0].trim();
-      if (cFirstPart) candidateAllowedCityTokens.add(cFirstPart);
-
-      // Check if candidate explicitly requested a whole province / state
-      const isExplicitWholeProvince = /all provinces|all cities|nationwide|entire province|entire state/i.test(cLower) ||
-        (cLower.length > 3 && !cLower.includes(',') && (geo.caProvs.has(cLower) || geo.usStates.has(cLower)));
-      if (isExplicitWholeProvince) {
-        candidateAllowedWholeRegionTokens.add(cLower);
-      }
-
-      // Check candidate home province/state (e.g. candidate in "Toronto, ON, Canada" has home province "Ontario")
-      if (Array.isArray(geo.data?.canadian_provinces)) {
-        for (const prov of geo.data.canadian_provinces) {
-          if (cLower.includes(prov.name.toLowerCase()) || new RegExp(`(,\\s*|\\b)${prov.code}(\\b|\\s*$)`, 'i').test(cLower)) {
-            candidateAllowedWholeRegionTokens.add(prov.name.toLowerCase());
-          }
-        }
-      }
-      if (Array.isArray(geo.data?.us_states)) {
-        for (const st of geo.data.us_states) {
-          if (cLower.includes(st.name.toLowerCase()) || new RegExp(`(,\\s*|\\b)${st.code}(\\b|\\s*$)`, 'i').test(cLower)) {
-            candidateAllowedWholeRegionTokens.add(st.name.toLowerCase());
-          }
-        }
-      }
-
-      if (Array.isArray(geo.data?.cities)) {
-        for (const city of geo.data.cities) {
-          const isMatch = (city.display_city && (cLower.includes(city.display_city.toLowerCase()) || city.display_city.toLowerCase().includes(cFirstPart))) ||
-                          (city.metro && (cLower.includes(city.metro.toLowerCase()) || city.metro.toLowerCase().includes(cFirstPart))) ||
-                          (Array.isArray(city.names) && city.names.some(n => cLower.includes(n.toLowerCase()) || cFirstPart.includes(n.toLowerCase())));
-          if (isMatch) {
-            city.names.forEach(n => candidateAllowedCityTokens.add(n.toLowerCase()));
-            if (city.display_city) candidateAllowedCityTokens.add(city.display_city.toLowerCase().split(',')[0].trim());
-            if (city.metro) candidateAllowedCityTokens.add(city.metro.toLowerCase());
-          }
-        }
-      }
-    }
-
-    // A. Match against explicit city / metro cluster tokens
-    for (const token of candidateAllowedCityTokens) {
-      if (token.length < 2) continue;
-      if (token.length <= 3) {
-        if (new RegExp(`\\b${token.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}\\b`, 'i').test(lower)) {
-          physicalCityMatch = true;
-          break;
-        }
-      } else {
-        if (lower.includes(token)) {
-          physicalCityMatch = true;
-          break;
-        }
-      }
-    }
-
-    // B. If no city token matched, check if job is pure province/state or country encompassed by candidate
-    if (!physicalCityMatch) {
-      const lowerClean = lower.replace(/^(location|lieu)\s*[:\-]?\s*/i, '').trim();
-      const lowerWithoutCountry = lowerClean.replace(/,\s*(canada|united states|usa|u\.s\.|us)\b/i, '').trim();
-
-      const isPureRegionOrNation = geo.caProvs.has(lowerClean) || geo.usStates.has(lowerClean) ||
-        geo.caProvs.has(lowerWithoutCountry) || geo.usStates.has(lowerWithoutCountry) ||
-        (countryScope === 'CA' && /^(canada|ca)$/i.test(lowerClean)) ||
-        (countryScope === 'US' && /^(united states|usa|us|u\.s\.)$/i.test(lowerClean)) ||
-        !lowerClean.includes(',');
-
-      if (isPureRegionOrNation) {
-        let hasConflictingCity = false;
-        if (Array.isArray(geo.data?.cities)) {
-          for (const c of geo.data.cities) {
-            if (c.names && c.names.some(n => n.length > 3 && lowerClean.includes(n))) {
-              const matchesOurCity = candidateAllowedCityTokens.has(c.display_city?.toLowerCase()?.split(',')[0]?.trim()) ||
-                c.names.some(n => candidateAllowedCityTokens.has(n.toLowerCase()));
-              if (!matchesOurCity) {
-                hasConflictingCity = true;
-                break;
-              }
-            }
-          }
-        }
-        if (!hasConflictingCity) {
-          const isNationwideHomeCountry = (countryScope === 'CA' && (isCanada || /canada/i.test(lowerClean))) ||
-                                          (countryScope === 'US' && (isUS || /united states|usa/i.test(lowerClean)));
-          const matchesRegion = candidateAllowedWholeRegionTokens.size > 0 && Array.from(candidateAllowedWholeRegionTokens).some(regToken =>
-            lowerClean === regToken || lowerWithoutCountry === regToken || (regToken.length > 3 && lowerClean.includes(regToken))
-          );
-
-          if (isNationwideHomeCountry || matchesRegion || candidateAllowedWholeRegionTokens.size === 0) {
-            physicalCityMatch = true;
-          }
-        }
-      }
-    }
-
-    if (!physicalCityMatch) return false;
+  if (candidateAllowsWorldwide || candidateAllowsNationwide) {
+    return { level: 3, pass: true, score: 85, isRemote: false, reason: 'Candidate accepts nationwide / worldwide' };
   }
 
-  return true;
+  // ── 3. Strict Physical Municipal Commute Check (Level 1 & Level 2) ──
+  // Check exact municipal GPS coordinates first (Level 1)
+  const jCoords = resolveCoordinates(clean);
+  if (jCoords) {
+    let minDist = 999;
+    for (const candLoc of candList) {
+      const cCoords = resolveCoordinates(candLoc);
+      if (cCoords) {
+        const d = calculateHaversineDistanceKm(cCoords.lat, cCoords.lon, jCoords.lat, jCoords.lon);
+        if (d < minDist) minDist = d;
+      }
+    }
+
+    const radius = Number(commuteRadiusKm) || 50;
+    if (minDist <= radius) {
+      const score = Math.round(100 - (minDist / radius) * 20);
+      return { level: 1, pass: true, score, distance: minDist, isRemote: false, reason: `Level 1: Municipal GPS (${minDist}km <= ${radius}km)` };
+    } else {
+      // Mapped municipal coordinates outside commute radius -> HARD REJECT!
+      return {
+        level: 1,
+        pass: false,
+        score: 15,
+        distance: minDist,
+        isRemote: false,
+        reason: `Outside commute radius (${minDist}km > ${radius}km)`
+      };
+    }
+  }
+
+  // Check metro cluster match (e.g. GTA, Greater London, Bay Area, Tri-State)
+  let isSameMetro = false;
+  let matchedMetro = '';
+  for (const candLoc of candList) {
+    const cClean = deaccent(String(candLoc || '').toLowerCase().trim());
+    for (const city of (geo.data?.cities || [])) {
+      const matchCand = (city.metro && cClean.includes(city.metro.toLowerCase())) ||
+                        (city.display_city && cClean.includes(deaccent(city.display_city.toLowerCase()).split(',')[0].trim())) ||
+                        (city.names && city.names.some(n => cClean.includes(deaccent(n.toLowerCase()))));
+      if (matchCand) {
+        const matchJob = (city.metro && clean.includes(city.metro.toLowerCase())) ||
+                         (city.names && city.names.some(n => clean.includes(deaccent(n.toLowerCase())))) ||
+                         (clean.includes('gta') && (city.names || []).includes('gta')) ||
+                         (clean.includes('bay area') && (city.metro || '').toLowerCase().includes('bay area')) ||
+                         (clean.includes('tri-state') && (city.metro || '').toLowerCase().includes('tri-state')) ||
+                         (clean.includes('greater london') && (city.metro || '').toLowerCase().includes('london'));
+        if (matchJob) {
+          isSameMetro = true;
+          matchedMetro = city.metro;
+          break;
+        }
+      }
+    }
+    if (isSameMetro) break;
+  }
+
+  if (isSameMetro) {
+    return { level: 2, pass: true, score: 90, isRemote: false, reason: `Level 2: Metro Cluster Match (${matchedMetro})` };
+  }
+
+  // Check if job is a pure province/state/region or nationwide string (without municipal city)
+  const isNationwide = isCountryNationwide(clean, countryScope);
+  const isPureRegion = isCountryPureRegion(clean, countryScope, geo);
+  const isPureProvinceOrNation = isNationwide || isPureRegion;
+
+  // Check Region / State Mismatch for Physical Roles with explicit towns/cities across all countries
+  if (!isPureProvinceOrNation) {
+    const candidateRegions = new Set();
+    for (const candLoc of candList) {
+      const cNorm = deaccent(String(candLoc || '')).toLowerCase();
+      const cParen = cNorm.match(/\(([a-z]{2,3})\)/i) || cNorm.match(/[,\s]([a-z]{2,3})([,\s]|$)/i);
+      if (cParen) candidateRegions.add(cParen[1].toLowerCase());
+
+      // Canadian provinces
+      for (const p of (geo.data?.canadian_provinces || [])) {
+        if (cNorm.includes(p.name.toLowerCase())) candidateRegions.add(p.name.toLowerCase());
+        if (p.code && (cNorm.includes(p.code.toLowerCase()) || (cParen && cParen[1].toLowerCase() === p.code.toLowerCase()))) {
+          candidateRegions.add(p.code.toLowerCase());
+          if (p.name) candidateRegions.add(p.name.toLowerCase());
+        }
+      }
+      // US states
+      for (const s of (geo.data?.us_states || [])) {
+        if (cNorm.includes(s.name.toLowerCase())) candidateRegions.add(s.name.toLowerCase());
+        if (s.code && (cNorm.includes(s.code.toLowerCase()) || (cParen && cParen[1].toLowerCase() === s.code.toLowerCase()))) {
+          candidateRegions.add(s.code.toLowerCase());
+          if (s.name) candidateRegions.add(s.name.toLowerCase());
+        }
+      }
+      // Global regions across all 18 countries from geo.countryRegions
+      if (geo.countryRegions) {
+        for (const [, regSet] of geo.countryRegions.entries()) {
+          for (const reg of regSet) {
+            if (cNorm.includes(reg)) candidateRegions.add(reg);
+          }
+        }
+      }
+    }
+
+    const jobRegions = new Set();
+    const jParen = clean.match(/\(([a-z]{2,3})\)/i) || clean.match(/[,\s]([a-z]{2,3})([,\s]|$)/i);
+    if (jParen) jobRegions.add(jParen[1].toLowerCase());
+
+    for (const p of (geo.data?.canadian_provinces || [])) {
+      if (clean.includes(p.name.toLowerCase())) jobRegions.add(p.name.toLowerCase());
+      if (p.code && (clean.includes(p.code.toLowerCase()) || (jParen && jParen[1].toLowerCase() === p.code.toLowerCase()))) {
+        jobRegions.add(p.code.toLowerCase());
+        if (p.name) jobRegions.add(p.name.toLowerCase());
+      }
+    }
+    for (const s of (geo.data?.us_states || [])) {
+      if (clean.includes(s.name.toLowerCase())) jobRegions.add(s.name.toLowerCase());
+      if (s.code && (clean.includes(s.code.toLowerCase()) || (jParen && jParen[1].toLowerCase() === s.code.toLowerCase()))) {
+        jobRegions.add(s.code.toLowerCase());
+        if (s.name) jobRegions.add(s.name.toLowerCase());
+      }
+    }
+    if (geo.countryRegions) {
+      for (const [, regSet] of geo.countryRegions.entries()) {
+        for (const reg of regSet) {
+          if (clean.includes(reg)) jobRegions.add(reg);
+        }
+      }
+    }
+
+    if (candidateRegions.size > 0 && jobRegions.size > 0) {
+      let hasOverlap = false;
+      for (const r of jobRegions) {
+        if (candidateRegions.has(r)) {
+          hasOverlap = true;
+          break;
+        }
+      }
+      if (!hasOverlap) {
+        const radius = Number(commuteRadiusKm) || 50;
+        return {
+          level: 1,
+          pass: false,
+          score: 15,
+          distance: 999,
+          isRemote: false,
+          reason: `Outside commute radius (Region/State mismatch > ${radius}km)`
+        };
+      }
+    }
+  }
+
+  // If the job specifies an unmapped explicit city name from database, check conflict
+  const parts = clean.split(/[\(\),\/]/).map(p => p.trim()).filter(Boolean);
+  let hasSpecificCity = false;
+
+  if (Array.isArray(geo.data?.cities)) {
+    for (const c of geo.data.cities) {
+      if (Array.isArray(c.names)) {
+        for (const n of c.names) {
+          const nClean = deaccent(n.toLowerCase());
+          if (nClean.length >= 3 && (parts.includes(nClean) || clean === nClean || clean.startsWith(nClean + ' ') || clean.includes(' ' + nClean))) {
+            hasSpecificCity = true;
+            break;
+          }
+        }
+      }
+      if (hasSpecificCity) break;
+    }
+  }
+
+  if (hasSpecificCity) {
+    // Unmapped city not in candidate's commute/metro cluster -> HARD REJECT!
+    const radius = Number(commuteRadiusKm) || 50;
+    return {
+      level: 1,
+      pass: false,
+      score: 15,
+      distance: 999,
+      isRemote: false,
+      reason: `Outside commute radius (unmapped municipal city > ${radius}km)`
+    };
+  }
+
+  // ── 4. Missing / Sparse Location Fallbacks (Level 3 & Level 4) ──
+  // Level 3: Explicit Nationwide In-Country Match across all countries
+  if (isNationwide) {
+    return { level: 3, pass: true, score: 85, isRemote: false, reason: 'Level 3: Nationwide In-Country Match' };
+  }
+
+  // Pure province/state/region strings (e.g. 'Ontario, Canada', 'Bavaria, Germany', 'NSW, Australia' with no municipal city)
+  if (isPureProvinceOrNation) {
+    return { level: 3, pass: true, score: 85, isRemote: false, reason: 'Level 3: Provincial / Regional Match' };
+  }
+
+  // Level 4: Board Jurisdiction Fallback for blank/sparse/unspecified location strings ONLY
+  const isBlankOrUnspecified = !clean || /^(remote|unspecified|remote \/ unspecified|nationwide)$/i.test(clean);
+  if (isBlankOrUnspecified) {
+    for (const [boardKey, jurisdiction] of Object.entries(BOARD_JURISDICTIONS)) {
+      if (normSource.includes(boardKey)) {
+        if (countryScope === jurisdiction || countryScope === 'GLOBAL' || countryScope === 'AUTO' || !countryScope) {
+          return { level: 4, pass: true, score: 85, isRemote: false, reason: `Level 4: Board Jurisdiction Match (${jurisdiction})` };
+        }
+      }
+    }
+  }
+
+  // If the listing specifies an unresolvable non-blank physical location that didn't match candidate's commute, reject it
+  if (clean && !isBlankOrUnspecified) {
+    return {
+      level: 1,
+      pass: false,
+      score: 15,
+      distance: 999,
+      isRemote: false,
+      reason: 'Outside commute radius (unrecognized physical location outside target area)'
+    };
+  }
+
+  return { level: 0, pass: false, score: 0, isRemote: false, reason: 'Unresolved' };
+}
+
+function isJobLocationEligible(jobLoc, candidateLocations = [], countryScope = 'CA', isJobRemote = false, jobDesc = '', boardSource = '', commuteRadiusKm = 50) {
+  const ladder = resolveHierarchicalGeo(jobLoc, candidateLocations, countryScope, jobDesc, boardSource, isJobRemote, commuteRadiusKm);
+  if (ladder) {
+    return ladder.pass;
+  }
+  return false;
 }
 
 // ── Coordinates and Haversine Distance ──────────────────────────────────────
@@ -626,17 +975,161 @@ const CITY_COORDINATES = Object.freeze({
   'atlanta': { lat: 33.7490, lon: -84.3880 },
   'miami': { lat: 25.7617, lon: -80.1918 },
 
-  // Global Hubs
+  // Global Hubs & Metros (All 18 Supported Countries)
+  // United Kingdom (GB)
+  'london': { lat: 51.5074, lon: -0.1278 },
   'london, uk': { lat: 51.5074, lon: -0.1278 },
+  'greater london': { lat: 51.5074, lon: -0.1278 },
+  'manchester': { lat: 53.4808, lon: -2.2426 },
+  'birmingham': { lat: 52.4862, lon: -1.8904 },
+  'leeds': { lat: 53.8008, lon: -1.5491 },
+  'glasgow': { lat: 55.8642, lon: -4.2518 },
+  'edinburgh': { lat: 55.9533, lon: -3.1883 },
+  'bristol': { lat: 51.4545, lon: -2.5879 },
+  'liverpool': { lat: 53.4084, lon: -2.9916 },
+  'sheffield': { lat: 53.3811, lon: -1.4701 },
+  'newcastle': { lat: 54.9783, lon: -1.6178 },
+  'nottingham': { lat: 52.9548, lon: -1.1581 },
+
+  // Germany (DE)
   'berlin': { lat: 52.5200, lon: 13.4050 },
-  'paris': { lat: 48.8566, lon: 2.3522 },
-  'singapore': { lat: 1.3521, lon: 103.8198 },
+  'munich': { lat: 48.1351, lon: 11.5820 },
+  'münchen': { lat: 48.1351, lon: 11.5820 },
+  'frankfurt': { lat: 50.1109, lon: 8.6821 },
+  'hamburg': { lat: 53.5511, lon: 9.9937 },
+  'cologne': { lat: 50.9375, lon: 6.9603 },
+  'köln': { lat: 50.9375, lon: 6.9603 },
+  'stuttgart': { lat: 48.7758, lon: 9.1829 },
+  'düsseldorf': { lat: 51.2277, lon: 6.7735 },
+  'dusseldorf': { lat: 51.2277, lon: 6.7735 },
+  'leipzig': { lat: 51.3397, lon: 12.3731 },
+  'dresden': { lat: 51.0504, lon: 13.7373 },
+  'hannover': { lat: 52.3759, lon: 9.7320 },
+  'nuremberg': { lat: 49.4521, lon: 11.0767 },
+
+  // Australia (AU)
   'sydney': { lat: -33.8688, lon: 151.2093 },
   'melbourne': { lat: -37.8136, lon: 144.9631 },
-  'dubai': { lat: 25.2048, lon: 55.2708 },
-  'tokyo': { lat: 35.6762, lon: 139.6503 },
+  'brisbane': { lat: -27.4698, lon: 153.0251 },
+  'perth': { lat: -31.9505, lon: 115.8605 },
+  'adelaide': { lat: -34.9285, lon: 138.6007 },
+  'canberra': { lat: -35.2809, lon: 149.1300 },
+  'gold coast': { lat: -28.0167, lon: 153.4000 },
+  'newcastle, au': { lat: -32.9283, lon: 151.7817 },
+
+  // France (FR)
+  'paris': { lat: 48.8566, lon: 2.3522 },
+  'lyon': { lat: 45.7640, lon: 4.8357 },
+  'marseille': { lat: 43.2965, lon: 5.3698 },
+  'toulouse': { lat: 43.6047, lon: 1.4442 },
+  'nice': { lat: 43.7102, lon: 7.2620 },
+  'nantes': { lat: 47.2184, lon: -1.5536 },
+  'strasbourg': { lat: 48.5734, lon: 7.7521 },
+  'bordeaux': { lat: 44.8378, lon: -0.5792 },
+  'lille': { lat: 50.6292, lon: 3.0573 },
+
+  // India (IN)
   'bengaluru': { lat: 12.9716, lon: 77.5946 },
-  'bangalore': { lat: 12.9716, lon: 77.5946 }
+  'bangalore': { lat: 12.9716, lon: 77.5946 },
+  'mumbai': { lat: 19.0760, lon: 72.8777 },
+  'delhi': { lat: 28.7041, lon: 77.1025 },
+  'new delhi': { lat: 28.6139, lon: 77.2090 },
+  'hyderabad': { lat: 17.3850, lon: 78.4867 },
+  'chennai': { lat: 13.0827, lon: 80.2707 },
+  'pune': { lat: 18.5204, lon: 73.8567 },
+  'kolkata': { lat: 22.5726, lon: 88.3639 },
+  'ahmedabad': { lat: 23.0225, lon: 72.5714 },
+  'gurgaon': { lat: 28.4595, lon: 77.0266 },
+  'gurugram': { lat: 28.4595, lon: 77.0266 },
+  'noida': { lat: 28.5355, lon: 77.3910 },
+
+  // Netherlands (NL)
+  'amsterdam': { lat: 52.3676, lon: 4.9041 },
+  'rotterdam': { lat: 51.9244, lon: 4.4777 },
+  'the hague': { lat: 52.0705, lon: 4.3007 },
+  'den haag': { lat: 52.0705, lon: 4.3007 },
+  'utrecht': { lat: 52.0907, lon: 5.1214 },
+  'eindhoven': { lat: 51.4416, lon: 5.4697 },
+
+  // UAE (AE)
+  'dubai': { lat: 25.2048, lon: 55.2708 },
+  'abu dhabi': { lat: 24.4539, lon: 54.3773 },
+  'sharjah': { lat: 25.3463, lon: 55.4209 },
+
+  // Singapore (SG)
+  'singapore': { lat: 1.3521, lon: 103.8198 },
+
+  // Japan (JP)
+  'tokyo': { lat: 35.6762, lon: 139.6503 },
+  'osaka': { lat: 34.6937, lon: 135.5023 },
+  'kyoto': { lat: 35.0116, lon: 135.7681 },
+  'yokohama': { lat: 35.4437, lon: 139.6380 },
+  'nagoya': { lat: 35.1815, lon: 136.9066 },
+  'fukuoka': { lat: 33.5904, lon: 130.4017 },
+
+  // Brazil (BR)
+  'são paulo': { lat: -23.5505, lon: -46.6333 },
+  'sao paulo': { lat: -23.5505, lon: -46.6333 },
+  'rio de janeiro': { lat: -22.9068, lon: -43.1729 },
+  'belo horizonte': { lat: -19.9167, lon: -43.9345 },
+  'brasília': { lat: -15.7975, lon: -47.8919 },
+  'brasilia': { lat: -15.7975, lon: -47.8919 },
+  'curitiba': { lat: -25.4290, lon: -49.2671 },
+  'porto alegre': { lat: -30.0346, lon: -51.2177 },
+
+  // Italy (IT)
+  'rome': { lat: 41.9028, lon: 12.4964 },
+  'roma': { lat: 41.9028, lon: 12.4964 },
+  'milan': { lat: 45.4642, lon: 9.1900 },
+  'milano': { lat: 45.4642, lon: 9.1900 },
+  'turin': { lat: 45.0703, lon: 7.6869 },
+  'torino': { lat: 45.0703, lon: 7.6869 },
+  'naples': { lat: 40.8518, lon: 14.2681 },
+  'napoli': { lat: 40.8518, lon: 14.2681 },
+  'florence': { lat: 43.7696, lon: 11.2558 },
+  'firenze': { lat: 43.7696, lon: 11.2558 },
+  'bologna': { lat: 44.4949, lon: 11.3426 },
+
+  // Poland (PL)
+  'warsaw': { lat: 52.2297, lon: 21.0122 },
+  'warszawa': { lat: 52.2297, lon: 21.0122 },
+  'krakow': { lat: 50.0647, lon: 19.9450 },
+  'kraków': { lat: 50.0647, lon: 19.9450 },
+  'wroclaw': { lat: 51.1079, lon: 17.0385 },
+  'wrocław': { lat: 51.1079, lon: 17.0385 },
+  'gdansk': { lat: 54.3520, lon: 18.6466 },
+  'gdańsk': { lat: 54.3520, lon: 18.6466 },
+  'poznan': { lat: 52.4064, lon: 16.9252 },
+  'poznań': { lat: 52.4064, lon: 16.9252 },
+
+  // South Africa (ZA)
+  'johannesburg': { lat: -26.2041, lon: 28.0473 },
+  'cape town': { lat: -33.9249, lon: 18.4241 },
+  'durban': { lat: -29.8587, lon: 31.0218 },
+  'pretoria': { lat: -25.7479, lon: 28.2293 },
+
+  // Austria (AT)
+  'vienna': { lat: 48.2082, lon: 16.3738 },
+  'wien': { lat: 48.2082, lon: 16.3738 },
+  'graz': { lat: 47.0707, lon: 15.4395 },
+  'linz': { lat: 48.3069, lon: 14.2858 },
+  'salzburg': { lat: 47.8095, lon: 13.0550 },
+  'innsbruck': { lat: 47.2692, lon: 11.4041 },
+
+  // New Zealand (NZ)
+  'auckland': { lat: -36.8485, lon: 174.7633 },
+  'wellington': { lat: -41.2865, lon: 174.7762 },
+  'christchurch': { lat: -43.5321, lon: 172.6362 },
+
+  // Mexico (MX)
+  'mexico city': { lat: 19.4326, lon: -99.1332 },
+  'ciudad de méxico': { lat: 19.4326, lon: -99.1332 },
+  'cdmx': { lat: 19.4326, lon: -99.1332 },
+  'guadalajara': { lat: 20.6597, lon: -103.3496 },
+  'monterrey': { lat: 25.6866, lon: -100.3161 },
+  'puebla': { lat: 19.0414, lon: -98.2063 },
+  'querétaro': { lat: 20.5888, lon: -100.3899 },
+  'queretaro': { lat: 20.5888, lon: -100.3899 }
 });
 
 function calculateHaversineDistanceKm(lat1, lon1, lat2, lon2) {
@@ -652,7 +1145,8 @@ function calculateHaversineDistanceKm(lat1, lon1, lat2, lon2) {
 
 function resolveCoordinates(loc) {
   if (!loc || typeof loc !== 'string') return null;
-  const clean = loc.toLowerCase().replace(/^(location|lieu)\s*[:\-]?\s*/i, '').trim();
+  const rawClean = loc.toLowerCase().replace(/^(location|lieu)\s*[:\-]?\s*/i, '').trim();
+  const clean = deaccent(rawClean);
   const parts = clean.split(/[,\(\)\/]/).map(p => p.trim()).filter(Boolean);
   for (const p of parts) {
     if (CITY_COORDINATES[p]) return CITY_COORDINATES[p];
@@ -721,16 +1215,30 @@ function calculateCommuteDistanceKm(jobLoc, candidateLocations = []) {
   return minDistance;
 }
 
-function calculateLocationFitScore(jobLoc, candidateLocations = [], countryScope = 'GLOBAL', isJobRemote = false, candidateWorkType = 'Open to All', commuteRadiusKm = 25, jobDesc = '') {
+function calculateLocationFitScore(jobLoc, candidateLocations = [], countryScope = 'GLOBAL', isJobRemote = false, candidateWorkType = 'Open to All', commuteRadiusKm = 50, jobDesc = '', boardSource = '') {
+  if (!jobLoc && boardSource) {
+    const ladder = resolveHierarchicalGeo(jobLoc, candidateLocations, countryScope, jobDesc, boardSource, isJobRemote, commuteRadiusKm);
+    if (ladder.pass) return ladder.score;
+  }
   if (!jobLoc || typeof jobLoc !== 'string') return 80;
   const lower = jobLoc.toLowerCase().trim();
   const descText = String(jobDesc || '').toLowerCase();
   const candLocsText = (Array.isArray(candidateLocations) ? candidateLocations.join(' ') : String(candidateLocations || '')).toLowerCase();
   const pref = (candidateWorkType || 'Open to All').toLowerCase().trim();
 
+  // Check Hierarchical Geo Ladder with commute radius bounds
+  const ladderRes = resolveHierarchicalGeo(jobLoc, candidateLocations, countryScope, descText, boardSource, isJobRemote, commuteRadiusKm);
+  if (!ladderRes.pass) {
+    return 15; // Hard rejection for out-of-commute physical cities!
+  }
+  if (ladderRes.pass && (ladderRes.level >= 3 || ladderRes.isRemote)) {
+    return ladderRes.score;
+  }
+
   const hasNegativeRemote = isExplicitlyNegativeRemote(lower) || isExplicitlyNegativeRemote(descText);
   const isDetectedRemote = !hasNegativeRemote && (
     isJobRemote ||
+    ladderRes.isRemote ||
     /^(worldwide|global|remote|anywhere)$/i.test(lower) ||
     /\b(remote|work from home|wfh|telecommute|virtual|anywhere)\b/i.test(lower) ||
     /\(remote\)|-\s*remote|remote\s*in\b|canada\s*wide\s*remote|remote\s*across/i.test(lower) ||
@@ -738,7 +1246,7 @@ function calculateLocationFitScore(jobLoc, candidateLocations = [], countryScope
   );
 
   // 1. Check basic country eligibility & city bounds
-  const eligible = isJobLocationEligible(jobLoc, candidateLocations, countryScope, isDetectedRemote, descText);
+  const eligible = isJobLocationEligible(jobLoc, candidateLocations, countryScope, isDetectedRemote, descText, boardSource, commuteRadiusKm);
   if (!eligible) return 15;
 
   const isHybridJob = /\b(hybrid|hybride|flexible work model|in-office \d days|partially remote|in-office and remote|in office and remote)\b/i.test(`${lower} ${descText}`);
@@ -767,6 +1275,11 @@ function calculateLocationFitScore(jobLoc, candidateLocations = [], countryScope
   const allowsAll = isCandidateExplicitNationwide(candidateLocations, countryScope) || /worldwide|global|anywhere/i.test(candLocsText);
   if (allowsAll) {
     return 85;
+  }
+
+  // Level 2 Metro Cluster Match
+  if (ladderRes.pass && ladderRes.level === 2) {
+    return ladderRes.score;
   }
 
   // 5. Dynamic Radial Gradient Scoring for Onsite / Hybrid Positions
@@ -919,15 +1432,20 @@ function expandHyphenatedTokens(text) {
  *   [Seniority Modifier] + [Domain Core] + [Functional Role Noun]
  * Zero hardcoded job titles or industry blacklists.
  */
-function isJobRoleRelevant(jobTitle, targetTitles = []) {
+function isJobRoleRelevant(jobTitle, targetTitles = [], countryScope = 'CA') {
   if (!jobTitle || typeof jobTitle !== 'string') return false;
   if (!Array.isArray(targetTitles) || targetTitles.length === 0) return true;
 
   const titleLower = jobTitle.toLowerCase().trim();
 
-  // 1. Language Guard (Canada / US non-English postings filtered unless candidate specifies bilingual)
-  if (/\b(français|francais|\(fr\)|-fr)\b/i.test(titleLower) && !targetTitles.some(t => /french|bilingual|français/i.test(t))) {
-    return false;
+  // 1. Language Guard: Only filter non-English postings if candidate's country is English-primary (US, GB, AU, NZ)
+  // and candidate did not specify multi-lingual / target language.
+  const isEnglishOnlyCountry = /^(US|GB|AU|NZ)$/i.test(countryScope);
+  const wantsBilingualOrNative = targetTitles.some(t => /french|français|francais|german|deutsch|spanish|español|espanol|bilingual|multilingual/i.test(t));
+  if (isEnglishOnlyCountry && !wantsBilingualOrNative) {
+    if (/\b(français|francais|\(fr\)|-fr)\b/i.test(titleLower)) {
+      return false;
+    }
   }
 
   // 2. Hierarchy & Seniority Alignment (Dynamically derived from candidate intent)
@@ -1567,11 +2085,19 @@ module.exports = {
   detectCandidateTimezone,
   searchLiveCities,
   calculateLocationFitScore,
+  resolveHierarchicalGeo,
+  BOARD_JURISDICTIONS,
+  REMOTE_BOARDS,
   isExplicitlyNegativeRemote,
   calculateHaversineDistanceKm,
   resolveCoordinates,
   calculateCommuteDistanceKm,
   CITY_COORDINATES,
   SUPPORTED_COUNTRIES,
-  COUNTRY_PATTERNS
+  NATIONWIDE_PATTERNS,
+  isCountryNationwide,
+  isCountryPureRegion,
+  stripCountryNames,
+  detectCountryFromLocation,
+  getCandidateAllowedCountries
 };

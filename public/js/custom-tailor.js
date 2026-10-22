@@ -4,28 +4,35 @@
  */
 
 async function evaluateCustomJob() {
-  if (typeof validateFormFields === 'function') {
-    const isValid = validateFormFields([
-      { field: 'cust-title', type: 'required', message: 'Job title is required.' },
-      { field: 'cust-desc', type: 'required', message: 'Job description text is required.' }
-    ]);
-    if (!isValid) {
-      showToast('Please enter both Job Title and Job Description.', 'error');
-      return;
-    }
-  }
-
   const title = document.getElementById('cust-title')?.value.trim();
   const company = document.getElementById('cust-company')?.value.trim();
   const location = document.getElementById('cust-location')?.value.trim();
   const url = document.getElementById('cust-url')?.value.trim();
   const description = document.getElementById('cust-desc')?.value.trim();
 
+  // Client-Side Multi-Stage Validation
+  if (!title || title.length < 3) {
+    if (typeof showToast === 'function') showToast('Job title is required (at least 3 characters).', 'error');
+    return;
+  }
+  if (title.length > 150) {
+    if (typeof showToast === 'function') showToast('Job title is too long (maximum 150 characters).', 'error');
+    return;
+  }
+  if (!description || description.length < 150) {
+    if (typeof showToast === 'function') showToast('Job description is too brief (minimum 150 characters). Please paste the full job posting.', 'error');
+    return;
+  }
+  if (url && !/^https?:\/\/[^\s$.?#].[^\s]*$/i.test(url)) {
+    if (typeof showToast === 'function') showToast('Invalid URL format. Please enter a link starting with http:// or https://, or leave empty.', 'error');
+    return;
+  }
+
   const resBox = document.getElementById('cust-result-box');
   if (resBox) {
     resBox.innerHTML = `
       <div class="py-8 flex flex-col items-center">
-        <svg class="w-8 h-8 text-blue-500 animate-spin mb-3" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+        <svg class="w-8 h-8 text-[#D9A441] animate-spin mb-3" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
         <p class="text-sm font-semibold text-white">Analyzing Job Requirements with Gemini...</p>
         <p class="text-xs text-slate-400 mt-1">Comparing seniority, required tools, and duties with your verified profile...</p>
       </div>
@@ -50,7 +57,6 @@ async function evaluateCustomJob() {
       const jdSummary = formatJobDescriptionSummary(job.description);
       const jdFullHtml = formatFullJobDescription(job.description);
       const hasFullJd = Boolean(job.description && job.description.trim().length > 50);
-      const resumeInsight = job.why_this_fits || job.reasoning || 'Evaluated against candidate profile';
       const matchedSkills = (job.key_matched_skills || []).slice(0, 8);
 
       resBox.className = "app-card rounded-xl p-5 sm:p-6 border border-[#2B3036] bg-[#16191E] text-left flex flex-col gap-4";
@@ -115,6 +121,24 @@ async function evaluateCustomJob() {
           </div>
         </div>
 
+        <!-- In-Depth Fit & Gap Dual Breakdown -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+          <div class="p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/20 text-xs">
+            <div class="flex items-center gap-2 mb-1.5 text-emerald-400 font-bold uppercase text-[11px] tracking-wider">
+              <svg class="w-4 h-4 shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+              <span>Why You Are a Great Fit</span>
+            </div>
+            <p class="text-[#CBD5E1] leading-relaxed">${escapeHtml(job.why_this_fits || 'Verified skills and experience map strongly to requirements.')}</p>
+          </div>
+          <div class="p-4 rounded-xl bg-amber-500/5 border border-amber-500/20 text-xs">
+            <div class="flex items-center gap-2 mb-1.5 text-amber-400 font-bold uppercase text-[11px] tracking-wider">
+              <svg class="w-4 h-4 shrink-0 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+              <span>Potential Gaps & Missing Requirements</span>
+            </div>
+            <p class="text-[#CBD5E1] leading-relaxed">${escapeHtml(job.why_not_fit_gaps || 'Review secondary requirements before submitting.')}</p>
+          </div>
+        </div>
+
         ${matchedSkills.length ? `
           <div class="pt-1 flex items-center gap-2 flex-wrap">
             <span class="text-[10px] text-[#9AA0A6] uppercase tracking-wider font-semibold shrink-0">Matched Skills:</span>
@@ -127,19 +151,36 @@ async function evaluateCustomJob() {
           </div>
         ` : ''}
 
+        ${job.can_tailor ? `
         <div class="pt-2 border-t border-[#2B3036]/60 flex items-center gap-3">
-          <button onclick='applyToCustomEvaluated(${JSON.stringify(job)})' class="w-full py-2.5 px-4 rounded-md text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] transition-all flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer shadow-xs">
+          <button onclick='applyToCustomEvaluated(${JSON.stringify(job).replace(/'/g, "&apos;")})' class="w-full py-2.5 px-4 rounded-md text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] transition-all flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer shadow-xs">
             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            <span>Generate Tailored ATS PDF Resume & Cover Letter</span>
+            <span>Tailor Resume & Cover Letter (.docx / .pdf)</span>
           </button>
-        </div>
+        </div>` : ''}
       `;
       await loadStatus();
     } else if (resBox) {
-      resBox.innerHTML = `<p class="text-rose-400 text-sm font-mono">Evaluation failed: ${data.error}</p>`;
+      resBox.className = "app-card rounded-xl p-5 border border-rose-500/30 bg-rose-500/10 text-left flex flex-col gap-2";
+      resBox.innerHTML = `
+        <div class="flex items-center gap-2 text-rose-400 font-bold text-xs uppercase tracking-wider">
+          <svg class="w-4 h-4 shrink-0 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span>Evaluation Notice</span>
+        </div>
+        <p class="text-xs text-rose-200 leading-relaxed font-sans">${escapeHtml(data.error || 'Evaluation could not be completed.')}</p>
+      `;
     }
   } catch (e) {
-    if (resBox) resBox.innerHTML = `<p class="text-rose-400 text-sm font-mono">Network error: ${e.message}</p>`;
+    if (resBox) {
+      resBox.className = "app-card rounded-xl p-5 border border-rose-500/30 bg-rose-500/10 text-left flex flex-col gap-2";
+      resBox.innerHTML = `
+        <div class="flex items-center gap-2 text-rose-400 font-bold text-xs uppercase tracking-wider">
+          <svg class="w-4 h-4 shrink-0 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span>Network Error</span>
+        </div>
+        <p class="text-xs text-rose-200 leading-relaxed font-mono">${escapeHtml(e.message)}</p>
+      `;
+    }
   }
 }
 

@@ -481,8 +481,8 @@ async function initCanadaCities() {
 function isLocationInCountryScope(locStr, countryScope) {
   if (!locStr || !countryScope) return false;
   const lower = locStr.toLowerCase().trim();
-  if (lower.includes('remote') || lower.includes('worldwide')) return true;
-  if (countryScope === 'GLOBAL' || countryScope === 'ALL') return true;
+  if (lower.includes('remote') || lower.includes('worldwide') || lower.includes('anywhere')) return true;
+  if (countryScope === 'GLOBAL' || countryScope === 'ALL' || countryScope === 'AUTO') return true;
   if (countryScope === 'US_CA') {
     return isLocationInCountryScope(locStr, 'US') || isLocationInCountryScope(locStr, 'CA');
   }
@@ -492,13 +492,29 @@ function isLocationInCountryScope(locStr, countryScope) {
     );
     if (match) return match.country_code === countryScope;
   }
-  if (countryScope === 'CA') return lower.includes('canada') || /,\s*(on|bc|qc|ab|mb|sk|ns|nb|nl|pe|nt|nu|yt)\b/i.test(lower);
-  if (countryScope === 'US') return lower.includes('usa') || lower.includes('united states') || /,\s*(al|ak|az|ar|ca|co|ct|de|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|mn|ms|mo|mt|ne|nv|nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy|dc)\b/i.test(lower);
-  if (countryScope === 'GB') return lower.includes('uk') || lower.includes('united kingdom') || lower.includes('london');
-  if (countryScope === 'DE') return lower.includes('germany') || lower.includes('deutschland') || lower.includes('berlin');
-  if (countryScope === 'IN') return lower.includes('india') || lower.includes('bengaluru') || lower.includes('delhi');
-  if (countryScope === 'AU') return lower.includes('australia') || lower.includes('sydney');
-  if (countryScope === 'FR') return lower.includes('france') || lower.includes('paris');
+  const COUNTRY_MATCHERS = {
+    CA: () => lower.includes('canada') || /,\s*(on|bc|qc|ab|mb|sk|ns|nb|nl|pe|nt|nu|yt)\b/i.test(lower) || /\b(ontario|quebec|british columbia|alberta)\b/i.test(lower),
+    US: () => lower.includes('usa') || lower.includes('united states') || /,\s*(al|ak|az|ar|ca|co|ct|de|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|mn|ms|mo|mt|ne|nv|nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy|dc)\b/i.test(lower),
+    GB: () => lower.includes('uk') || lower.includes('united kingdom') || lower.includes('great britain') || lower.includes('england') || lower.includes('scotland') || lower.includes('wales') || /\b(london|manchester|birmingham|leeds|edinburgh|glasgow)\b/i.test(lower),
+    DE: () => lower.includes('germany') || lower.includes('deutschland') || /\b(berlin|munich|münchen|frankfurt|hamburg|cologne|köln|stuttgart)\b/i.test(lower),
+    AU: () => lower.includes('australia') || /,\s*(nsw|vic|qld|wa|sa|tas|act|nt)\b/i.test(lower) || /\b(sydney|melbourne|brisbane|perth|adelaide)\b/i.test(lower),
+    FR: () => lower.includes('france') || /\b(paris|lyon|marseille|toulouse|bordeaux|nantes|lille|nice)\b/i.test(lower),
+    IN: () => lower.includes('india') || /\b(bengaluru|bangalore|delhi|mumbai|hyderabad|pune|chennai|noida|gurgaon)\b/i.test(lower),
+    NL: () => lower.includes('netherlands') || lower.includes('nederland') || lower.includes('holland') || /\b(amsterdam|rotterdam|utrecht|the hague|den haag)\b/i.test(lower),
+    AE: () => lower.includes('uae') || lower.includes('united arab emirates') || lower.includes('gulf') || /\b(dubai|abu dhabi|sharjah)\b/i.test(lower),
+    SG: () => lower.includes('singapore'),
+    JP: () => lower.includes('japan') || /\b(tokyo|osaka|kyoto|yokohama|nagoya|fukuoka)\b/i.test(lower),
+    BR: () => lower.includes('brazil') || lower.includes('brasil') || /\b(são paulo|sao paulo|rio de janeiro|curitiba|belo horizonte)\b/i.test(lower),
+    IT: () => lower.includes('italy') || lower.includes('italia') || /\b(rome|roma|milan|milano|turin|torino|florence|firenze|naples)\b/i.test(lower),
+    PL: () => lower.includes('poland') || lower.includes('polska') || /\b(warsaw|warszawa|krakow|kraków|wroclaw|wrocław|gdansk)\b/i.test(lower),
+    ZA: () => lower.includes('south africa') || /\b(johannesburg|cape town|durban|pretoria)\b/i.test(lower),
+    AT: () => lower.includes('austria') || lower.includes('österreich') || /\b(vienna|wien|graz|linz|salzburg)\b/i.test(lower),
+    NZ: () => lower.includes('new zealand') || /\b(auckland|wellington|christchurch)\b/i.test(lower),
+    MX: () => lower.includes('mexico') || lower.includes('méxico') || /\b(cdmx|mexico city|guadalajara|monterrey|puebla|querétaro)\b/i.test(lower)
+  };
+  if (COUNTRY_MATCHERS[countryScope]) {
+    return COUNTRY_MATCHERS[countryScope]();
+  }
   return false;
 }
 window.isLocationInCountryScope = isLocationInCountryScope;
@@ -1112,11 +1128,37 @@ window.selectComboboxLocation = selectComboboxLocation;
 window.filterAndRenderLocationSuggestions = filterAndRenderLocationSuggestions;
 window.closeComboboxDropdown = closeComboboxDropdown;
 
+function hydrateFromCachedSettings() {
+  try {
+    const raw = localStorage.getItem('jobryt_cached_settings');
+    if (!raw) return;
+    const cached = JSON.parse(raw);
+    if (cached && typeof cached === 'object') {
+      window.currentSettings = cached;
+      currentSettings = cached;
+      if (Array.isArray(cached.target_titles) && cached.target_titles.length > 0) {
+        window.targetRolesList = [...cached.target_titles];
+      } else if (Array.isArray(cached.target_roles) && cached.target_roles.length > 0) {
+        window.targetRolesList = [...cached.target_roles];
+      }
+      if (Array.isArray(cached.locations) && cached.locations.length > 0) {
+        window.targetLocationsList = [...cached.locations];
+      } else if (Array.isArray(cached.target_locations) && cached.target_locations.length > 0) {
+        window.targetLocationsList = [...cached.target_locations];
+      }
+    }
+  } catch (_) {}
+}
+window.hydrateFromCachedSettings = hydrateFromCachedSettings;
+
 async function loadSettings() {
   window._isLoadingSettings = true;
   try {
     const res = await fetch('/api/settings');
     currentSettings = await res.json();
+    try {
+      localStorage.setItem('jobryt_cached_settings', JSON.stringify(currentSettings));
+    } catch (_) {}
     const cfgScore = document.getElementById('cfg-score');
     if (cfgScore) cfgScore.value = currentSettings.score_threshold || 60;
     const lblScore = document.getElementById('lbl-score');
@@ -1567,6 +1609,9 @@ async function searchRecruiters() {
 async function loadTelegramStatus() {
   try {
     const res = await fetch('/api/telegram/status');
+    if (!res.ok) return;
+    const cType = res.headers.get('content-type') || '';
+    if (!cType.includes('application/json')) return;
     const data = await res.json();
     if (data.bot) {
       const userElem = document.getElementById('tg-info-username');
@@ -1818,11 +1863,59 @@ document.addEventListener('input', (e) => {
 // Status badges on tabs + "setup incomplete" banner
 function hasConnectedAiKey() {
   if (window._llmKeyConnected) return true;
+  try {
+    const localKey = localStorage.getItem('jobryt_llm_api_key');
+    if (localKey && localKey.trim() !== '') return true;
+  } catch (_) {}
+  if (window.currentStatus && window.currentStatus.llm && window.currentStatus.llm.hasKey) return true;
+  if (window.currentSettings && window.currentSettings.api_keys && (window.currentSettings.api_keys.llm?.key || window.currentSettings.api_keys.gemini || window.currentSettings.api_keys.openai || window.currentSettings.api_keys.claude)) {
+    return true;
+  }
   const env = window.currentEnv || {};
-  return ['GEMINI_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY'].some(k => Boolean(env[k]));
+  const aiKeys = [
+    'GEMINI_API_KEY',
+    'GOOGLE_API_KEY',
+    'OPENAI_API_KEY',
+    'ANTHROPIC_API_KEY',
+    'DEEPSEEK_API_KEY',
+    'GROQ_API_KEY',
+    'OPENROUTER_API_KEY'
+  ];
+  if (aiKeys.some(k => Boolean(env[k]))) return true;
+  const modelElem = document.getElementById('metric-model');
+  if (modelElem && modelElem.innerText) {
+    const t = modelElem.innerText.trim();
+    if (t !== '' && t !== '-' && t !== '—' && t !== 'Loading...' && t !== 'Not Configured') {
+      return true;
+    }
+  }
+  return false;
 }
+window.hasConnectedAiKey = hasConnectedAiKey;
 
 function updateSettingsTabBadges() {
+  const globalBanner = document.getElementById('global-setup-banner');
+  const banner = document.getElementById('settings-setup-banner');
+
+  // Guard against cold-boot FOUC (suppress banner ONLY during active bootstrap if data not yet in memory)
+  if (window._bootstrapComplete === false) {
+    const hasData = Boolean(
+      (window.currentSettings && Object.keys(window.currentSettings).length > 0) ||
+      (window.targetRolesList && window.targetRolesList.length > 0)
+    );
+    if (!hasData) {
+      if (globalBanner && globalBanner.classList) {
+        if (typeof globalBanner.classList.add === 'function') globalBanner.classList.add('hidden');
+        else if (typeof globalBanner.classList.toggle === 'function') globalBanner.classList.toggle('hidden', true);
+      }
+      if (banner && banner.classList) {
+        if (typeof banner.classList.add === 'function') banner.classList.add('hidden');
+        else if (typeof banner.classList.toggle === 'function') banner.classList.toggle('hidden', true);
+      }
+      return;
+    }
+  }
+
   const boardsBadge = document.getElementById('tab-badge-boards');
   if (boardsBadge) {
     const boxes = document.querySelectorAll('#boards-toggles input[type="checkbox"]');
@@ -1853,15 +1946,68 @@ function updateSettingsTabBadges() {
     aiBadge.setAttribute('aria-label', connected ? '' : 'AI key not connected');
   }
 
-  const incomplete = !((window.targetRolesList || []).length)
-    || !((window.targetLocationsList || []).length)
-    || !(document.getElementById('cfg-scope')?.value)
-    || !connected;
-  const banner = document.getElementById('settings-setup-banner');
+  const llmStatusBadge = document.getElementById('llm-active-status-badge');
+  if (llmStatusBadge) {
+    if (connected) {
+      llmStatusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25';
+      const provider = (window.currentSettings?.llm_provider || window.currentStatus?.llm?.provider || 'AI').toUpperCase();
+      llmStatusBadge.innerHTML = `● ${provider} Connected`;
+    } else {
+      llmStatusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-amber-500/10 text-amber-400 border border-amber-500/25';
+      llmStatusBadge.innerHTML = `○ Not Connected`;
+    }
+  }
+
+  function getMissingSetupRequirements() {
+    const roles = (window.targetRolesList && window.targetRolesList.length)
+      ? window.targetRolesList
+      : (window.currentSettings?.target_roles || window.currentProfile?.target_titles || []);
+    const locs = (window.targetLocationsList && window.targetLocationsList.length)
+      ? window.targetLocationsList
+      : (window.currentSettings?.target_locations || window.currentProfile?.locations || []);
+    const scopeEl = document.getElementById('cfg-scope');
+    const scope = (scopeEl && scopeEl.value !== undefined ? scopeEl.value : null)
+      || (window.currentSettings && window.currentSettings.country_scope);
+    const connected = hasConnectedAiKey();
+
+    const missing = [];
+    if (!roles || !roles.length) missing.push('job titles');
+    if (!locs || !locs.length) missing.push('target locations');
+    if (!scope) missing.push('country scope');
+    if (!connected) missing.push('AI API key');
+    return missing;
+  }
+  window.getMissingSetupRequirements = getMissingSetupRequirements;
+
+  function isSetupIncomplete() {
+    return getMissingSetupRequirements().length > 0;
+  }
+  window.isSetupIncomplete = isSetupIncomplete;
+
+  const missingItems = getMissingSetupRequirements();
+  const incomplete = missingItems.length > 0;
+  const missingText = document.getElementById('global-setup-missing-text');
   const wizardBtn = document.getElementById('btn-setup-wizard');
-  if (banner && window._settingsLoadedOnce) {
-    banner.classList.toggle('hidden', !incomplete);
-    if (wizardBtn) wizardBtn.classList.toggle('hidden', incomplete);
+  const freshStartBanner = document.getElementById('fresh-start-banner');
+
+  // Toggle global setup banner across all pages/tabs with dynamic itemization
+  if (globalBanner) {
+    globalBanner.classList.toggle('hidden', !incomplete);
+    if (missingText && incomplete) {
+      missingText.textContent = `Finish setup to start getting matches. Missing: ${missingItems.join(', ')}.`;
+    }
+  }
+
+  // Prevent duplicate banners on Opportunities page: hide fresh-start banner when global setup banner is active
+  if (freshStartBanner && incomplete) {
+    freshStartBanner.classList.add('hidden');
+  }
+
+  // Settings tab banner handling (kept hidden to ensure single banner rule across app)
+  if (banner && banner.classList) {
+    if (typeof banner.classList.add === 'function') banner.classList.add('hidden');
+    else if (typeof banner.classList.toggle === 'function') banner.classList.toggle('hidden', true);
+    if (wizardBtn && wizardBtn.classList) wizardBtn.classList.toggle('hidden', incomplete);
   }
 }
 window.updateSettingsTabBadges = updateSettingsTabBadges;
@@ -2424,6 +2570,8 @@ async function handleClearAndRescan() {
   await executeSettingsReset('clear_queue');
 }
 function showFreshStartBanner() {
+  const incomplete = typeof window.isSetupIncomplete === 'function' ? window.isSetupIncomplete() : false;
+  if (incomplete) return; // Do not show duplicate banner if global setup banner is active
   const banner = document.getElementById('fresh-start-banner');
   if (banner) {
     banner.classList.remove('hidden');
@@ -2500,6 +2648,10 @@ async function verifyAndSaveLlmKey() {
         statusBadge.innerHTML = `● ${provider.toUpperCase()} Connected`;
       }
       window._llmKeyConnected = true;
+      try {
+        localStorage.setItem('jobryt_llm_api_key', apiKey);
+        localStorage.setItem('jobryt_llm_provider', provider);
+      } catch (_) {}
       updateSettingsTabBadges();
       showToast(`🎉 ${provider.toUpperCase()} connected successfully!`);
       if (input) input.value = '';

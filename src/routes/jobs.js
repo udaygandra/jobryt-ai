@@ -51,7 +51,7 @@ router.get('/rejected', (req, res) => {
 // POST /api/jobs/apply (Tailor Resume, Generate PDF & Cover Letter)
 router.post('/apply', async (req, res) => {
   try {
-    const { jobId, job: passedJob, tone, initialStatus, commit = true } = req.body;
+    const { jobId, job: passedJob, tone, initialStatus, commit = true, confirmedAdditions, forceRegenerate } = req.body;
     let job = passedJob;
     if (!job && jobId) {
       job = jobsDb.findJobRecord(jobId);
@@ -77,7 +77,11 @@ router.post('/apply', async (req, res) => {
 
     const profile = getMasterProfile();
     const shouldCommit = commit !== false;
-    const result = await tailorJobApplication(job, profile, tone || 'Professional & Direct', { persist: shouldCommit });
+    const result = await tailorJobApplication(job, profile, tone || 'Professional & Direct', {
+      persist: shouldCommit,
+      confirmedAdditions: Array.isArray(confirmedAdditions) ? confirmedAdditions : undefined,
+      forceRegenerate: forceRegenerate === true
+    });
 
     if (!shouldCommit) {
       if (result) {

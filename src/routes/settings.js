@@ -401,6 +401,60 @@ router.get('/env', (req, res) => {
         }
       }
     }
+
+    // Merge active process.env keys (e.g. from Docker container environment or server runtime)
+    const knownProcessEnvKeys = [
+      'GEMINI_API_KEY',
+      'GOOGLE_API_KEY',
+      'OPENAI_API_KEY',
+      'ANTHROPIC_API_KEY',
+      'DEEPSEEK_API_KEY',
+      'GROQ_API_KEY',
+      'OPENROUTER_API_KEY',
+      'USAJOBS_API_KEY',
+      'ADZUNA_APP_ID',
+      'ADZUNA_APP_KEY',
+      'TELEGRAM_BOT_TOKEN',
+      'TELEGRAM_CHAT_ID'
+    ];
+    for (const key of knownProcessEnvKeys) {
+      if (!envMap[key] && process.env[key]) {
+        const val = String(process.env[key]).trim();
+        if (/key|token|secret|password/i.test(key) && val) {
+          envMap[key] = val.length > 8 ? `${val.slice(0, 4)}...${val.slice(-4)}` : '••••••••';
+        } else {
+          envMap[key] = val;
+        }
+      }
+    }
+
+    // Also check settings.api_keys (durable volume persistence)
+    try {
+      const currSettings = settingsHelper.getSettings();
+      if (currSettings && currSettings.api_keys) {
+        if (currSettings.api_keys.llm && currSettings.api_keys.llm.key) {
+          const p = (currSettings.api_keys.llm.provider || 'gemini').toLowerCase();
+          const kName = p === 'openai' ? 'OPENAI_API_KEY' : (p === 'claude' || p === 'anthropic' ? 'ANTHROPIC_API_KEY' : 'GEMINI_API_KEY');
+          if (!envMap[kName]) {
+            const val = String(currSettings.api_keys.llm.key).trim();
+            envMap[kName] = val.length > 8 ? `${val.slice(0, 4)}...${val.slice(-4)}` : '••••••••';
+          }
+        }
+        if (currSettings.api_keys.gemini && !envMap['GEMINI_API_KEY']) {
+          const val = String(currSettings.api_keys.gemini).trim();
+          envMap['GEMINI_API_KEY'] = val.length > 8 ? `${val.slice(0, 4)}...${val.slice(-4)}` : '••••••••';
+        }
+        if (currSettings.api_keys.openai && !envMap['OPENAI_API_KEY']) {
+          const val = String(currSettings.api_keys.openai).trim();
+          envMap['OPENAI_API_KEY'] = val.length > 8 ? `${val.slice(0, 4)}...${val.slice(-4)}` : '••••••••';
+        }
+        if (currSettings.api_keys.claude && !envMap['ANTHROPIC_API_KEY']) {
+          const val = String(currSettings.api_keys.claude).trim();
+          envMap['ANTHROPIC_API_KEY'] = val.length > 8 ? `${val.slice(0, 4)}...${val.slice(-4)}` : '••••••••';
+        }
+      }
+    } catch (_) {}
+
     res.json({ success: true, env: envMap });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -635,9 +689,14 @@ router.post('/llm-key', async (req, res) => {
       console.warn(`[Settings] Notice: Could not write to .env (${writeErr.message}), key preserved in memory.`);
     }
 
-    // 3. Persist provider selection in settings.json
+    // 3. Persist provider selection and durable key in settings.json (Docker volume persistence)
     const currSettings = settingsHelper.getSettings();
     currSettings.llm_provider = provider;
+    if (!currSettings.api_keys || typeof currSettings.api_keys !== 'object') {
+      currSettings.api_keys = {};
+    }
+    currSettings.api_keys.llm = { provider, key: cleanKey };
+    currSettings.api_keys[provider] = cleanKey;
     settingsHelper.updateSettings(currSettings);
 
     const maskedKey = cleanKey.length > 8 ? `${cleanKey.slice(0, 6)}...${cleanKey.slice(-4)}` : '••••••••';

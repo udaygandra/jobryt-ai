@@ -14,6 +14,7 @@ const { fetchAllJobs } = require('../../scripts/engine/fetch-all-boards');
 const {
   normalizeJob,
   toLightweightJobDTO,
+  calculateEffectiveFreshnessWindowMs,
   runFreshnessFilter,
   runDedupFilter,
   runGeoFilter,
@@ -279,8 +280,8 @@ async function executePipelineScan(overrides = {}) {
     }
     currentScan.stats.totalFetched = allRawItems.length;
 
-    // Step 2a: Freshness filtering with per-gate drop telemetry
-    const maxAgeMs = (freshnessHours > 0) ? (freshnessHours * 60 * 60 * 1000) : Infinity;
+    // Step 2a: Freshness filtering with business-hours ceiling & drop telemetry
+    const maxAgeMs = (freshnessHours > 0) ? calculateEffectiveFreshnessWindowMs(freshnessHours) : Infinity;
     const nowMs = Date.now();
     const freshBatch = [];
 
@@ -315,7 +316,7 @@ async function executePipelineScan(overrides = {}) {
       const mode = classifyWorkMode(job.title, job.location, job.description, { sourceRemote: job.remote === true });
       const isRemote = mode === 'remote';
 
-      if (!isJobLocationEligible(job.location, targetLocations, activeScope, isRemote, job.description)) {
+      if (!isJobLocationEligible(job.location, targetLocations, activeScope, isRemote, job.description, job.source, settings.commute_radius_km || 50)) {
         currentScan.stats.rejectedGeo++;
         if (currentScan.stats.rejectSamples.geo.length < 5) {
           currentScan.stats.rejectSamples.geo.push({
@@ -724,17 +725,70 @@ router.get('/status', (req, res) => {
 });
 
 // POST /api/pipeline/evaluate-custom (Paste Any Job Posting to Score)
+// POST /api/pipeline/evaluate-custom (Paste Any Job Posting to Score)
 router.post('/evaluate-custom', async (req, res) => {
   try {
     const { title, company, location, description, url, source } = req.body;
-    if (!title || !description) {
-      return res.status(400).json({ error: 'Title and Job Description are required' });
+
+    // ── Stage 1: Basic Presence & Spam Filtering ──────────────────────────
+    if (!title || typeof title !== 'string' || title.trim().length < 3) {
+      return res.status(400).json({ success: false, error: 'Job title is required and must be at least 3 characters.' });
+    }
+    if (title.trim().length > 150) {
+      return res.status(400).json({ success: false, error: 'Job title is too long (maximum 150 characters).' });
     }
 
+    if (!description || typeof description !== 'string') {
+      return res.status(400).json({ success: false, error: 'Job description is required.' });
+    }
+
+    // Check for spam, 404, or security challenge text first
+    const SPAM_DETECTORS = [
+      { regex: /\b(?:404\s*not\s*found|page\s*(?:not\s*found|doesn't\s*exist)|access\s*denied|403\s*forbidden)\b/i, error: 'The provided text appears to be a 404 error or access-denied page rather than an authentic job description.' },
+      { regex: /\b(?:please\s*enable\s*javascript|checking\s*your\s*browser|cloudflare|ddos\s*protection)\b/i, error: 'The provided text is a bot-protection or Cloudflare security notice. Please copy and paste the job description text directly.' },
+      { regex: /\b(?:sign\s*in\s*to\s*(?:your\s*)?account|log\s*in\s*with\s*(?:google|linkedin|apple)|forgot\s*password)\b/i, error: 'The provided text appears to be a login or authentication page rather than a job description.' },
+      { regex: /\b(?:we\s*use\s*cookies|cookie\s*policy|all\s*rights\s*reserved\s*privacy\s*policy)\b/i, error: 'The provided text appears to be a cookie or privacy disclaimer rather than a job description.' }
+    ];
+
+    for (const detector of SPAM_DETECTORS) {
+      if (detector.regex.test(description)) {
+        return res.status(400).json({ success: false, error: detector.error });
+      }
+    }
+
+    // Now enforce minimum length for legitimate job descriptions
+    if (description.trim().length < 150) {
+      return res.status(400).json({
+        success: false,
+        error: 'Job description is too brief (minimum 150 characters). Please paste the full job posting including requirements and responsibilities.'
+      });
+    }
+
+    const providedUrl = (url || '').trim();
+    if (providedUrl.length > 0) {
+      const urlPattern = /^https?:\/\/[^\s$.?#].[^\s]*$/i;
+      if (!urlPattern.test(providedUrl)) {
+        return res.status(400).json({
+          success: false,
+          error: 'Invalid Job URL format. Please provide a valid web link (starting with http:// or https://) or leave it blank.'
+        });
+      }
+    }
+
+    // ── Stage 2: Content Authenticity & JD Requirements Marker Verification ─
+    const JD_MARKERS = /\b(responsibilities|requirements|qualifications|skills|experience|duties|proficient|knowledge of|tools|role|degree|collaborat)\b/gi;
+    const markerMatches = description.match(JD_MARKERS) || [];
+    if (markerMatches.length < 2) {
+      return res.status(400).json({
+        success: false,
+        error: 'The text does not appear to be an authentic job description. It lacks standard job requirements, skills, or responsibilities. Please paste the actual job posting.'
+      });
+    }
+
+    // ── Stage 3: Fit & Gap Evaluation ──────────────────────────────────────
     const profile = getMasterProfile();
     const trimmedTitle = title.trim();
     const trimmedCompany = (company || 'Employer').trim();
-    const providedUrl = (url || '').trim();
     const canonicalUrl = providedUrl || `https://www.google.com/search?q=${encodeURIComponent(trimmedTitle + ' ' + trimmedCompany + ' job')}`;
 
     const rawJob = {
@@ -764,6 +818,46 @@ router.post('/evaluate-custom', async (req, res) => {
       scoredItem = computeHeuristicScore(rawJob, profile);
     }
 
+    // Extract detail-oriented Fit Pros vs Gap Cons
+    const rawSkills = profile.skills || [];
+    const flatSkills = Array.isArray(rawSkills)
+      ? rawSkills.flatMap(s => typeof s === 'string' ? s : (s.name || s.skills || []))
+      : Object.values(rawSkills).flatMap(v => Array.isArray(v) ? v : [v]);
+
+    const descLower = description.toLowerCase();
+    const matchedSkillsList = flatSkills.filter(s => {
+      if (!s || s.length < 2) return false;
+      return descLower.includes(String(s).toLowerCase().trim());
+    });
+
+    const fitPoints = [];
+    if (matchedSkillsList.length > 0) {
+      fitPoints.push(`Strong verified technical and functional overlap in: ${matchedSkillsList.slice(0, 6).join(', ')}.`);
+    }
+    if (profile.experience && profile.experience.length > 0) {
+      fitPoints.push(`Proven career record executing relevant deliverables in operational environments.`);
+    }
+    if (scoredItem.why_this_fits || scoredItem.reasoning) {
+      fitPoints.push(scoredItem.why_this_fits || scoredItem.reasoning);
+    }
+
+    const gapPoints = [];
+    try {
+      const { resolveGuardedRoleTitle } = require('../../scripts/engine/tailor-engine');
+      const guardedTitle = resolveGuardedRoleTitle(trimmedTitle, profile);
+      if (guardedTitle !== trimmedTitle && /director|vp|chief/i.test(trimmedTitle)) {
+        gapPoints.push(`Seniority Scope Gap: Role asks for Executive/Director leadership; your verified profile reflects Senior Individual Contributor scope.`);
+      }
+    } catch (_) {}
+
+    if (Array.isArray(scoredItem.missing_skills) && scoredItem.missing_skills.length > 0) {
+      gapPoints.push(`Unverified tool/competency requirements: ${scoredItem.missing_skills.slice(0, 4).join(', ')}.`);
+    } else if (Array.isArray(scoredItem.disqualifiers) && scoredItem.disqualifiers.length > 0) {
+      gapPoints.push(...scoredItem.disqualifiers);
+    } else if (gapPoints.length === 0) {
+      gapPoints.push(`No critical hard blockers detected; ready to tailor resume emphasizing your core hands-on strengths.`);
+    }
+
     const finalJob = {
       ...rawJob,
       ...scoredItem,
@@ -771,7 +865,10 @@ router.post('/evaluate-custom', async (req, res) => {
       title: rawJob.title,
       company: rawJob.company,
       location: rawJob.location,
-      why_this_fits: scoredItem.why_this_fits || scoredItem.reasoning || 'Evaluated against candidate master profile'
+      key_matched_skills: matchedSkillsList.slice(0, 10),
+      why_this_fits: fitPoints.join(' '),
+      why_not_fit_gaps: gapPoints.join(' '),
+      can_tailor: true
     };
 
     // Save to pending if qualified
@@ -782,7 +879,7 @@ router.post('/evaluate-custom', async (req, res) => {
 
     res.json({ success: true, evaluatedJob: finalJob });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 

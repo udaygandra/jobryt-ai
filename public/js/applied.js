@@ -72,7 +72,41 @@ function populateAppliedBoardFilter(jobs) {
   select.innerHTML = html;
 }
 
-async function loadAppliedJobs(filterStatus = null) {
+function hydrateFromCachedAppliedJobs() {
+  try {
+    const raw = localStorage.getItem('jobryt_cached_applied_jobs');
+    if (!raw) return false;
+    const jobs = JSON.parse(raw);
+    if (Array.isArray(jobs) && jobs.length > 0) {
+      allRawAppliedJobs = jobs;
+      appliedJobsCache.clear();
+      jobs.forEach(j => appliedJobsCache.set(String(j.id), j));
+
+      const totalCount = jobs.length;
+      const tabCount = document.getElementById('tab-count-applied');
+      if (tabCount) tabCount.innerText = totalCount;
+      const metricApplied = document.getElementById('metric-applied');
+      if (metricApplied) metricApplied.innerText = totalCount;
+      const appliedBadge = document.getElementById('applied-count-badge');
+      if (appliedBadge) appliedBadge.innerText = `${totalCount} applications`;
+      const aBadge = document.getElementById('tab-count-applied-badge');
+      if (aBadge) aBadge.innerText = totalCount;
+      const sideApplied = document.getElementById('side-count-applied');
+      if (sideApplied) sideApplied.innerText = totalCount;
+      const sideAppliedMetric = document.getElementById('side-metric-applied');
+      if (sideAppliedMetric) sideAppliedMetric.innerText = totalCount;
+
+      applyAppliedFiltersAndSort(true);
+      return true;
+    }
+  } catch (e) {
+    console.warn('hydrateFromCachedAppliedJobs error:', e);
+  }
+  return false;
+}
+window.hydrateFromCachedAppliedJobs = hydrateFromCachedAppliedJobs;
+
+async function loadAppliedJobs(filterStatus = null, silent = false) {
   const container = document.getElementById('applied-jobs-list');
   if (!container) return;
 
@@ -80,34 +114,37 @@ async function loadAppliedJobs(filterStatus = null) {
     currentAppliedFilter = filterStatus;
   }
 
-  container.innerHTML = `
-    <div class="skeleton-card skeleton-shimmer space-y-3.5 mb-4">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-lg skeleton-box"></div>
-          <div class="space-y-1.5">
-            <div class="w-48 h-4 skeleton-box"></div>
-            <div class="w-32 h-3 skeleton-box"></div>
+  const hasExisting = container.querySelectorAll('[data-applied-id]').length > 0;
+  if (!silent && !hasExisting) {
+    container.innerHTML = `
+      <div class="skeleton-card skeleton-shimmer space-y-3.5 mb-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg skeleton-box"></div>
+            <div class="space-y-1.5">
+              <div class="w-48 h-4 skeleton-box"></div>
+              <div class="w-32 h-3 skeleton-box"></div>
+            </div>
           </div>
+          <div class="w-24 h-6 rounded-full skeleton-box"></div>
         </div>
-        <div class="w-24 h-6 rounded-full skeleton-box"></div>
+        <div class="w-full h-10 skeleton-box rounded-md"></div>
       </div>
-      <div class="w-full h-10 skeleton-box rounded-md"></div>
-    </div>
-    <div class="skeleton-card skeleton-shimmer space-y-3.5">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-lg skeleton-box"></div>
-          <div class="space-y-1.5">
-            <div class="w-40 h-4 skeleton-box"></div>
-            <div class="w-28 h-3 skeleton-box"></div>
+      <div class="skeleton-card skeleton-shimmer space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg skeleton-box"></div>
+            <div class="space-y-1.5">
+              <div class="w-40 h-4 skeleton-box"></div>
+              <div class="w-28 h-3 skeleton-box"></div>
+            </div>
           </div>
+          <div class="w-24 h-6 rounded-full skeleton-box"></div>
         </div>
-        <div class="w-24 h-6 rounded-full skeleton-box"></div>
+        <div class="w-full h-10 skeleton-box rounded-md"></div>
       </div>
-      <div class="w-full h-10 skeleton-box rounded-md"></div>
-    </div>
-  `;
+    `;
+  }
 
   try {
     const res = await fetch('/api/jobs/applied');
@@ -116,6 +153,14 @@ async function loadAppliedJobs(filterStatus = null) {
 
     appliedJobsCache.clear();
     allRawAppliedJobs.forEach(j => appliedJobsCache.set(String(j.id), j));
+
+    try {
+      if (allRawAppliedJobs.length > 0) {
+        localStorage.setItem('jobryt_cached_applied_jobs', JSON.stringify(allRawAppliedJobs));
+      } else {
+        localStorage.removeItem('jobryt_cached_applied_jobs');
+      }
+    } catch (_) { }
 
     const totalCount = allRawAppliedJobs.length;
     const tabCount = document.getElementById('tab-count-applied');
@@ -361,7 +406,7 @@ function renderAppliedPagination(totalItems, currentPage, totalPages, startIndex
 }
 
 function renderAppliedCards(applied, container) {
-
+  try {
     container.innerHTML = applied.map(app => {
       const appliedDate = app.applied_at ? new Date(app.applied_at).toLocaleDateString() : 'Recent';
       const pdfFilename = app.pdf_filename;
@@ -489,6 +534,12 @@ function renderAppliedCards(applied, container) {
                 <span>Cover Letter</span>
               </button>
 
+              <!-- Gap Resolution Drawer Button -->
+              <button onclick="toggleCardGaps('${app.id}')" class="btn-card-action btn-card-gaps px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-950/30 hover:bg-amber-900/40 text-amber-300 hover:text-amber-200 border border-amber-500/30 transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer" title="Target Gaps & Verification Questions">
+                <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                <span>Gaps &amp; Questions</span>
+              </button>
+
               <!-- Find Recruiters Button -->
               <button onclick="toggleCardRecruiters('${app.id}')" class="btn-card-action btn-find-recruiters px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-950/40 hover:bg-sky-900/50 text-sky-300 hover:text-sky-200 border border-sky-500/30 transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer" title="Find Recruiters & Hiring Managers on LinkedIn">
                 <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
@@ -501,6 +552,45 @@ function renderAppliedCards(applied, container) {
               <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
               <span>Notes ${notes ? '●' : ''}</span>
             </button>
+          </div>
+
+          <!-- Inline Gaps & Interview Questions Drawer -->
+          <div id="gaps-drawer-${app.id}" class="card-gaps-drawer hidden pt-3 border-t border-[#2B3036]/60 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>Gap Resolution &amp; Interview Grounding</span>
+              </span>
+              <span class="text-[10px] text-slate-500 font-mono">Zero Fabrication Invariant</span>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[#111317] border border-[#2B3036] text-xs space-y-2.5">
+              ${(Array.isArray(app.unmatched_requirements) && app.unmatched_requirements.length > 0) ? `
+                <div>
+                  <div class="text-[11px] font-bold text-amber-400 mb-1">Unmatched JD Requirements:</div>
+                  <ul class="list-disc list-inside space-y-0.5 text-slate-300">
+                    ${app.unmatched_requirements.map(req => `<li>${escapeHtml(req)}</li>`).join('')}
+                  </ul>
+                </div>
+              ` : `
+                <div class="text-emerald-400 font-medium">✓ All core requirements evidenced in your verified profile.</div>
+              `}
+              ${(Array.isArray(app.suggested_skills_to_confirm) && app.suggested_skills_to_confirm.length > 0) ? `
+                <div class="pt-2 border-t border-[#242830]">
+                  <div class="text-[11px] font-bold text-sky-400 mb-1">Adjacent Skills to Confirm:</div>
+                  <ul class="list-disc list-inside space-y-0.5 text-slate-300">
+                    ${app.suggested_skills_to_confirm.map(s => `<li>${escapeHtml(s)}</li>`).join('')}
+                  </ul>
+                </div>
+              ` : ''}
+              ${(Array.isArray(app.metric_questions) && app.metric_questions.length > 0) ? `
+                <div class="pt-2 border-t border-[#242830]">
+                  <div class="text-[11px] font-bold text-emerald-400 mb-1">Quantified Metric Prompts:</div>
+                  <ul class="list-disc list-inside space-y-0.5 text-slate-300">
+                    ${app.metric_questions.map(m => `<li>${escapeHtml(m)}</li>`).join('')}
+                  </ul>
+                </div>
+              ` : ''}
+            </div>
           </div>
 
           <!-- Inline Notes Editor Drawer -->
@@ -564,6 +654,21 @@ function toggleCardNotes(jobId) {
     drawer.classList.toggle('hidden');
   }
 }
+
+function toggleCardGaps(jobId) {
+  const drawer = document.getElementById(`gaps-drawer-${jobId}`);
+  if (!drawer) return;
+  const isHidden = drawer.classList.contains('hidden');
+  document.querySelectorAll('.card-gaps-drawer, .card-notes-drawer, .card-recruiter-drawer').forEach(d => {
+    if (d.id !== `gaps-drawer-${jobId}`) d.classList.add('hidden');
+  });
+  if (isHidden) {
+    drawer.classList.remove('hidden');
+  } else {
+    drawer.classList.add('hidden');
+  }
+}
+window.toggleCardGaps = toggleCardGaps;
 
 async function saveApplicationNotes(jobId) {
   const input = document.getElementById(`notes-input-${jobId}`);

@@ -103,9 +103,26 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
   // Try each model in the fallback list until one succeeds
   for (const currentModel of modelList) {
     try {
+      // Helper to resolve API keys from env or durable settings.json
+      const getKey = (envVarName, providerKeyName) => {
+        if (env && env[envVarName]) return env[envVarName];
+        if (process.env[envVarName]) return process.env[envVarName];
+        try {
+          const { getSettings } = require('../core/settings-helper');
+          const s = getSettings();
+          if (s && s.api_keys) {
+            if (s.api_keys.llm && s.api_keys.llm.key && (s.api_keys.llm.provider === selectedProvider || s.api_keys.llm.provider === providerKeyName)) {
+              return s.api_keys.llm.key;
+            }
+            if (s.api_keys[providerKeyName]) return s.api_keys[providerKeyName];
+          }
+        } catch (_) {}
+        return '';
+      };
+
       // 1. Google Gemini
       if (selectedProvider === 'gemini' || selectedProvider === 'google') {
-        const geminiKey = env.GEMINI_API_KEY || env.GOOGLE_API_KEY;
+        const geminiKey = getKey('GEMINI_API_KEY', 'gemini') || getKey('GOOGLE_API_KEY', 'google');
         if (!geminiKey) throw new Error('GEMINI_API_KEY is not set.');
         const contents = [];
         if (systemInstruction) contents.push({ role: 'user', parts: [{ text: systemInstruction }] });
@@ -131,7 +148,7 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
         const keyMap = { openai: 'OPENAI_API_KEY', groq: 'GROQ_API_KEY', deepseek: 'DEEPSEEK_API_KEY', openrouter: 'OPENROUTER_API_KEY' };
         const baseMap = { openai: 'https://api.openai.com/v1', groq: 'https://api.groq.com/openai/v1', deepseek: 'https://api.deepseek.com/v1', openrouter: 'https://openrouter.ai/api/v1' };
         
-        const apiKey = env[keyMap[selectedProvider]];
+        const apiKey = getKey(keyMap[selectedProvider], selectedProvider);
         const baseUrl = (env[`${selectedProvider.toUpperCase()}_BASE_URL`] || baseMap[selectedProvider]).replace(/\/+$/, '');
         
         if (!apiKey) throw new Error(`${keyMap[selectedProvider]} is not set.`);
@@ -152,7 +169,7 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
 
       // 3. Anthropic (Claude)
       if (selectedProvider === 'claude' || selectedProvider === 'anthropic') {
-        const apiKey = env.ANTHROPIC_API_KEY || env.CLAUDE_API_KEY;
+        const apiKey = getKey('ANTHROPIC_API_KEY', 'claude') || getKey('CLAUDE_API_KEY', 'claude');
         if (!apiKey) throw new Error('ANTHROPIC_API_KEY is not set.');
         
         const response = await makeRequest({
@@ -280,21 +297,54 @@ Return ONLY JSON. Do NOT compute overall_score or should_apply.
   }, fallbackScoringPrompt);
 }
 
-function buildDynamicGenerationPrompt(profileData, jobDescription, jobTitle = 'Target Role', company = 'Target Company') {
-  const profileJsonStr = typeof profileData === 'string' ? profileData : JSON.stringify(profileData, null, 2);
+function buildDynamicGenerationPrompt(profileData, jobDescription, jobTitle = 'Target Role', company = 'Target Company', extraOptions = {}) {
+  let profile = profileData;
+  let jd = jobDescription;
+  let title = jobTitle;
+  let comp = company;
+  let opts = extraOptions || {};
+
+  // Support single options object
+  if (profileData && typeof profileData === 'object' && !jobDescription && profileData.profile) {
+    profile = profileData.profile;
+    jd = profileData.jobDescription || profileData.description || '';
+    title = profileData.jobTitle || profileData.title || 'Target Role';
+    comp = profileData.company || 'Target Company';
+    opts = profileData;
+  }
+
+  const profileJsonStr = typeof profile === 'string' ? profile : JSON.stringify(profile || {}, null, 2);
+  const guardedTitle = opts.guardedTitle || opts.guarded_title || title || 'Target Role';
+  
+  let yearsExp = opts.yearsExperience || opts.years_experience;
+  if (!yearsExp && profile && typeof profile === 'object') {
+    yearsExp = profile.years_of_experience ? `${profile.years_of_experience} years` : '5+ years';
+  }
+  yearsExp = String(yearsExp || '5+ years');
+
+  const confirmedAdditions = opts.confirmedAdditions || opts.confirmed_additions || (profile && profile.confirmed_additions) || [];
+  const confirmedAdditionsStr = typeof confirmedAdditions === 'string'
+    ? confirmedAdditions
+    : JSON.stringify(confirmedAdditions, null, 2);
+
   const fallbackGenPrompt = `You tailor a resume summary and cover letter to one job. Use ONLY facts in <profile>.
+Guarded Title: {{GUARDED_TITLE}} | Years: {{YEARS_EXPERIENCE}}
 <profile>{{PROFILE_JSON}}</profile>
+<confirmed_additions>{{CONFIRMED_ADDITIONS_JSON}}</confirmed_additions>
 <job_posting>Title: {{JOB_TITLE}} | Company: {{COMPANY}}
 {{JOB_DESCRIPTION}}</job_posting>
 
-Return ONLY JSON: {"tailored_summary": "...", "cover_letter": "..."}`;
+Return ONLY JSON: {"tailored_role_title": "{{GUARDED_TITLE}}", "tailored_summary": "...", "core_competencies": [], "categorized_skills": {}, "tailored_experience": [], "cover_letter": "...", "unmatched_requirements": [], "suggested_skills_to_confirm": [], "metric_questions": []}`;
 
   return loadPrompt('resume-tailoring.txt', {
     PROFILE_JSON: profileJsonStr,
     CANDIDATE_PROFILE: profileJsonStr, // Backwards compatibility
-    JOB_TITLE: jobTitle,
-    COMPANY: company,
-    JOB_DESCRIPTION: jobDescription,
+    JOB_TITLE: title,
+    GUARDED_TITLE: guardedTitle,
+    YEARS_EXPERIENCE: yearsExp,
+    CONFIRMED_ADDITIONS_JSON: confirmedAdditionsStr,
+    COMPANY: comp,
+    JOB_DESCRIPTION: jd,
   }, fallbackGenPrompt);
 }
 

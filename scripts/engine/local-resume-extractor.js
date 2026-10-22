@@ -17,6 +17,12 @@
  */
 
 const fs = require('fs');
+const zlib = require('zlib');
+let mammoth = null;
+try {
+  mammoth = require('mammoth');
+} catch (_) {}
+
 const { calculateYearsOfExperience, cleanDocxAndMarkdownArtifacts } = require('./resume-to-profile');
 
 const MONTH_NAMES = '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
@@ -28,6 +34,174 @@ const DATE_RANGE_REGEX = new RegExp(
 
 const ROLE_TITLE_REGEX = /\b(?:Analyst|Engineer|Developer|Architect|Scientist|Specialist|Manager|Consultant|Administrator|Designer|Director|Lead|Officer|Intern|Associate|Coordinator|Programmer|Technician|VP|Vice President|Head|Representative|Expert|Researcher|Leader|Strategist|Auditor|Accountant|Member|Fellow)\b/i;
 const COMPANY_INDICATOR_REGEX = /\b(?:Inc|LLC|Corp|Corporation|Ltd|Limited|Technologies|Labs|Systems|Solutions|Services|Bank|Consulting|Group|Company|Co\.|Networks|Global|Partners|Enterprise|Studio|Software|Wipro|Google|Amazon|Microsoft|Meta|Apple|Netflix|TCS|Infosys|Cognizant|Accenture|Deloitte|PwC|EY|KPMG)\b/i;
+
+const BULLET_REGEX = /^[\s•*·\-–—▪▫\u2022\u25cf\u25cb\u25aa\u25ab]/;
+
+/**
+ * Synchronous resilient OpenXML extractor for DOCX documents.
+ * Scans Central Directory (EOCD) for word/document.xml, word/header*.xml, and word/footer*.xml.
+ */
+function extractOpenXmlDocxText(buf) {
+  if (!buf || !Buffer.isBuffer(buf) || buf.length < 30) return '';
+
+  function xmlToText(xml) {
+    if (!xml || typeof xml !== 'string') return '';
+    return xml
+      .replace(/<w:p[^>]*>/g, '\n')
+      .replace(/<w:br[^>]*>/g, '\n')
+      .replace(/<w:tab[^>]*>/g, '\t')
+      .replace(/<w:tr[^>]*>/g, '\n')
+      .replace(/<w:tc[^>]*>/g, '  ')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      .replace(/&amp;/g, '&')
+      .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(parseInt(code, 10)))
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\n\s*\n+/g, '\n\n')
+      .trim();
+  }
+
+  try {
+    // 1. Central Directory (EOCD) Scan
+    let eocdOffset = -1;
+    for (let i = buf.length - 22; i >= 0 && i >= buf.length - 65557; i--) {
+      if (buf.readUInt32LE(i) === 0x06054b50) {
+        eocdOffset = i;
+        break;
+      }
+    }
+
+    const xmlParts = [];
+
+    if (eocdOffset !== -1) {
+      const cdOffset = buf.readUInt32LE(eocdOffset + 16);
+      const totalEntries = buf.readUInt16LE(eocdOffset + 10);
+      let offset = cdOffset;
+      const targetXmls = {};
+
+      for (let i = 0; i < totalEntries && offset < eocdOffset; i++) {
+        if (buf.readUInt32LE(offset) !== 0x02014b50) break;
+        const compMethod = buf.readUInt16LE(offset + 10);
+        const compSize = buf.readUInt32LE(offset + 20);
+        const fileNameLen = buf.readUInt16LE(offset + 28);
+        const extraLen = buf.readUInt16LE(offset + 30);
+        const commentLen = buf.readUInt16LE(offset + 32);
+        const localHeaderOffset = buf.readUInt32LE(offset + 42);
+        const fileName = buf.slice(offset + 46, offset + 46 + fileNameLen).toString('utf8');
+
+        if (fileName === 'word/document.xml' || fileName.startsWith('word/header') || fileName.startsWith('word/footer')) {
+          try {
+            const localFileNameLen = buf.readUInt16LE(localHeaderOffset + 26);
+            const localExtraLen = buf.readUInt16LE(localHeaderOffset + 28);
+            const dataStart = localHeaderOffset + 30 + localFileNameLen + localExtraLen;
+            const compData = buf.slice(dataStart, dataStart + compSize);
+            const xml = compMethod === 8 ? zlib.inflateRawSync(compData).toString('utf8') : compData.toString('utf8');
+            targetXmls[fileName] = xml;
+          } catch (e) {
+            console.warn(`[Docx Part Decompress Warning] ${fileName}: ${e.message}`);
+          }
+        }
+        offset += 46 + fileNameLen + extraLen + commentLen;
+      }
+
+      const headerKeys = Object.keys(targetXmls).filter(k => k.startsWith('word/header')).sort();
+      for (const hk of headerKeys) {
+        const txt = xmlToText(targetXmls[hk]);
+        if (txt) xmlParts.push(txt);
+      }
+      if (targetXmls['word/document.xml']) {
+        const bodyTxt = xmlToText(targetXmls['word/document.xml']);
+        if (bodyTxt) xmlParts.push(bodyTxt);
+      }
+      const footerKeys = Object.keys(targetXmls).filter(k => k.startsWith('word/footer')).sort();
+      for (const fk of footerKeys) {
+        const txt = xmlToText(targetXmls[fk]);
+        if (txt) xmlParts.push(txt);
+      }
+
+      if (xmlParts.length > 0) {
+        return xmlParts.join('\n\n');
+      }
+    }
+
+    // 2. Fallback: Local File Header Scan
+    let offset = 0;
+    while (offset < buf.length - 30) {
+      if (buf.readUInt32LE(offset) === 0x04034b50) {
+        const compMethod = buf.readUInt16LE(offset + 8);
+        const compSize = buf.readUInt32LE(offset + 18);
+        const fileNameLen = buf.readUInt16LE(offset + 26);
+        const extraLen = buf.readUInt16LE(offset + 28);
+        const fileName = buf.slice(offset + 30, offset + 30 + fileNameLen).toString('utf8');
+        const dataStart = offset + 30 + fileNameLen + extraLen;
+        if (fileName === 'word/document.xml' && compSize > 0) {
+          const compData = buf.slice(dataStart, dataStart + compSize);
+          const xml = compMethod === 8 ? zlib.inflateRawSync(compData).toString('utf8') : compData.toString('utf8');
+          const bodyTxt = xmlToText(xml);
+          if (bodyTxt) return bodyTxt;
+        }
+        offset = dataStart + Math.max(1, compSize);
+      } else {
+        offset++;
+      }
+    }
+  } catch (e) {
+    console.warn('[Docx Extraction Warning]', e.message);
+  }
+
+  return '';
+}
+
+/**
+ * Extracts plain text from a DOCX buffer or file path.
+ * Uses mammoth as primary with fallback to resilient OpenXML decompressor.
+ */
+async function extractDocxText(input) {
+  if (!input) return '';
+  let buf;
+  if (Buffer.isBuffer(input)) {
+    buf = input;
+  } else if (typeof input === 'string') {
+    if (!fs.existsSync(input)) return '';
+    try {
+      buf = fs.readFileSync(input);
+    } catch (_) {
+      return '';
+    }
+  } else {
+    return '';
+  }
+
+  if (!buf || buf.length < 30) return '';
+
+  // 1. Primary: Mammoth high-fidelity raw text extraction
+  try {
+    if (!mammoth) mammoth = require('mammoth');
+    if (mammoth && typeof mammoth.extractRawText === 'function') {
+      const res = await mammoth.extractRawText({ buffer: buf });
+      if (res && typeof res.value === 'string' && res.value.trim().length > 30) {
+        return cleanDocxAndMarkdownArtifacts(res.value);
+      }
+    }
+  } catch (err) {
+    console.warn('[Docx Extraction - Mammoth Warning]:', err.message);
+  }
+
+  // 2. Secondary Fallback: Resilient OpenXML Central Directory & Header scanner
+  try {
+    const rawXmlText = extractOpenXmlDocxText(buf);
+    if (rawXmlText && rawXmlText.trim().length > 30) {
+      return cleanDocxAndMarkdownArtifacts(rawXmlText);
+    }
+  } catch (err) {
+    console.warn('[Docx Extraction - OpenXML Fallback Warning]:', err.message);
+  }
+
+  return '';
+}
 
 async function extractTextFromFile(filePath) {
   if (!fs.existsSync(filePath)) return '';
@@ -49,6 +223,13 @@ async function extractTextFromFile(filePath) {
     } catch (e) {
       console.warn('[PDF Extraction Warning]:', e.message);
     }
+  } else if (ext === '.docx' || ext === '.doc') {
+    try {
+      const docxText = await extractDocxText(filePath);
+      if (docxText && docxText.trim().length > 30) return docxText;
+    } catch (e) {
+      console.warn('[DOCX Extraction Warning]:', e.message);
+    }
   }
 
   // Fallback to reading file buffer directly as UTF-8
@@ -62,7 +243,7 @@ async function extractTextFromFile(filePath) {
 function cleanLine(l) {
   return (l || '')
     .replace(/[\u200B-\u200D\uFEFF]/g, '') // Zero-width characters
-    .replace(/^[\s•*·\-–—]+\s*/, '')      // Leading bullets
+    .replace(/^[\s•*·\-–—▪▫\u2022\u25cf\u25cb\u25aa\u25ab]+\s*/, '') // Leading bullets
     .trim();
 }
 
@@ -84,7 +265,7 @@ function splitRespectingParentheses(str) {
     } else if (ch === ')' || ch === ']' || ch === '}') {
       if (parenDepth > 0) parenDepth--;
       current += ch;
-    } else if ((ch === ',' || ch === ';' || ch === '|') && parenDepth === 0) {
+    } else if ((ch === ',' || ch === ';' || ch === '|' || ch === '•' || ch === '·' || ch === '▪' || ch === '▫' || ch === '\t') && parenDepth === 0) {
       if (current.trim()) tokens.push(current.trim());
       current = '';
     } else {
@@ -218,11 +399,11 @@ function extractResumeLocallyFromText(rawText) {
 
   // ── 2. Structural Section Segmentation ──────────────────────────────────────
   const SECTION_PATTERNS = [
-    { key: 'summary', regex: /^(?:professional\s+summary|executive\s+summary|summary|profile|professional\s+profile|about\s+me|career\s+objective|objective|career\s+summary):?$/i },
-    { key: 'skills', regex: /^(?:technical\s+skills|technical\s+expertise|core\s+skills|skills\s*&?\s*competencies|core\s+competencies|technologies|skills\s*&?\s*tools|technical\s+proficiencies|key\s+skills|areas\s+of\s+expertise|expertise|skills):?$/i },
+    { key: 'summary', regex: /^(?:professional\s+summary|executive\s+summary|summary|profile|professional\s+profile|about\s+me|career\s+objective|objective|career\s+summary)(?:\s*(?:&|and)\s*[\w\s]+)?:?$/i },
+    { key: 'skills', regex: /^(?:core\s+competencies(?:\s*(?:&|and)\s*(?:skills|technical\s+skills|technologies|tools))?|skills\s*(?:&|and)\s*(?:competencies|tools|technologies|abilities)|technical\s+skills|technical\s+expertise|core\s+skills|technologies|skills\s*&?\s*tools|technical\s+proficiencies|key\s+skills|areas\s+of\s+expertise|expertise|skills|tools\s*(?:&|and)\s*technologies|key\s+competencies):?$/i },
     { key: 'experience', regex: /^(?:professional\s+experience|work\s+experience|relevant\s+experience|experience|employment\s+history|career\s+history|work\s+history|positions\s+held|professional\s+background|clinical\s+experience|research\s+experience):?$/i },
-    { key: 'certifications', regex: /^(?:certifications|certificates|licenses\s*&?\s*certifications|certifications\s*&?\s*licenses|professional\s+certifications|credentials):?$/i },
-    { key: 'education', regex: /^(?:education|academic\s+background|academic\s+history|qualifications|academic\s+credentials|education\s*&?\s*training):?$/i },
+    { key: 'certifications', regex: /^(?:certifications|certificates|licenses\s*(?:&|and)\s*certifications|certifications\s*(?:&|and)\s*licenses|professional\s+certifications|credentials):?$/i },
+    { key: 'education', regex: /^(?:education(?:\s*(?:&|and)\s*certifications)?|academic\s+background|academic\s+history|qualifications|academic\s+credentials|education\s*(?:&|and)\s*training):?$/i },
     { key: 'projects', regex: /^(?:key\s+projects|technical\s+projects|projects|personal\s+projects|selected\s+projects|portfolio|academic\s+projects):?$/i }
   ];
 
@@ -281,8 +462,8 @@ function extractResumeLocallyFromText(rawText) {
     if (!l) continue;
 
     const colonIdx = l.indexOf(':');
-    // Is this line introducing a category (e.g. "SQL & Querying: ...")?
-    const isCategoryHeader = colonIdx > 1 && colonIdx < 45 && !rawL.startsWith('•') && !rawL.startsWith('-');
+    // Is this line introducing a category (e.g. "SQL & Querying: ..." or bulleted "• Tools: ...")?
+    const isCategoryHeader = colonIdx > 1 && colonIdx < 50 && !/^(?:http|https|www)/i.test(l);
 
     if (isCategoryHeader) {
       if (currentCategory) categoryGroups.push(currentCategory);
@@ -422,7 +603,7 @@ function extractResumeLocallyFromText(rawText) {
   function isJobHeaderStart(lines, k) {
     if (k >= lines.length) return false;
     const l0 = lines[k].trim();
-    if (l0.startsWith('•') || l0.startsWith('-') || l0.startsWith('*')) return false;
+    if (BULLET_REGEX.test(l0)) return false;
 
     // Check if l0, l1, or l2 contains a date range
     for (let offset = 0; offset <= 2 && (k + offset) < lines.length; offset++) {
@@ -627,7 +808,7 @@ function extractResumeLocallyFromText(rawText) {
 
     // Inside current job bullets
     if (currentJob) {
-      if (line.startsWith('•') || line.startsWith('-') || line.startsWith('*')) {
+      if (BULLET_REGEX.test(line)) {
         const cleanedBullet = cleanLine(line);
         currentJob.bullets.push(cleanedBullet);
 
@@ -835,6 +1016,8 @@ function extractResumeLocallyFromText(rawText) {
 
 module.exports = {
   extractTextFromFile,
+  extractDocxText,
+  extractOpenXmlDocxText,
   extractResumeLocallyFromText,
   splitRespectingParentheses
 };

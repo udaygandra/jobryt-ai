@@ -186,6 +186,7 @@ function switchTab(tab) {
   if (tab === 'feed') loadPendingJobs();
   if (tab === 'applied') loadAppliedJobs();
   if (tab === 'config') loadSettings();
+  if (typeof updateSettingsTabBadges === 'function') updateSettingsTabBadges();
 }
 
 function restoreActiveTab() {

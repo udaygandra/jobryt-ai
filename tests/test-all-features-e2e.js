@@ -404,7 +404,7 @@ SQL, Python, Tableau, Power BI, dbt, Snowflake, Git
       title: `Senior ${targetTitle}`,
       company: 'OmniCloud Systems',
       location: 'Remote (US/Canada)',
-      description: `Looking for an experienced Senior ${targetTitle} with deep expertise in ${topSkills}, statistical analysis, and interactive dashboarding.`,
+      description: `Requirements & Responsibilities: Looking for an experienced Senior ${targetTitle} with deep expertise and skills in ${topSkills}, statistical analysis, ETL data pipelines, cross-functional stakeholder reporting, and interactive dashboarding to drive business impact across cloud infrastructure teams.`,
       url: 'https://example.com/jobs/cloud-platform'
     };
 
