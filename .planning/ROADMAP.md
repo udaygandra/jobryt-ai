@@ -524,13 +524,220 @@ updated: 2026-10-08T17:36:00Z
 ---
 
 ### Phase 50: Scan Yield Funnel Diagnostics & Strict Role-Relevance Precision
-**Status:** ⏳ Planned (Milestone v1.2)
-**Objective:** Explain per-gate why listings are dropped (2795 examined -> 16 qualified), eliminate off-role qualifiers (power engineer, data administrator, data engineer, financial data analyst) with a phrase-aware relevance engine, calibrate thin-posting scoring, and fix ingestion hygiene (HTML entities, reposts).
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** Explain per-gate why listings are dropped (2795 examined -> 16 qualified), eliminate off-role qualifiers (power engineer, data administrator, data engineer, financial data analyst) with a phrase-aware relevance engine, calibrate thin-posting scoring, expand default commute radius to 50 km, and fix ingestion hygiene (HTML entities, reposts).
 
 **Plans:**
-- [ ] [Plan 50.1: Per-Gate Funnel Diagnostics](.planning/phases/50/50-PLAN.md)
-- [ ] [Plan 50.2: Phrase-Aware Role Relevance Engine](.planning/phases/50/50-PLAN.md)
-- [ ] [Plan 50.3: Scoring Calibration & LLM Coverage](.planning/phases/50/50-PLAN.md)
-- [ ] [Plan 50.4: Ingestion Hygiene](.planning/phases/50/50-PLAN.md)
-- [ ] [Plan 50.5: Tests & Regression](.planning/phases/50/50-PLAN.md)
+- [x] [Plan 50.1: Per-Gate Funnel Diagnostics](.planning/phases/50/50-PLAN.md)
+- [x] [Plan 50.2: Phrase-Aware Role Relevance Engine](.planning/phases/50/50-PLAN.md)
+- [x] [Plan 50.3: Scoring Calibration & LLM Coverage](.planning/phases/50/50-PLAN.md)
+- [x] [Plan 50.4: Ingestion Hygiene](.planning/phases/50/50-PLAN.md)
+- [x] [Plan 50.5: Tests & Regression](.planning/phases/50/50-PLAN.md)
+
+---
+
+### Phase 51: High-Yield AI Prompt Optimization & Real-World Job Hunt Calibration
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** Modernize all AI prompts and scoring heuristics to adopt a real-world, high-yield job seeker perspective: stop AI hallucination on sparse/brief postings, grant favorable scores (75–85%) for core foundational skill matches while treating long requirement lists as HR wishlists, remove puritanical "zero-fabrication" constraints in resume tailoring and cover letters to enable confident transferable skill bridging and ATS optimization while preserving core factual anchors, craft high-converting recruiter cold emails, and calibrate the scoring pipeline for maximum opportunity yield.
+
+**Plans:**
+- [x] [Plan 51.1: Job Scoring Prompt Modernization (Advocate Mindset, Wishlist Realism & Sparse Data Grace)](.planning/phases/51/51-PLAN.md)
+- [x] [Plan 51.2: High-Impact Adaptive Resume & Cover Letter Tailoring Engine](.planning/phases/51/51-PLAN.md)
+- [x] [Plan 51.3: Recruiter Outreach & Cold Email Prompt Optimization](.planning/phases/51/51-PLAN.md)
+- [x] [Plan 51.4: Pipeline Scoring Heuristics & Sparse Data Yield Calibration](.planning/phases/51/51-PLAN.md)
+- [x] [Plan 51.5: Verification & Comprehensive Automated Test Suite](.planning/phases/51/51-PLAN.md)
+
+---
+
+### Phase 52: Business-Hours Freshness Window Ceiling & Hierarchical Geo-Inference Fallback Ladder
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** Eliminate false job rejections and recover active opportunities by implementing a Business-Hours Freshness Window Ceiling (expanding N-hour preferences back to the previous day's opening business hours at 08:00 AM) and a 5-Level Hierarchical Geo-Inference Fallback Ladder (Exact Municipal GPS -> Metro Clusters -> Regional/Province -> Board Jurisdiction -> Remote Board Provenance).
+
+**Plans:**
+- [x] [Plan 52.1: Business-Hours Freshness Window Ceiling Engine](.planning/phases/52/52-PLAN.md)
+- [x] [Plan 52.2: Hierarchical Geo-Inference Fallback Ladder Engine](.planning/phases/52/52-PLAN.md)
+- [x] [Plan 52.3: Integration into Scoring Pipeline & Location Gate](.planning/phases/52/52-PLAN.md)
+- [x] [Plan 52.4: Verification & Automated Test Suite](.planning/phases/52/52-PLAN.md)
+
+---
+
+### Phase 53: Strict Physical Commute Isolation & Conditioned Geo-Ladder Fallback
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** Prevent out-of-province/out-of-radius on-site and hybrid positions (e.g. Calgary AB, Laval QC for Toronto candidate) from falsely qualifying via board jurisdiction, ensuring Level 1 GPS strictly isolates physical municipal commute bounds while preserving fallbacks for genuinely missing/unspecified locations and nationwide remote roles.
+
+**Plans:**
+- [x] [Plan 53.1: Conditioned Geo-Ladder Fallback in geo-helper.js](.planning/phases/53/53-PLAN.md)
+- [x] [Plan 53.2: Scoring & Location Gate Harmonization](.planning/phases/53/53-PLAN.md)
+- [x] [Plan 53.3: Verification Suite](.planning/phases/53/53-PLAN.md)
+
+---
+
+### Phase 54: Universal Multi-Country Engine & Global Career Matching Architecture
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** Eliminate all geographic, role, seniority, and country-specific hardcoding across the application, ensuring seamless support for all 18 countries in the Settings dropdown, all global career disciplines, all seniority levels, and all workplace arrangements.
+
+**Plans:**
+- [x] [Plan 54.1: Universal Geographic Hierarchy & Dynamic Multi-Country Engine](.planning/phases/54/54-PLAN.md)
+- [x] [Plan 54.2: Universal Agnostic Role & Career Discipline Matching](.planning/phases/54/54-PLAN.md)
+- [x] [Plan 54.3: Ingestion Builders & UI Scope Synchronization](.planning/phases/54/54-PLAN.md)
+- [x] [Plan 54.4: Verification Suite](.planning/phases/54/54-PLAN.md)
+---
+
+### Phase 55: Global Missing Setup Warning Banner & Real-Time Qualified Job Hydration Engine
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** (1) Display the setup warning banner across all tabs/pages if and only if required scan criteria (Job Roles, Target Locations, Country Scope, AI Key) are missing, hiding it completely once setup is satisfied. (2) Resolve the Opportunities page job deck hydration so qualified opportunities render immediately in real time as they appear in Scan Insights and logs.
+
+**Plans:**
+- [x] [Plan 55.1: Global Missing Setup Warning Banner](.planning/phases/55/55-PLAN.md)
+- [x] [Plan 55.2: Fix ReferenceError in geo-helper.js & Guard Micro-Batch Execution](.planning/phases/55/55-PLAN.md)
+- [x] [Plan 55.3: Real-Time Qualified Job Hydration & Opportunities Page Rendering](.planning/phases/55/55-PLAN.md)
+- [x] [Plan 55.4: Automated Test Suite & Regression Verification](.planning/phases/55/55-PLAN.md)
+---
+
+### Phase 56: Environment & AI Key Detection for Missing Setup Warning Banner
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** Ensure the missing setup warning banner is strictly and cleanly hidden when all requirements are met (roles, locations, country scope, and AI key), including when keys are loaded via Docker container environment variables or server process.env.
+
+**Plans:**
+- [x] [Plan 56.1: Backend /api/env process.env Synchronization](.planning/phases/56/56-PLAN.md)
+- [x] [Plan 56.2: Frontend Status & Settings LLM Key Detection Synchronization](.planning/phases/56/56-PLAN.md)
+- [x] [Plan 56.3: Verification Suite & Container Reload](.planning/phases/56/56-PLAN.md)
+---
+
+### Phase 57: Unified Single Warning Banner with Dynamic Missing Field Itemization
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** (1) Guarantee that the setup warning banner is displayed exactly once (eliminate redundant duplicate banners on Settings and Opportunities pages). (2) Dynamically itemize and display the exact missing fields required for scanning (job titles, target locations, country scope, or AI API key) so the user knows exactly what needs to be filled in.
+
+**Plans:**
+- [x] [Plan 57.1: Deduplicate Setup Banners in public/index.html](.planning/phases/57/57-PLAN.md)
+- [x] [Plan 57.2: Dynamic Missing Field Itemization Engine](.planning/phases/57/57-PLAN.md)
+- [x] [Plan 57.3: Automated Test Suite & Regression Verification](.planning/phases/57/57-PLAN.md)
+---
+
+### Phase 58: Remote Role Country Restriction Guard, Live Hydration, Modal Overflow & FOUC Elimination
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** (1) Guard remote job evaluation against out-of-country restrictions (e.g. US-only postings on Himalayas/Jobicy qualifying for Canadian candidates). (2) Fix TypeError in renderScanDiagnostics so live scan streaming hydration and post-scan completion immediately render qualified opportunities and badges without requiring a manual browser refresh. (3) Fix Scan Diagnostics modal viewport overflow and resolve start time, end time, and duration showing "—". (4) Eliminate setup warning banner flash-on-reload (FOUC) caused by uninitialized data evaluation during cold-boot tab restoration.
+
+**Plans:**
+- [x] [Plan 58.1: Remote Role Country Restriction Guard in geo-helper.js](.planning/phases/58/58-PLAN.md)
+- [x] [Plan 58.2: Fix Scan Diagnostics Object Parsing, Execution Timing & Live Hydration Pipeline](.planning/phases/58/58-PLAN.md)
+- [x] [Plan 58.3: Fix Scan Modal Viewport Overflow & Layout Constraints](.planning/phases/58/58-PLAN.md)
+- [x] [Plan 58.4: Eliminate Setup Warning Banner Flash-on-Reload (FOUC)](.planning/phases/58/58-PLAN.md)
+- [x] [Plan 58.5: Automated Test Suite & Regression Verification](.planning/phases/58/58-PLAN.md)
+---
+
+### Phase 59: Zero-Flicker Live Scan Hydration & DOM Reconciliation Engine
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** (1) Diagnose and eliminate continuous 1-second card deck flickering and re-rendering during active pipeline scans. (2) Fix the broken delta condition in `checkScanStatus` that compared total queue length to current scan yield, causing unconditional DOM wipes every 1000ms. (3) Implement DOM stability and reconciliation so unchanged cards remain stable without reflow, and entry animations only target newly streamed postings.
+
+**Plans:**
+- [x] [Plan 59.1: Fix Scan Yield Delta Tracking & Stop 1-Second Polling Thrash](.planning/phases/59/59-PLAN.md)
+- [x] [Plan 59.2: Implement DOM Reconciliation & Zero-Flicker Card Deck Rendering](.planning/phases/59/59-PLAN.md)
+- [x] [Plan 59.3: Automated Test Suite & Regression Verification](.planning/phases/59/59-PLAN.md)
+---
+
+### Phase 60: Unified High-Impact ATS Resume & Cover Letter Tailoring Engine
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** (1) Synthesize Jobryt AI's universal multi-discipline tailoring engine with the structured 3-tier requirement mapping, formulaic executive summaries, and action-verb impact architectures from the Tailored Resume Generator skill. (2) Upgrade `prompts/resume-tailoring.txt` and `scripts/engine/tailor-engine.js` with dual-term ATS optimization (`SQL (Structured Query Language)`, `KPIs`), targeted 3-paragraph cover letter hooks, and strategic interview talking points. (3) Verify 100% backward compatibility and factual grounding across all careers.
+
+**Plans:**
+- [x] [Plan 60.1: Upgrade `prompts/resume-tailoring.txt` with Union Specification](.planning/phases/60/60-PLAN.md)
+- [x] [Plan 60.2: Synchronize `scripts/engine/tailor-engine.js` with the Unified Engine](.planning/phases/60/60-PLAN.md)
+- [x] [Plan 60.3: Automated Test Suite & Regression Verification](.planning/phases/60/60-PLAN.md)
+---
+
+### Phase 61: Apply & Tailor PDF Modal Popup Fix & Client-Side Pipeline Resiliency
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** (1) Fix `SyntaxError: Unexpected token 'catch'` in `public/js/applied.js` that caused client script crashes and prevented modal handling. (2) Harden `applyToJob` in `public/js/opportunities.js` so button spinner always resets in `finally` and modal explicitly toggles `hidden` and `flex`. (3) Verify empirical browser rendering of the "Tailored Package Ready!" modal and automated regression coverage.
+
+**Plans:**
+- [x] [Plan 61.1: Syntax & Modal State Resiliency in `applied.js`, `opportunities.js` and `index.html`](.planning/phases/61/61-PLAN.md)
+- [x] [Plan 61.2: Guarded Telegram Status and Exception Resilience](.planning/phases/61/61-PLAN.md)
+- [x] [Plan 61.3: Automated Test Suite & Empirical Browser Verification](.planning/phases/61/61-PLAN.md)
+---
+
+### Phase 62: Top-Tier Hiring-Manager Resume Tailoring Engine (Adaptive Title, Tailored Experience Bullets & Dynamic Skill Prioritization)
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** (1) Fix static header subtitle in `generate-resume-pdf.js` so it dynamically renders the tailored target role (e.g. Senior Data Solutions Consultant, Power BI Consultant). (2) Upgrade `prompts/resume-tailoring.txt` and `tailor-engine.js` to dynamically curate verified skills and tailor/re-order experience bullet points around Priority 1 requirements while strictly preserving background-check facts (companies, dates). (3) Provide intelligent keyword-ranked fallback for bullet selection and skill curation.
+
+**Plans:**
+- [x] [Plan 62.1: Upgrade `prompts/resume-tailoring.txt` with Adaptive Title, Skill Curation & Experience Bullet Optimization](.planning/phases/62/62-PLAN.md)
+- [x] [Plan 62.2: Upgrade `scripts/engine/tailor-engine.js` & `generate-resume-pdf.js` with Dynamic Title, Skills, and Bullet Integration](.planning/phases/62/62-PLAN.md)
+- [x] [Plan 62.3: Automated Test Suite & Multi-Role Hiring-Manager Verification](.planning/phases/62/62-PLAN.md)
+---
+
+### Phase 63: Zero-Drop Skill Curation, Acronym/Subset Bridging & Anti-AI Humanized Tailoring Engine
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** (1) Ensure 100% of candidate's verified skills are preserved across all categories (zero skills dropped or truncated). (2) Dynamically sort skills within each category so JD-matching skills are front-loaded, and order categories by role relevance. (3) Bridge shortform/acronyms to JD full forms (e.g. `AML` ↔ `Anti-Money Laundering (AML)`, `ETL` ↔ `Extract, Transform, Load (ETL)`) and surface subset skills mentioned in JDs that map to verified responsibilities. (4) Humanize tailored resume copy, removing all generic AI buzzwords ("spearheaded", "orchestrated", "testament", "delve", "seamlessly", "tapestry") in favor of authentic, grounded practitioner voice across all roles, levels, work types, and domains.
+
+**Plans:**
+- [x] [Plan 63.1: Upgrade `prompts/resume-tailoring.txt` with Zero-Drop, Acronym Alignment, Subset Bridging & Anti-AI Directives](.planning/phases/63/63-PLAN.md)
+- [x] [Plan 63.2: Upgrade `scripts/engine/tailor-engine.js` with Multi-Category Zero-Drop Architecture, Acronym Bridging & Humanized Fallbacks](.planning/phases/63/63-PLAN.md)
+- [x] [Plan 63.3: Automated Test Suite & Multi-Role Verification](.planning/phases/63/63-PLAN.md)
+---
+
+### Phase 64: Empirical ATS Engine Optimization (Exact Title Lock, Seniority Guard, DOCX/PDF Dual-Engine & Multi-Stage Validation)
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** (1) Implement 10.6x exact job title matching guarded by candidate seniority scope (verified titles take precedence over chronological years, with adaptive bridging for extreme divergences). (2) Calibrate keyword density to the 25–35 exact-match sweet spot across Summary, Skills, and Experience. (3) Implement lightweight structured resume persistence (`resume.json`) and a high-fidelity Word (.docx) generation engine alongside PDF. (4) Upgrade the Apply modal with a format download selector (defaulting to Word .docx as recommended for ATS). (5) Implement multi-stage validation and detailed Fit/Gap evaluation for custom job postings on "Tailor Any Job". (6) Maintain universal multi-domain design across Tech, Healthcare, Finance, Commercial, Operations, and Trades.
+
+**Plans:**
+- [x] [Plan 64.1: Upgrade `prompts/resume-tailoring.txt` with Seniority Scope Guard, Exact Title Lock & Keyword Density Rules](.planning/phases/64/64-PLAN.md)
+- [x] [Plan 64.2: Lightweight Structured Resume Persistence & Word (.docx) Resume Generator](.planning/phases/64/64-PLAN.md)
+- [x] [Plan 64.3: "Tailor Any Job" Multi-Stage Validation & In-Depth Fit/Gap Evaluation](.planning/phases/64/64-PLAN.md)
+- [x] [Plan 64.4: Dual-Format Modal Download Dropdown (Word .docx vs PDF)](.planning/phases/64/64-PLAN.md)
+- [x] [Plan 64.5: Automated Test Suite & Multi-Domain Regression Verification](.planning/phases/64/64-PLAN.md)
+---
+
+### Phase 65: AI Key Detection & Zero-Delay Instant UI Hydration
+**Status:** ✅ Complete (Milestone v1.2)
+**Objective:** (1) Fix false "Missing: AI API key" warning banner by persisting AI credentials across browser `localStorage`, durable volume `data/config/settings.json`, and environment variables. (2) Boot-hydrate `process.env` from `settings.json` on server startup so Docker restarts never wipe keys. (3) Update `server.js` `/api/status` to recognize keys from ALL providers (Gemini, OpenAI, Claude, Groq, DeepSeek, OpenRouter). (4) Fix the hyphen bug in `hasConnectedAiKey()` and dynamically synchronize the `#llm-active-status-badge`. (5) Implement instant zero-delay refresh UX: render existing opportunity cards immediately (0ms) from `localStorage` without skeleton flash or layout jumps, with graceful SWR background revalidation. (6) Add asset cache-busting to prevent browser caching of stale scripts.
+
+**Plans:**
+- [x] [Plan 65.1: Multi-Layer AI Key Persistence & Dynamic Status Synchronization](.planning/phases/65/65-PLAN.md)
+- [x] [Plan 65.2: Backend Multi-Provider Key Resolution in `server.js` & `llm-provider.js`](.planning/phases/65/65-PLAN.md)
+- [x] [Plan 65.3: Instant Zero-Delay Pre-Hydration Engine (0ms Refresh UX)](.planning/phases/65/65-PLAN.md)
+- [x] [Plan 65.4: Asset Cache-Busting & Clean Script Loading](.planning/phases/65/65-PLAN.md)
+- [x] [Plan 65.5: Automated Test Suite & Multi-Scenario Verification](.planning/phases/65/65-PLAN.md)
+---
+
+### Phase 66: Rigorous Zero-Fabrication Tailoring Engine & Interactive Gap-Resolution Contract
+**Status:** ✅ Completed (2026-10-21)
+**Objective:** (1) Upgrade `prompts/resume-tailoring.txt` with rigorous non-negotiable truth rules, injected precomputed inputs (`{{GUARDED_TITLE}}`, `{{YEARS_EXPERIENCE}}`, `{{CONFIRMED_ADDITIONS_JSON}}`), locked historical facts, and zero-inventory metric discipline. (2) Upgrade `tailor-engine.js` and `llm-provider.js` to parse and persist `core_competencies`, `unmatched_requirements`, `suggested_skills_to_confirm`, and `metric_questions`. (3) Render `core_competencies` at-a-glance section in PDF and Word (.docx). (4) Expose interactive gap resolution, adjacent skill confirmations, and metric questions in the UI. (5) Full automated test coverage and regressions.
+
+**Plans:**
+- [x] [Plan 66.1: Prompt Specification & Dynamic Variable Injection Engine](.planning/phases/66/66-PLAN.md)
+- [x] [Plan 66.2: Tailoring Engine Truth Enforcers & Gap Schema Persistence](.planning/phases/66/66-PLAN.md)
+- [x] [Plan 66.3: Core Competencies Rendering in PDF & Word (.docx)](.planning/phases/66/66-PLAN.md)
+- [x] [Plan 66.4: Interactive Gap Resolution & Metric Ingestion in UI](.planning/phases/66/66-PLAN.md)
+- [x] [Plan 66.5: Automated Test Suite & Multi-Domain Regression Verification](.planning/phases/66/66-PLAN.md)
+---
+
+### Phase 67: Multi-Format Resume Parser & Word (.docx) Ingestion Engine
+**Status:** ✅ Completed (2026-10-21)
+**Objective:** (1) Enable industrial-grade `.docx` text extraction via `mammoth` with hardened OpenXML fallback in `extractTextFromFile`. (2) Integrate `.docx` support into `POST /api/profile/upload-resume` and `validateResumeDocument`. (3) Optimize local resilient parser (`extractResumeLocallyFromText`) and LLM parser (`resume-to-profile.js`) for Word documents. (4) Polish UI file upload handling and error prompts. (5) Build comprehensive automated test suite with `.docx` fixtures and zero regressions.
+
+**Plans:**
+- [x] [Plan 67.1: Unified Document Text Extractor (`extractTextFromFile`)](.planning/phases/67/67-PLAN.md)
+- [x] [Plan 67.2: Resume Ingestion Route & Parser Integration](.planning/phases/67/67-PLAN.md)
+- [x] [Plan 67.3: Local Extractor Enhancement for Word Documents](.planning/phases/67/67-PLAN.md)
+- [x] [Plan 67.4: UI & Client-Side Ingestion Polish](.planning/phases/67/67-PLAN.md)
+---
+
+### Phase 68: Interactive Fit Summary, Prominent Gap Analysis & Modal Layout Overhaul
+**Status:** ✅ Completed (2026-10-21)
+**Objective:** (1) Overhaul `applied-confirm-modal` layout to eliminate vertical clipping and text squishing with a dedicated scrollable body container. (2) Introduce a first-class Segmented Tab Controller (`Fit & Gap Analysis` vs `Tailored Cover Letter`). (3) Display a comprehensive Fit Summary: Match Score badge, ATS Keyword Alignment %, Key Matching Strengths, and Verified Core Competencies. (4) Render a prominent Gap Analysis card with clear Unmatched Requirements, interactive Adjacent Skill Confirmations, and Quantified Metric Prompts. (5) Full automated testing and regressions.
+
+**Plans:**
+- [x] [Plan 68.1: Modal Container Overhaul & Scroll Architecture](.planning/phases/68/68-PLAN.md)
+- [x] [Plan 68.2: First-Class Fit Summary & Prominent Gap Analysis UI](.planning/phases/68/68-PLAN.md)
+- [x] [Plan 68.3: Client-Side Telemetry & Tab Controller Logic](.planning/phases/68/68-PLAN.md)
+- [x] [Plan 68.4: Automated Testing & Browser Verification](.planning/phases/68/68-PLAN.md)
+---
+
+
+
+
+
+
+
 
