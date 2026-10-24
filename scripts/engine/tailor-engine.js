@@ -690,8 +690,8 @@ I welcome the opportunity to discuss how my technical skills and practical backg
 Sincerely,
 ${profile.name || 'Candidate'}`;
 
-  const unmatchedRequirements = (matches.missing || []).slice(0, 8).map(m => typeof m === 'object' ? (m.term || m.name || m.skill || String(m)) : String(m)).filter(Boolean);
-  const suggestedSkillsToConfirm = (matches.adjacent || []).slice(0, 8).map(a => typeof a === 'object' ? (a.term || a.name || a.skill || String(a)) : String(a)).filter(Boolean);
+  const unmatchedRequirements = Array.from(new Set((matches.missing || []).map(m => typeof m === 'object' ? (m.term || m.name || m.skill || String(m)) : String(m)).filter(Boolean)));
+  const suggestedSkillsToConfirm = Array.from(new Set((matches.adjacent || []).map(a => typeof a === 'object' ? (a.term || a.name || a.skill || String(a)) : String(a)).filter(Boolean)));
   const metricQuestions = [];
 
   return {
@@ -922,7 +922,7 @@ async function tailorJobApplication(jobArg, profileArg, customTone = 'Profession
 
   // ── Pre-Processing: Universal JD Analysis, Term Matching & Evidence Selection ──
   const jobBrief = analyzeJobDescription(jd, { jobTitle: targetRole, company });
-  const termMatches = matchKeyphrases(jobBrief.keyphrases, profile, { confirmedAdditions, acronyms: jobBrief.acronyms });
+  const termMatches = matchKeyphrases(jobBrief.keyphrases, profile, { confirmedAdditions, acronyms: jobBrief.acronyms, targetRole: targetRole || jobBrief.title });
   const evidenceSelection = selectEvidence(profile, { matchedKeyphrases: termMatches, jobBrief });
   const guardedRoleTitle = resolveGuardedRoleTitle(targetRole, profile);
   const yearsExpRaw = profile.years_of_experience || (profile.experience ? profile.experience.length * 2 : 5);
@@ -1308,18 +1308,20 @@ ${candidateName}`;
     }
   }
 
-  // Populate gap analysis requirements if omitted by LLM
+  // Populate gap analysis requirements from termMatches
   if (!unmatchedRequirements || unmatchedRequirements.length === 0) {
-    unmatchedRequirements = (termMatches.missing || []).slice(0, 8).map(m => typeof m === 'object' ? (m.term || m.name || m.skill || String(m)) : String(m)).filter(Boolean);
+    unmatchedRequirements = (termMatches.missing || []).map(m => typeof m === 'object' ? (m.term || m.name || m.skill || String(m)) : String(m)).filter(Boolean);
   } else {
     unmatchedRequirements = unmatchedRequirements.map(m => typeof m === 'object' ? (m.term || m.name || m.skill || String(m)) : String(m)).filter(Boolean);
   }
+  unmatchedRequirements = Array.from(new Set(unmatchedRequirements));
 
   if (!suggestedSkillsToConfirm || suggestedSkillsToConfirm.length === 0) {
-    suggestedSkillsToConfirm = (termMatches.adjacent || []).slice(0, 8).map(a => typeof a === 'object' ? (a.term || a.name || a.skill || String(a)) : String(a)).filter(Boolean);
+    suggestedSkillsToConfirm = (termMatches.adjacent || []).map(a => typeof a === 'object' ? (a.term || a.name || a.skill || String(a)) : String(a)).filter(Boolean);
   } else {
     suggestedSkillsToConfirm = suggestedSkillsToConfirm.map(a => typeof a === 'object' ? (a.term || a.name || a.skill || String(a)) : String(a)).filter(Boolean);
   }
+  suggestedSkillsToConfirm = Array.from(new Set(suggestedSkillsToConfirm));
 
   if (!tailoredExperience) {
     tailoredExperience = buildIntelligentTailoredExperience(profile.experience || [], jd, tailoredRoleTitle);
@@ -1383,6 +1385,9 @@ ${candidateName}`;
   atsFit = atsReport.score;
   fitLevel = deriveFitLevel(atsReport.score, { missingMustHaves: atsReport.missing });
   assembledPackage.fit_level = fitLevel;
+
+  // Single Source of Truth: ensure suggested_skills_to_confirm is 100% identical to atsReport.adjacent
+  suggestedSkillsToConfirm = Array.from(new Set(atsReport.adjacent || []));
 
   // ── Step 3: Generate the PDF & Word (.docx) Resumes ────────────────────────
   let pdfFilename = null;

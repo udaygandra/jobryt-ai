@@ -2038,14 +2038,22 @@ function showApplicationPrompt(appliedJob, opts = {}) {
   const unmatchedBox = document.getElementById('pkg-modal-unmatched-box');
   const skillsList = document.getElementById('pkg-modal-skills-list');
   const skillsBox = document.getElementById('pkg-modal-skills-box');
+  const skillsCountEl = document.getElementById('pkg-modal-skills-count');
   const metricsList = document.getElementById('pkg-modal-metrics-list');
   const metricsBox = document.getElementById('pkg-modal-metrics-box');
   const tabGapBadge = document.getElementById('pkg-modal-tab-gap-badge');
 
   const unmatched = Array.isArray(appliedJob.unmatched_requirements) ? appliedJob.unmatched_requirements : [];
-  const skillsConfirm = Array.isArray(appliedJob.suggested_skills_to_confirm) ? appliedJob.suggested_skills_to_confirm : [];
+  // Single Source of Truth: ensure skillsConfirm mirrors atsReport.adjacent or suggested_skills_to_confirm
+  const skillsConfirm = Array.isArray(appliedJob.suggested_skills_to_confirm) && appliedJob.suggested_skills_to_confirm.length > 0
+    ? appliedJob.suggested_skills_to_confirm
+    : (atsReport && Array.isArray(atsReport.adjacent) ? atsReport.adjacent : []);
   const metricQuestions = Array.isArray(appliedJob.metric_questions) ? appliedJob.metric_questions : [];
   const totalGaps = unmatched.length + skillsConfirm.length + metricQuestions.length;
+
+  if (skillsCountEl) {
+    skillsCountEl.textContent = `${skillsConfirm.length} keywords`;
+  }
 
   if (tabGapBadge) {
     if (totalGaps > 0) {

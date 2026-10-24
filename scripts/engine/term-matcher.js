@@ -13,6 +13,52 @@
 
 const { canonicalStem, normalizeTerm } = require('./jd-analyzer');
 
+const ROLE_TITLE_TERMS = new Set([
+  'developer', 'product specialist', 'specialist', 'project manager', 'business analyst',
+  'data analyst', 'software engineer', 'program manager', 'product manager',
+  'consultant', 'architect', 'coordinator', 'administrator', 'manager'
+]);
+
+const GENERIC_ROLE_WORDS = new Set([
+  'specialist', 'developer', 'engineer', 'analyst', 'manager', 'lead',
+  'architect', 'consultant', 'administrator', 'coordinator', 'service',
+  'services', 'report', 'reports', 'model', 'models', 'system', 'systems',
+  'design', 'management', 'development', 'solution', 'solutions', 'tool', 'tools',
+  'data', 'process', 'processes', 'analysis', 'analytics', 'technical', 'quality',
+  'product', 'project'
+]);
+
+/**
+ * Checks if a candidate term is a job or role title rather than an individual technical skill.
+ */
+function isRoleTitle(term, options = {}, profile = {}) {
+  if (!term || typeof term !== 'string') return false;
+  const lower = term.toLowerCase().trim();
+  if (ROLE_TITLE_TERMS.has(lower)) return true;
+
+  const targetRole = (options.targetRole || options.jobTitle || '').toLowerCase().trim();
+  if (targetRole && (lower === targetRole || (lower.length > 5 && targetRole.includes(lower)))) {
+    return true;
+  }
+
+  // Check candidate profile titles / roles
+  if (profile.title && lower === profile.title.toLowerCase().trim()) return true;
+  if (Array.isArray(profile.target_roles) && profile.target_roles.some(r => String(r).toLowerCase().trim() === lower)) {
+    return true;
+  }
+
+  const words = lower.split(/\s+/);
+  if (words.length >= 2) {
+    const lastWord = words[words.length - 1];
+    const lastTwoWords = words.slice(-2).join(' ');
+    if (ROLE_TITLE_TERMS.has(lastTwoWords)) return true;
+    if (['specialist', 'developer', 'engineer', 'analyst', 'manager', 'lead', 'architect', 'consultant', 'administrator', 'coordinator'].includes(lastWord)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Normalizes text and splits into set of canonical word tokens.
  */
@@ -186,6 +232,15 @@ function matchKeyphrases(briefArg = {}, profile = {}, options = []) {
   const adjacent = [];
   const missing = [];
 
+  const verifiedTokens = new Set();
+  for (const phrase of index.phrases) {
+    if (phrase.type === 'skill' || phrase.type === 'confirmed_addition' || phrase.type === 'certification') {
+      for (const tok of tokenizeToSet(phrase.text)) {
+        verifiedTokens.add(tok);
+      }
+    }
+  }
+
   for (const kp of keyphrases) {
     const term = kp.term;
     const canonical = canonicalStem(kp.canonical || term);
@@ -305,26 +360,54 @@ function matchKeyphrases(briefArg = {}, profile = {}, options = []) {
         kind: kp.kind || 'must_have',
         evidence: matchedEvidence
       });
+      for (const tok of kpTokens) {
+        verifiedTokens.add(tok);
+      }
       continue;
     }
 
-    // 2. Adjacent check: partial token overlap (>= 50%) with profile skills or phrases
+    // Filter out role titles from being suggested as adjacent or missing skills
+    if (isRoleTitle(term, options, profile)) {
+      continue;
+    }
+
+    // 2. Redundant composite skills check: if candidate already possesses verified skills covering all informative tokens
+    const informativeTokens = Array.from(kpTokens).filter(tok => !GENERIC_ROLE_WORDS.has(tok) && tok.length > 2);
+    if (informativeTokens.length > 0 && informativeTokens.every(tok => verifiedTokens.has(tok))) {
+      verified.push({
+        term: kp.term,
+        canonical,
+        weight: kp.weight || 1.0,
+        section: kp.section || 'preferred',
+        kind: kp.kind || 'nice_to_have',
+        evidence: [{ type: 'composite_verified', text: `Verified constituent competencies: ${informativeTokens.join(', ')}` }]
+      });
+      continue;
+    }
+
+    // 3. Adjacent check: partial token overlap (>= 50%) with profile skills or phrases with informative token
     let isAdjacent = false;
     let adjacentReason = '';
     const relatedTerms = [];
 
-    if (kpTokens.size >= 1) {
+    if (kpTokens.size >= 1 && informativeTokens.length > 0) {
       for (const phrase of index.phrases) {
         const phraseTokens = tokenizeToSet(phrase.text);
         if (phraseTokens.size === 0) continue;
 
         let intersectionCount = 0;
+        let hasInformative = false;
         for (const tok of kpTokens) {
-          if (phraseTokens.has(tok)) intersectionCount++;
+          if (phraseTokens.has(tok)) {
+            intersectionCount++;
+            if (!GENERIC_ROLE_WORDS.has(tok) && tok.length > 2) {
+              hasInformative = true;
+            }
+          }
         }
 
         const overlapRatio = intersectionCount / Math.max(kpTokens.size, 1);
-        if (overlapRatio >= 0.50 && intersectionCount >= 1) {
+        if (overlapRatio >= 0.50 && intersectionCount >= 1 && hasInformative) {
           isAdjacent = true;
           adjacentReason = `Overlap with ${phrase.type}: "${phrase.text}" (${Math.round(overlapRatio * 100)}% tokens)`;
           relatedTerms.push(phrase.text);
