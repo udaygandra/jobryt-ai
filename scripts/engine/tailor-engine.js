@@ -571,7 +571,11 @@ function assembleDeterministicPackage({
   confirmedAdditions = []
 }) {
   const brief = jobBrief || analyzeJobDescription(profile.jdText || '', { jobTitle: targetRole, company });
-  const matches = termMatches || matchKeyphrases(brief.keyphrases, profile, { confirmedAdditions, acronyms: brief.acronyms });
+  const matches = termMatches || matchKeyphrases(brief.keyphrases, profile, {
+    confirmedAdditions,
+    acronyms: brief.acronyms,
+    targetRole: targetRole || brief.cleanTitle || brief.title
+  });
   const evidence = evidenceSelection || selectEvidence(profile, { matchedKeyphrases: matches, jobBrief: brief });
 
   const guardedRoleTitle = resolveGuardedRoleTitle(targetRole, profile);

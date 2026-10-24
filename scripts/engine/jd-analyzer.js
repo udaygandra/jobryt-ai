@@ -57,7 +57,8 @@ const GENERIC_FILLER_TERMS = new Set([
   'con', 'etc', 'quality technical', 'new features', 'features', 'feature',
   'improvements', 'improvement', 'performance improvements', 'issues', 'issue', 'debug issues',
   'understand business', 'business requirements', 'technical deliverables', 'deliverables',
-  'developer tools', 'tools', 'tool', 'methods', 'methodology'
+  'developer tools', 'tools', 'tool', 'methods', 'methodology',
+  'expertise', 'extensive', 'deep'
 ]);
 
 const ACTION_VERBS = new Set([
@@ -72,8 +73,103 @@ const ACTION_VERBS = new Set([
   'oversee', 'overseeing', 'coordinate', 'coordinating', 'liaise', 'liaising'
 ]);
 
+const SENIORITY_MODIFIERS = new Set([
+  'senior', 'junior', 'lead', 'principal', 'staff', 'mid', 'entry', 'entry-level',
+  'intern', 'internship', 'associate', 'director', 'vp', 'head', 'chief', 'executive',
+  'intermediate', 'trainee', 'apprentice'
+]);
+
+const EVERYDAY_VOCABULARY_NOUNS = new Set([
+  'companies', 'company', 'part', 'parts', 'conversations', 'conversation', 'people', 'world',
+  'team', 'teams', 'member', 'members', 'join', 'things', 'thing', 'touch', 'way', 'ways',
+  'day', 'days', 'opportunity', 'opportunities', 'hands', 'hand', 'office', 'workplace',
+  'candidate', 'candidates', 'others', 'other', 'growth', 'passion', 'passions', 'interest',
+  'interests', 'journey', 'future', 'value', 'values', 'culture', 'cultures', 'time', 'times',
+  'place', 'places', 'group', 'groups', 'organization', 'organizations', 'work', 'works',
+  'life', 'lives', 'individual', 'individuals', 'person', 'persons', 'everyone', 'anyone',
+  'someone', 'perspective', 'perspectives', 'mindset', 'impact', 'mission', 'vision',
+  'colleagues', 'colleague', 'peers', 'peer', 'matter', 'matters', 'stuff', 'item', 'items',
+  'lot', 'lots', 'bit', 'bits', 'hospital', 'hospitals', 'shift', 'shifts', 'need', 'needs'
+]);
+
+const ROLE_TITLE_PATTERNS = new Set([
+  'analyst', 'developer', 'engineer', 'specialist', 'manager', 'lead',
+  'architect', 'consultant', 'administrator', 'coordinator', 'scientist',
+  'designer', 'director', 'recruiter', 'accountant', 'nurse', 'teacher',
+  'intern', 'associate', 'officer', 'technician', 'attorney', 'counsel'
+]);
+
+function isTargetOrRoleTitle(term, targetTitle = '') {
+  if (!term || typeof term !== 'string') return false;
+  const lower = term.toLowerCase().trim();
+  // Short acronyms (<= 4 chars, e.g. CFO, CPA, RN, AWS, SQL) are authentic qualifications, not role title strings to suppress
+  if (lower.length <= 4 && /^[a-z0-9]+$/i.test(lower)) {
+    return false;
+  }
+  const title = (targetTitle || '').toLowerCase().trim();
+  if (title) {
+    if (lower === title) return true;
+    if (title.length > 5 && lower.length > 5 && (lower.includes(title) || title.includes(lower))) {
+      return true;
+    }
+    const titleWords = title.split(/\s+/).filter(w => w.length > 2);
+    const termWords = lower.split(/\s+/).filter(w => w.length > 2);
+    if (titleWords.length >= 2 && termWords.length === titleWords.length && termWords.every(w => titleWords.includes(w))) {
+      return true;
+    }
+  }
+  const words = lower.split(/\s+/);
+  if (words.length >= 2) {
+    const lastWord = words[words.length - 1];
+    if (ROLE_TITLE_PATTERNS.has(lastWord)) return true;
+  }
+  return false;
+}
+
+const EVERYDAY_CONVERSATIONAL_VERBS = new Set([
+  'send', 'sending', 'sent', 'tell', 'telling', 'told', 'talk', 'talking', 'talks',
+  'share', 'sharing', 'shares', 'shared', 'bring', 'bringing', 'brings', 'brought',
+  'make', 'making', 'makes', 'made', 'get', 'getting', 'gets', 'got',
+  'take', 'taking', 'takes', 'took', 'give', 'giving', 'gives', 'gave',
+  'find', 'finding', 'finds', 'found', 'see', 'seeing', 'sees', 'saw',
+  'know', 'knowing', 'knows', 'knew', 'ask', 'asking', 'asks', 'asked',
+  'feel', 'feeling', 'feels', 'felt', 'think', 'thinking', 'thinks', 'thought',
+  'look', 'looking', 'looks', 'looked', 'come', 'coming', 'comes', 'came',
+  'go', 'going', 'goes', 'went', 'start', 'starting', 'starts', 'started',
+  'help', 'helping', 'helps', 'helped', 'keep', 'keeping', 'keeps', 'kept',
+  'show', 'showing', 'shows', 'showed', 'hear', 'hearing', 'hears', 'heard',
+  'let', 'letting', 'lets', 'put', 'putting', 'puts', 'say', 'saying', 'says', 'said',
+  'meet', 'meeting', 'meets', 'met', 'run', 'running', 'runs', 'ran', 'set', 'setting',
+  'love', 'loving', 'loves', 'loved'
+]);
+
+const ISOLATED_CATEGORY_NOUNS = new Set([
+  'data', 'business', 'role', 'roles', 'environment', 'environments',
+  'industry', 'industries', 'field', 'fields', 'domain', 'domains',
+  'market', 'markets', 'strategy', 'strategies', 'operation', 'operations',
+  'function', 'functions', 'service', 'services', 'solution', 'solutions',
+  'system', 'systems', 'process', 'processes', 'product', 'products',
+  'project', 'projects', 'task', 'tasks', 'activity', 'activities',
+  'program', 'programs', 'information', 'resource', 'resources', 'practice',
+  'practices', 'model', 'models', 'method', 'methods', 'methodology', 'methodologies',
+  'area', 'areas', 'level', 'levels', 'aspect', 'aspects', 'standard', 'standards',
+  'effort', 'efforts', 'skill', 'skills', 'competency', 'competencies'
+]);
+
+const SOFT_BUZZWORDS = new Set([
+  'clear thinking', 'fast paced', 'detail oriented', 'good communication', 'strong communication',
+  'excellent communication', 'written communication', 'verbal communication', 'problem solving',
+  'problem solver', 'critical thinking', 'high energy', 'self starter', 'team player',
+  'growth mindset', 'can do attitude', 'proven track record', 'track record', 'results oriented',
+  'work ethic', 'strong work ethic', 'highly organized', 'good understanding', 'working knowledge',
+  'cross functional', 'cross-functional collaboration', 'best practices', 'thought leadership',
+  'continuous improvement', 'positive attitude', 'sense of urgency', 'interpersonal skills',
+  'soft skills', 'people skills', 'organizational skills', 'time management', 'attention to detail',
+  'effective communication', 'strategic thinking', 'collaborative spirit', 'customer focus', 'client focus'
+]);
+
 const KNOWN_SHORT_TOKENS = new Set([
-  'c', 'r', 'ai', 'ml', 'bi', 'ui', 'ux', 'qa', 'hr', 'pr', 'it', 'ip', 'os', 'go', 'ci', 'cd', 'db', 'ar', 'vr'
+  'c', 'r', 'ai', 'ml', 'bi', 'ui', 'ux', 'qa', 'hr', 'pr', 'it', 'ip', 'os', 'go', 'ci', 'cd', 'db', 'ar', 'vr', 'iv', 'rn'
 ]);
 
 const CONNECTOR_WORDS = new Set([
@@ -333,6 +429,24 @@ function extractNgramsFromText(textBlock, sectionWeight = 1.0, sectionName = 'ot
         if (GENERIC_FILLER_TERMS.has(normalized)) continue;
         if (CONNECTOR_WORDS.has(normalized)) continue;
 
+        // Plan 75.1: High-precision filtering of non-skills, everyday words, and seniority modifiers
+        if (n === 1) {
+          if (SENIORITY_MODIFIERS.has(normalized)) continue;
+          if (EVERYDAY_VOCABULARY_NOUNS.has(normalized)) continue;
+          if (EVERYDAY_CONVERSATIONAL_VERBS.has(normalized)) continue;
+          if (ISOLATED_CATEGORY_NOUNS.has(normalized)) continue;
+          if (ACTION_VERBS.has(normalized)) continue;
+        }
+
+        if (n >= 2) {
+          if (SOFT_BUZZWORDS.has(normalized)) continue;
+          if (slice.some(t => EVERYDAY_CONVERSATIONAL_VERBS.has(t.toLowerCase())) && !/[+#]|\.net|ci\/cd|\.js/i.test(phrase)) continue;
+          if (slice.some(t => EVERYDAY_VOCABULARY_NOUNS.has(t.toLowerCase())) &&
+              ['part', 'touch', 'hands', 'things', 'people', 'world', 'companies', 'company'].includes(slice[0].toLowerCase())) {
+            continue;
+          }
+        }
+
         // Multipliers
         let tokenBoost = 1.0;
         // ALLCAPS acronym (e.g. SQL, AWS, GAAP, OSHA, CAD, ICU, BLS, ACLS)
@@ -456,7 +570,7 @@ function analyzeJobDescription(arg1 = '', arg2 = '') {
   const { lang_supported, stopwordRatio } = detectLanguageSupport(cleanJdInput);
 
   // 2. Acronym & variant learning
-  const learnedAcronyms = learnAcronymPairs(cleanJdInput);
+  const learnedAcronyms = learnAcronymPairs((cleanTitleInput ? cleanTitleInput + '\n' : '') + cleanJdInput);
 
   // 3. Segmentation
   const { sections, boilerplateRatio, totalChars } = segmentJobDescription(cleanJdInput);
@@ -474,12 +588,10 @@ function analyzeJobDescription(arg1 = '', arg2 = '') {
   const meta = parseMetadataAndRequirements(cleanTitleInput || sections.other[0] || '', cleanJdInput);
 
   // 6. Section-weighted phrase extraction
-  // Weights: Title = 4.0, Required = 3.0, Responsibilities = 2.0, Preferred = 1.0, Other = 1.0
+  // Weights: Required = 3.0, Responsibilities = 2.0, Preferred = 1.0, Other = 1.0
+  // Note: Target role title is NOT extracted as a skill requirement.
   const candidatePool = [];
 
-  if (meta.cleanTitle) {
-    candidatePool.push(...extractNgramsFromText(meta.cleanTitle, 4.0, 'title'));
-  }
   if (sections.required.length > 0) {
     candidatePool.push(...extractNgramsFromText(sections.required.join('\n'), 3.0, 'required'));
   }
@@ -566,6 +678,7 @@ function analyzeJobDescription(arg1 = '', arg2 = '') {
 
   for (const kp of keyphrases) {
     if (seenCanonical.has(kp.canonical)) continue;
+    if (isTargetOrRoleTitle(kp.term, meta.cleanTitle || cleanTitleInput)) continue;
 
     // Check if an existing higher-weighted phrase contains this phrase
     const isSubsumed = prunedKeyphrases.some(existing => (
@@ -641,5 +754,12 @@ module.exports = {
   detectLanguageSupport,
   learnAcronymPairs,
   normalizeTerm,
-  canonicalStem
+  canonicalStem,
+  SENIORITY_MODIFIERS,
+  EVERYDAY_VOCABULARY_NOUNS,
+  EVERYDAY_CONVERSATIONAL_VERBS,
+  ISOLATED_CATEGORY_NOUNS,
+  SOFT_BUZZWORDS,
+  GENERIC_FILLER_TERMS,
+  ACTION_VERBS
 };

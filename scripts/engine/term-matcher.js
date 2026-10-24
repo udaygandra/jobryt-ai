@@ -11,12 +11,25 @@
  * ZERO hardcoded role or domain dictionaries.
  */
 
-const { canonicalStem, normalizeTerm } = require('./jd-analyzer');
+const {
+  canonicalStem,
+  normalizeTerm,
+  SENIORITY_MODIFIERS,
+  EVERYDAY_VOCABULARY_NOUNS,
+  EVERYDAY_CONVERSATIONAL_VERBS,
+  ISOLATED_CATEGORY_NOUNS,
+  SOFT_BUZZWORDS,
+  GENERIC_FILLER_TERMS,
+  ACTION_VERBS
+} = require('./jd-analyzer');
 
 const ROLE_TITLE_TERMS = new Set([
   'developer', 'product specialist', 'specialist', 'project manager', 'business analyst',
   'data analyst', 'software engineer', 'program manager', 'product manager',
-  'consultant', 'architect', 'coordinator', 'administrator', 'manager'
+  'consultant', 'architect', 'coordinator', 'administrator', 'manager',
+  'data scientist', 'designer', 'director', 'recruiter', 'accountant', 'nurse',
+  'registered nurse', 'teacher', 'attorney', 'counsel', 'technician', 'officer',
+  'executive', 'intern', 'associate', 'lead'
 ]);
 
 const GENERIC_ROLE_WORDS = new Set([
@@ -36,14 +49,24 @@ function isRoleTitle(term, options = {}, profile = {}) {
   const lower = term.toLowerCase().trim();
   if (ROLE_TITLE_TERMS.has(lower)) return true;
 
-  const targetRole = (options.targetRole || options.jobTitle || '').toLowerCase().trim();
-  if (targetRole && (lower === targetRole || (lower.length > 5 && targetRole.includes(lower)))) {
-    return true;
+  const targetRole = (options.targetRole || options.jobTitle || options.cleanTitle || '').toLowerCase().trim();
+  if (targetRole) {
+    if (lower === targetRole) return true;
+    if (targetRole.includes(lower) && lower.length >= 4) return true;
+    if (lower.includes(targetRole) && targetRole.length >= 4) return true;
+    const targetWords = targetRole.split(/\s+/).filter(w => w.length > 2);
+    const termWords = lower.split(/\s+/).filter(w => w.length > 2);
+    if (targetWords.length >= 2 && termWords.length === targetWords.length && termWords.every(w => targetWords.includes(w))) {
+      return true;
+    }
   }
 
   // Check candidate profile titles / roles
-  if (profile.title && lower === profile.title.toLowerCase().trim()) return true;
-  if (Array.isArray(profile.target_roles) && profile.target_roles.some(r => String(r).toLowerCase().trim() === lower)) {
+  if (profile.title && (lower === profile.title.toLowerCase().trim() || profile.title.toLowerCase().includes(lower))) return true;
+  if (Array.isArray(profile.target_roles) && profile.target_roles.some(r => {
+    const rLower = String(r).toLowerCase().trim();
+    return rLower === lower || (rLower.length > 4 && rLower.includes(lower));
+  })) {
     return true;
   }
 
@@ -52,11 +75,64 @@ function isRoleTitle(term, options = {}, profile = {}) {
     const lastWord = words[words.length - 1];
     const lastTwoWords = words.slice(-2).join(' ');
     if (ROLE_TITLE_TERMS.has(lastTwoWords)) return true;
-    if (['specialist', 'developer', 'engineer', 'analyst', 'manager', 'lead', 'architect', 'consultant', 'administrator', 'coordinator'].includes(lastWord)) {
+    if (['specialist', 'developer', 'engineer', 'analyst', 'manager', 'lead', 'architect', 'consultant', 'administrator', 'coordinator', 'officer', 'scientist', 'technician', 'designer', 'director', 'recruiter', 'accountant', 'nurse', 'teacher', 'intern', 'associate'].includes(lastWord)) {
       return true;
     }
   }
   return false;
+}
+
+/**
+ * Validates whether a term represents a genuine competency, technical tool,
+ * domain skill, or qualification rather than an everyday English word,
+ * verb, seniority descriptor, role title, or soft buzzword.
+ */
+function isLegitimateCompetency(term, options = {}, profile = {}) {
+  if (!term || typeof term !== 'string') return false;
+  const lower = term.toLowerCase().trim();
+  if (lower.length < 2) return false;
+
+  // 1. Check if it's a role or target title
+  if (isRoleTitle(term, options, profile)) return false;
+
+  // 2. Check if it's a seniority modifier
+  if (SENIORITY_MODIFIERS && SENIORITY_MODIFIERS.has(lower)) return false;
+
+  // 3. Check if it's an everyday English vocabulary noun or conversational verb
+  if ((EVERYDAY_VOCABULARY_NOUNS && EVERYDAY_VOCABULARY_NOUNS.has(lower)) ||
+      (EVERYDAY_CONVERSATIONAL_VERBS && EVERYDAY_CONVERSATIONAL_VERBS.has(lower))) {
+    return false;
+  }
+
+  // 4. Check if it's an isolated category noun
+  if (ISOLATED_CATEGORY_NOUNS && ISOLATED_CATEGORY_NOUNS.has(lower)) return false;
+
+  // 5. Check if it's generic filler or soft buzzword
+  if ((GENERIC_FILLER_TERMS && GENERIC_FILLER_TERMS.has(lower)) ||
+      (SOFT_BUZZWORDS && SOFT_BUZZWORDS.has(lower))) {
+    return false;
+  }
+
+  // 6. Action verb check
+  if (ACTION_VERBS && ACTION_VERBS.has(lower)) return false;
+
+  // 7. Check if multi-word phrase consists entirely of conversational filler / verbs
+  const words = lower.split(/\s+/);
+  if (words.length >= 2) {
+    if (words.every(w =>
+      (EVERYDAY_VOCABULARY_NOUNS && EVERYDAY_VOCABULARY_NOUNS.has(w)) ||
+      (EVERYDAY_CONVERSATIONAL_VERBS && EVERYDAY_CONVERSATIONAL_VERBS.has(w)) ||
+      (GENERIC_FILLER_TERMS && GENERIC_FILLER_TERMS.has(w)) ||
+      (ACTION_VERBS && ACTION_VERBS.has(w))
+    )) {
+      return false;
+    }
+    if (EVERYDAY_CONVERSATIONAL_VERBS && EVERYDAY_CONVERSATIONAL_VERBS.has(words[0]) && !/[+#]|\.net|ci\/cd|\.js/i.test(term)) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 /**
@@ -213,18 +289,23 @@ function indexProfileEvidence(profile = {}, confirmedAdditions = []) {
 /**
  * Matches brief keyphrases against the profile evidence.
  */
-function matchKeyphrases(briefArg = {}, profile = {}, options = []) {
+function matchKeyphrases(briefArg = {}, profile = {}, options = {}) {
+  const opts = (options && !Array.isArray(options) && typeof options === 'object') ? { ...options } : {};
+  if (!opts.targetRole && briefArg && (briefArg.title || briefArg.cleanTitle)) {
+    opts.targetRole = briefArg.cleanTitle || briefArg.title;
+  }
+
   const keyphrases = Array.isArray(briefArg)
     ? briefArg
     : (Array.isArray(briefArg.keyphrases) ? briefArg.keyphrases : []);
 
   const acronyms = Array.isArray(briefArg)
-    ? (options && options.acronyms ? options.acronyms : {})
+    ? (opts && opts.acronyms ? opts.acronyms : {})
     : (briefArg.acronyms || {});
 
   const confirmedAdditions = Array.isArray(options)
     ? options
-    : (options && options.confirmedAdditions ? options.confirmedAdditions : []);
+    : (opts && opts.confirmedAdditions ? opts.confirmedAdditions : []);
 
   const index = indexProfileEvidence(profile, confirmedAdditions);
 
@@ -282,6 +363,7 @@ function matchKeyphrases(briefArg = {}, profile = {}, options = []) {
       }
 
       // Check skills / certifications / education word boundary match (e.g. "AWS" in "AWS Certified Solutions Architect", "GAAP" in "US GAAP")
+      // Also check if candidate's clean skill is contained in a compound JD term (e.g. "ETL pipelines" in "batch ETL pipelines", "Data Modeling" in "dimensional data modeling")
       if (!matchedEvidence) {
         const termRegex = new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
         for (const phrase of index.phrases) {
@@ -289,6 +371,14 @@ function matchKeyphrases(briefArg = {}, profile = {}, options = []) {
             if (termRegex.test(phrase.text)) {
               matchedEvidence = [phrase];
               break;
+            }
+            const cleanPhrase = phrase.text.replace(/\s*\([^)]*\)/g, '').trim();
+            if (cleanPhrase.length >= 4 && !GENERIC_ROLE_WORDS.has(cleanPhrase.toLowerCase())) {
+              const phraseRegex = new RegExp(`\\b${cleanPhrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+              if (phraseRegex.test(term)) {
+                matchedEvidence = [phrase];
+                break;
+              }
             }
           }
         }
@@ -417,23 +507,27 @@ function matchKeyphrases(briefArg = {}, profile = {}, options = []) {
     }
 
     if (isAdjacent) {
-      adjacent.push({
-        term: kp.term,
-        canonical,
-        weight: kp.weight || 1.0,
-        section: kp.section || 'preferred',
-        kind: kp.kind || 'nice_to_have',
-        adjacentReason,
-        relatedTerms: Array.from(new Set(relatedTerms)).slice(0, 3)
-      });
+      if (isLegitimateCompetency(kp.term, opts, profile)) {
+        adjacent.push({
+          term: kp.term,
+          canonical,
+          weight: kp.weight || 1.0,
+          section: kp.section || 'preferred',
+          kind: kp.kind || 'nice_to_have',
+          adjacentReason,
+          relatedTerms: Array.from(new Set(relatedTerms)).slice(0, 3)
+        });
+      }
     } else {
-      missing.push({
-        term: kp.term,
-        canonical,
-        weight: kp.weight || 1.0,
-        section: kp.section || 'required',
-        kind: kp.kind || 'must_have'
-      });
+      if (isLegitimateCompetency(kp.term, opts, profile)) {
+        missing.push({
+          term: kp.term,
+          canonical,
+          weight: kp.weight || 1.0,
+          section: kp.section || 'required',
+          kind: kp.kind || 'must_have'
+        });
+      }
     }
   }
 
@@ -450,5 +544,7 @@ function matchKeyphrases(briefArg = {}, profile = {}, options = []) {
 module.exports = {
   matchKeyphrases,
   indexProfileEvidence,
-  tokenizeToSet
+  tokenizeToSet,
+  isLegitimateCompetency,
+  isRoleTitle
 };

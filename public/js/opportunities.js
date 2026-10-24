@@ -1571,12 +1571,27 @@ async function applyToJob(jobId, skipLowFitWarning = false) {
 let currentModalJob = null;
 let currentModalOpts = {};
 
-function extractCleanSkillString(item) {
+const DISALLOWED_CLIENT_TERMS = new Set([
+  'senior', 'junior', 'lead', 'principal', 'staff', 'mid', 'entry', 'entry-level', 'intern', 'associate',
+  'data', 'business', 'work', 'role', 'companies', 'company', 'part', 'conversations', 'conversation',
+  'send', 'tell', 'talk', 'share', 'bring', 'make', 'get', 'take', 'give', 'find', 'see', 'clear thinking'
+]);
+
+function extractCleanSkillString(item, targetRole = '') {
   if (!item) return '';
+  let str = '';
   if (typeof item === 'object') {
-    return item.term || item.canonical || item.name || item.skill || '';
+    str = item.term || item.canonical || item.name || item.skill || '';
+  } else {
+    str = String(item).trim();
   }
-  return String(item).trim();
+  str = str.replace(/^[•\-–—*#.,:;()&/+\\]+|[•\-–—*#.,:;()&/+\\]+$/g, '').trim();
+  const lower = str.toLowerCase();
+  if (DISALLOWED_CLIENT_TERMS.has(lower)) return '';
+  if (targetRole && (lower === targetRole.toLowerCase().trim() || (lower.length > 4 && targetRole.toLowerCase().includes(lower)))) {
+    return '';
+  }
+  return str;
 }
 
 window.switchPackageTab = function(tabName) {
@@ -1988,15 +2003,16 @@ function showApplicationPrompt(appliedJob, opts = {}) {
       }
     }
 
+    const targetRole = (appliedJob && (appliedJob.target_role || (appliedJob.job_brief && (appliedJob.job_brief.cleanTitle || appliedJob.job_brief.title)) || appliedJob.title)) || '';
+
     // Adjacent Keywords (You may have this)
-    const adjacentList = Array.isArray(atsReport.adjacent) ? atsReport.adjacent : [];
+    const rawAdjacentList = Array.isArray(atsReport.adjacent) ? atsReport.adjacent : [];
+    const adjacentList = rawAdjacentList.map(adj => extractCleanSkillString(adj, targetRole)).filter(Boolean);
     if (adjacentCountEl) adjacentCountEl.textContent = `${adjacentList.length} keywords`;
     if (adjacentBox && adjacentCloud) {
       if (adjacentList.length > 0) {
         adjacentBox.classList.remove('hidden');
-        adjacentCloud.innerHTML = adjacentList.map(adj => {
-          const adjLabel = extractCleanSkillString(adj);
-          if (!adjLabel) return '';
+        adjacentCloud.innerHTML = adjacentList.map(adjLabel => {
           return `
           <span class="px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-sky-500/10 text-sky-300 border border-sky-500/25 flex items-center gap-1.5">
             <span>${escapeHtml(adjLabel)}</span>
@@ -2006,27 +2022,26 @@ function showApplicationPrompt(appliedJob, opts = {}) {
             </button>
           </span>
         `;
-        }).filter(Boolean).join('');
+        }).join('');
       } else {
         adjacentBox.classList.add('hidden');
       }
     }
 
     // Missing Requirements
-    const missingList = Array.isArray(atsReport.missing) ? atsReport.missing : [];
+    const rawMissingList = Array.isArray(atsReport.missing) ? atsReport.missing : [];
+    const missingList = rawMissingList.map(m => extractCleanSkillString(m, targetRole)).filter(Boolean);
     if (missingCountEl) missingCountEl.textContent = `${missingList.length} keywords`;
     if (missingBox && missingCloud) {
       if (missingList.length > 0) {
         missingBox.classList.remove('hidden');
-        missingCloud.innerHTML = missingList.slice(0, 15).map(m => {
-          const mLabel = extractCleanSkillString(m);
-          if (!mLabel) return '';
+        missingCloud.innerHTML = missingList.slice(0, 15).map(mLabel => {
           return `
           <span class="px-2 py-0.5 rounded text-[11px] font-mono text-slate-400 bg-[#16191E] border border-[#2B3036] flex items-center gap-1">
             <span class="w-1 h-1 rounded-full bg-slate-500"></span>${escapeHtml(mLabel)}
           </span>
         `;
-        }).filter(Boolean).join('') + (missingList.length > 15 ? `<span class="text-[10px] text-[#9AA0A6] self-center">+${missingList.length - 15} more</span>` : '');
+        }).join('') + (missingList.length > 15 ? `<span class="text-[10px] text-[#9AA0A6] self-center">+${missingList.length - 15} more</span>` : '');
       } else {
         missingBox.classList.add('hidden');
       }
@@ -2043,11 +2058,16 @@ function showApplicationPrompt(appliedJob, opts = {}) {
   const metricsBox = document.getElementById('pkg-modal-metrics-box');
   const tabGapBadge = document.getElementById('pkg-modal-tab-gap-badge');
 
-  const unmatched = Array.isArray(appliedJob.unmatched_requirements) ? appliedJob.unmatched_requirements : [];
+  const modalTargetRole = (appliedJob && (appliedJob.target_role || (appliedJob.job_brief && (appliedJob.job_brief.cleanTitle || appliedJob.job_brief.title)) || appliedJob.title)) || '';
+  const rawUnmatched = Array.isArray(appliedJob.unmatched_requirements) ? appliedJob.unmatched_requirements : [];
+  const unmatched = rawUnmatched.map(item => extractCleanSkillString(item, modalTargetRole)).filter(Boolean);
+
   // Single Source of Truth: ensure skillsConfirm mirrors atsReport.adjacent or suggested_skills_to_confirm
-  const skillsConfirm = Array.isArray(appliedJob.suggested_skills_to_confirm) && appliedJob.suggested_skills_to_confirm.length > 0
+  const rawSkillsConfirm = Array.isArray(appliedJob.suggested_skills_to_confirm) && appliedJob.suggested_skills_to_confirm.length > 0
     ? appliedJob.suggested_skills_to_confirm
     : (atsReport && Array.isArray(atsReport.adjacent) ? atsReport.adjacent : []);
+  const skillsConfirm = rawSkillsConfirm.map(item => extractCleanSkillString(item, modalTargetRole)).filter(Boolean);
+
   const metricQuestions = Array.isArray(appliedJob.metric_questions) ? appliedJob.metric_questions : [];
   const totalGaps = unmatched.length + skillsConfirm.length + metricQuestions.length;
 
@@ -2067,9 +2087,7 @@ function showApplicationPrompt(appliedJob, opts = {}) {
   if (unmatchedList && unmatchedBox) {
     if (unmatched.length > 0) {
       unmatchedBox.classList.remove('hidden');
-      unmatchedList.innerHTML = unmatched.map(item => {
-        const itemLabel = extractCleanSkillString(item);
-        if (!itemLabel) return '';
+      unmatchedList.innerHTML = unmatched.map(itemLabel => {
         return `
         <li class="flex items-center justify-between gap-2 p-2 rounded bg-amber-500/10 border border-amber-500/20 text-amber-200">
           <div class="flex items-start gap-2 min-w-0">
@@ -2084,7 +2102,7 @@ function showApplicationPrompt(appliedJob, opts = {}) {
           </button>
         </li>
       `;
-      }).filter(Boolean).join('');
+      }).join('');
     } else {
       unmatchedBox.classList.remove('hidden');
       unmatchedList.innerHTML = `
@@ -2101,9 +2119,7 @@ function showApplicationPrompt(appliedJob, opts = {}) {
   if (skillsList && skillsBox) {
     if (skillsConfirm.length > 0) {
       skillsBox.classList.remove('hidden');
-      skillsList.innerHTML = skillsConfirm.map(item => {
-        const itemLabel = extractCleanSkillString(item);
-        if (!itemLabel) return '';
+      skillsList.innerHTML = skillsConfirm.map(itemLabel => {
         return `
         <div class="flex items-center gap-2 px-2.5 py-1 rounded bg-[#1C2026] border border-sky-500/30 text-sky-200 text-xs font-mono">
           <span>${escapeHtml(itemLabel)}</span>
@@ -2113,7 +2129,7 @@ function showApplicationPrompt(appliedJob, opts = {}) {
           </button>
         </div>
       `;
-      }).filter(Boolean).join('');
+      }).join('');
     } else {
       skillsBox.classList.add('hidden');
     }
