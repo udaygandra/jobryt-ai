@@ -4,9 +4,9 @@
 
 ## Current Position
 - **Milestone**: v1.2-Polish-and-Optimization
-- **Phase**: Phase 74: Universal Keyphrase Token Hygiene, Deduplicated Skill Lists & Light-Theme Visual Polish
-- **Task**: Completed Phase 74 (74-SUMMARY.md)
-- **Status**: Verified
+- **Phase**: Phase 75: High-Precision Competency Extraction, Role-Relevant Gap Validation & Non-Skill Elimination
+- **Task**: Planning Phase 75 (75-PLAN.md)
+- **Status**: Ready to Execute
 
 ## Completed Plans & Phases
 - [x] **Phase 74: Universal Keyphrase Token Hygiene, Deduplicated Skill Lists & Light-Theme Visual Polish (HTML Delimiter Normalization, Sliding-Window N-Gram Hygiene, Single Source of Truth Parity, Composite Skill Redundancy Suppression, and Complete Light-Mode Theme Polish)** (Milestone v1.2)
