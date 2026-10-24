@@ -217,7 +217,7 @@ function saveTailoredResume(data) {
   const db = getDb();
   const id = String(data.id || data.jobId || data.job_id || `res_${Date.now()}`);
   const jobId = String(data.jobId || data.job_id || id);
-  const title = String(data.tailored_title || data.title || 'Target Role');
+  const title = String(data.title || data.tailored_title || 'Target Role');
   const company = String(data.company_name || data.company || 'Target Company');
   const location = String(data.location || '');
   const summary = String(data.tailored_summary || data.humanized_summary || data.summary || '');
@@ -309,7 +309,7 @@ function saveAppliedJob(job) {
 
   const id = String(job.id || job.jobId || job.job_id || `app_${Date.now()}`);
   const jobId = String(job.jobId || job.job_id || id);
-  const title = String(job.tailored_title || job.title || 'Target Role');
+  const title = String(job.title || job.tailored_title || 'Target Role');
   const company = String(job.company_name || job.company || 'Target Company');
   const location = String(job.location || '');
   let jobUrl = String(job.job_url || job.redirect_url || job.apply_url || job.url || job.link || '').trim();

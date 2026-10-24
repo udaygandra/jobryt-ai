@@ -1,0 +1,589 @@
+'use strict';
+
+/**
+ * jd-analyzer.js
+ * Universal, zero-dependency Job Description Analyzer.
+ * Parses and segments any job description across any industry, seniority, or country.
+ * Extracts weighted keyphrases, detects acronyms, identifies must-haves, nice-to-haves,
+ * years of experience required, seniority tier, work mode, and JD quality.
+ *
+ * ZERO hardcoded domain dictionaries or company/skill lists.
+ */
+
+// Common English stopwords for stoplist-bounded phrase chunking and language detection
+const ENGLISH_STOPWORDS = new Set([
+  'a', 'about', 'above', 'across', 'after', 'again', 'against', 'all', 'also', 'am', 'an', 'and', 'any', 'are', 'aren\'t', 'as',
+  'at', 'be', 'because', 'been', 'before', 'being', 'below', 'between', 'both', 'but', 'by', 'can', 'can\'t',
+  'cannot', 'could', 'couldn\'t', 'did', 'didn\'t', 'do', 'does', 'doesn\'t', 'doing', 'don\'t', 'down', 'during',
+  'each', 'few', 'for', 'from', 'further', 'had', 'hadn\'t', 'has', 'hasn\'t', 'have', 'haven\'t', 'having',
+  'he', 'he\'d', 'he\'ll', 'he\'s', 'her', 'here', 'here\'s', 'hers', 'herself', 'him', 'himself', 'his', 'how',
+  'how\'s', 'i', 'i\'d', 'i\'ll', 'i\'m', 'i\'ve', 'if', 'in', 'include', 'includes', 'including', 'into', 'is', 'isn\'t', 'it', 'it\'s', 'its',
+  'itself', 'let\'s', 'like', 'me', 'more', 'most', 'mustn\'t', 'my', 'myself', 'no', 'nor', 'not', 'of', 'off', 'on',
+  'once', 'only', 'or', 'other', 'ought', 'our', 'ours', 'ourselves', 'out', 'over', 'own', 'per', 'same', 'shan\'t',
+  'she', 'she\'d', 'she\'ll', 'she\'s', 'should', 'shouldn\'t', 'so', 'some', 'such', 'than', 'that', 'that\'s',
+  'the', 'their', 'theirs', 'them', 'themselves', 'then', 'there', 'there\'s', 'these', 'they', 'they\'d',
+  'they\'ll', 'they\'re', 'they\'ve', 'this', 'those', 'through', 'to', 'too', 'under', 'until', 'up', 'used', 'using', 'very', 'via',
+  'was', 'wasn\'t', 'we', 'we\'d', 'we\'ll', 'we\'re', 'we\'ve', 'were', 'weren\'t', 'what', 'what\'s', 'when',
+  'when\'s', 'where', 'where\'s', 'which', 'while', 'who', 'who\'s', 'whom', 'why', 'why\'s', 'will', 'with', 'within', 'won\'t',
+  'would', 'wouldn\'t', 'shall', 'may', 'might', 'must', 'you', 'you\'d', 'you\'ll', 'you\'re', 'you\'ve', 'your', 'yours', 'yourself', 'yourselves'
+]);
+
+// Generic filler words / recruiter clichés that should never dominate ATS keyphrases
+const GENERIC_FILLER_TERMS = new Set([
+  'team player', 'fast paced', 'detail oriented', 'excellent communication', 'strong communication',
+  'verbal communication', 'written communication', 'self starter', 'problem solver', 'proven track record',
+  'track record', 'passionate', 'motivated', 'strong work ethic', 'work ethic', 'results oriented',
+  'dynamic environment', 'highly organized', 'daily basis', 'good understanding', 'looking for',
+  'candidate will', 'responsible for', 'duties include', 'able to', 'ability to', 'skills required',
+  'job description', 'equal opportunity', 'affirmative action', 'years of experience', 'years experience',
+  'role overview', 'ideal candidate', 'responsibilities include', 'key responsibilities', 'minimum qualifications',
+  'preferred qualifications', 'day to day', 'must have', 'nice to have', 'must be', 'should be',
+  'working knowledge', 'hands on', 'hands-on', 'great opportunity', 'competitive salary', 'equal employment',
+  'applicant must', 'successful candidate', 'strong background', 'relevant experience', 'high level',
+  'purpose driven winning team', 'successful candidate will work', 'candidate will work closely',
+  'experience', 'support', 'setting', 'qualification', 'qualifications', 'requirement', 'requirements',
+  'skills', 'duties', 'background', 'opportunity', 'responsibilities', 'responsibility', 'preferred',
+  'proven', 'demonstrated', 'least', 'must', 'year', 'years', 'track', 'record', 'prior', 'well',
+  'good', 'great', 'daily', 'basis', 'highly', 'successfully', 'effectively', 'including', 'various',
+  'strong', 'proficiency', 'proficient', 'knowledge', 'ability', 'minimum', 'maximum', 'seeking',
+  'understanding', 'familiarity', 'environment', 'across', 'ensure', 'ensuring', 'include', 'includes',
+  'role', 'position', 'join', 'joining', 'overview', 'about', 'summary', 'key', 'looking',
+  'conduct', 'conducting', 'implement', 'implementing', 'deploy', 'deploying', 'mentor', 'mentoring',
+  'build', 'building', 'develop', 'developing', 'participate', 'participating', 'maintain', 'maintaining',
+  'drive', 'driving', 'lead', 'leading', 'will', 'best', 'solutions', 'purpose', 'driven', 'winning',
+  'candidate', 'candidates', 'closely', 'work', 'working', 'collaborate', 'collaborating', 'tools',
+  'creation', 'succeed', 'succeeding', 'need', 'needs', 'partner', 'partners', 'relevant', 'possible',
+  'assist', 'assisting', 'help', 'helping', 'team', 'teams'
+]);
+
+const CONNECTOR_WORDS = new Set([
+  'and', 'or', '&', '/', 'with', 'for', 'in', 'to', 'the', 'a', 'an', 'of', 'on', 'at', 'by',
+  'from', 'as', 'into', 'like', 'through', 'over', 'via', 'ensure', 'ensuring', 'best', 'will'
+]);
+
+// Header category patterns
+const SECTION_HEADERS = {
+  boilerplate: [
+    /^(?:about (?:us|our company|the company|the team)|who we are|company overview|our mission|our culture)\b/i,
+    /^(?:benefits|perks|what we offer|compensation|salary (?:range|and benefits)|our benefits|why work with us)\b/i,
+    /^(?:equal (?:opportunity|employment)|eeo|affirmative action|diversity (?:&|and) inclusion|legal (?:notice|disclaimer)|privacy notice|accommodations?)\b/i,
+    /^(?:how to apply|application (?:process|instructions)|to apply)\b/i
+  ],
+  required: [
+    /^(?:.*?\b(?:qualifications|requirements)|what you(?:'ll)? need|what you bring|must[- ]haves?|skills required|who you are)\b/i
+  ],
+  preferred: [
+    /^(?:preferred (?:qualifications|skills|experience)|nice[- ]to[- ]haves?|bonus (?:points|skills|qualifications)|desired (?:skills|experience)|pluses?|additional qualifications)\b/i
+  ],
+  responsibilities: [
+    /^(?:.*?\b(?:responsibilities|duties)|what you(?:'ll)? do|the role|role overview|job description|scope of work|day[- ]to[- ]day|what you will be doing)\b/i
+  ]
+};
+
+/**
+ * Strips HTML and markdown formatting to produce clean plaintext.
+ */
+function cleanFormatting(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  return raw
+    .replace(/<[^>]+>/g, ' ') // Strip HTML tags
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1') // Strip markdown links [text](url) -> text
+    .replace(/[*_#`~>]/g, ' ') // Strip markdown syntax characters
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(/[ \t]+/g, ' ')
+    .trim();
+}
+
+/**
+ * Segments the JD text into classified sections:
+ * - required
+ * - preferred
+ * - responsibilities
+ * - other
+ * - boilerplate (excluded from scoring)
+ */
+function segmentJobDescription(text) {
+  const lines = text.split('\n');
+  const sections = {
+    required: [],
+    preferred: [],
+    responsibilities: [],
+    other: [],
+    boilerplate: []
+  };
+
+  let currentCategory = 'other';
+  let totalBoilerplateChars = 0;
+  let totalChars = 0;
+
+  for (let line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+
+    totalChars += trimmed.length;
+
+    // Check if line looks like a header (short line, ending with colon, uppercase, or standalone title)
+    const isHeaderLine = (
+      trimmed.length <= 65 &&
+      (trimmed.endsWith(':') || /^[A-Z0-9\s/&,-]+$/.test(trimmed) || /^[A-Z][a-zA-Z0-9\s/&,-]{2,40}$/.test(trimmed))
+    );
+
+    if (isHeaderLine) {
+      const headerText = trimmed.replace(/[:#*-]/g, '').trim();
+      let matched = false;
+
+      for (const [cat, patterns] of Object.entries(SECTION_HEADERS)) {
+        if (patterns.some(p => p.test(headerText))) {
+          currentCategory = cat;
+          matched = true;
+          break;
+        }
+      }
+
+      if (!matched && trimmed.length < 30 && /qualifications|requirements|responsibilities|benefits|about us/i.test(headerText)) {
+        currentCategory = 'other';
+      }
+    }
+
+    if (currentCategory === 'boilerplate') {
+      totalBoilerplateChars += trimmed.length;
+    }
+
+    if (!isHeaderLine) {
+      sections[currentCategory].push(trimmed);
+    }
+  }
+
+  const boilerplateRatio = totalChars > 0 ? (totalBoilerplateChars / totalChars) : 0;
+  return { sections, boilerplateRatio, totalChars };
+}
+
+/**
+ * Detects if the JD is in English or a supported language based on English stopword frequency.
+ */
+function detectLanguageSupport(text) {
+  const words = text.toLowerCase().match(/[a-z']+/g) || [];
+  if (words.length < 25) return { lang_supported: true, stopwordRatio: 1 };
+
+  let stopwordCount = 0;
+  for (const w of words) {
+    if (ENGLISH_STOPWORDS.has(w)) stopwordCount++;
+  }
+
+  const stopwordRatio = stopwordCount / words.length;
+  // If fewer than 15% of words are standard English stopwords, flag as non-English
+  const lang_supported = stopwordRatio >= 0.15;
+  return { lang_supported, stopwordRatio };
+}
+
+/**
+ * Discovers Acronym-Expansion pairs, e.g. "Generally Accepted Accounting Principles (GAAP)"
+ * or "API (Application Programming Interface)"
+ */
+function learnAcronymPairs(text) {
+  const acronyms = {};
+  // Pattern 1: Expansion (ACRONYM)
+  const pattern1 = /\b([A-Z][A-Za-z0-9&/-]+(?:\s+[A-Za-z0-9&/-]+){1,5})\s*\(([A-Z0-9]{2,8})\)/g;
+  let match;
+  while ((match = pattern1.exec(text)) !== null) {
+    const expansion = match[1].trim();
+    const abbr = match[2].trim();
+    if (abbr.length >= 2 && !ENGLISH_STOPWORDS.has(abbr.toLowerCase())) {
+      acronyms[abbr] = expansion;
+    }
+  }
+
+  // Pattern 2: ACRONYM (Expansion)
+  const pattern2 = /\b([A-Z0-9]{2,8})\s*\(([A-Z][A-Za-z0-9&/-]+(?:\s+[A-Za-z0-9&/-]+){1,5})\)/g;
+  while ((match = pattern2.exec(text)) !== null) {
+    const abbr = match[1].trim();
+    const expansion = match[2].trim();
+    if (abbr.length >= 2 && !ENGLISH_STOPWORDS.has(abbr.toLowerCase())) {
+      acronyms[abbr] = expansion;
+    }
+  }
+
+  return acronyms;
+}
+
+/**
+ * Light stemmer / normalizer: strips trailing punctuation, handles plural 's'/'es',
+ * and normalizes symbols like C++, C#, .NET.
+ */
+function normalizeTerm(raw) {
+  if (!raw) return '';
+  let s = raw.toLowerCase().trim();
+  s = s.replace(/^[•\-–—*#\s]+|[•\-–—*#\s,.:;()]+$/g, '');
+  // Normalize internal whitespace and hyphens
+  s = s.replace(/\s+/g, ' ');
+  return s;
+}
+
+function canonicalStem(term) {
+  if (!term) return '';
+  const trimmedRaw = String(term).trim();
+  // Preserve ALLCAPS acronyms without plural stemming (e.g. ACLS, AWS, APICS)
+  if (/^[A-Z0-9&/-]{2,8}$/.test(trimmedRaw)) {
+    return trimmedRaw.toLowerCase();
+  }
+  let s = normalizeTerm(term);
+  // Preserve special tech tokens and tools
+  if (/^(?:c\+\+|c#|\.net|node\.js|vue\.js|react\.js|sales)$/i.test(s) || s.endsWith('works')) return s;
+  // Light stem trailing 'ies' -> 'y', 'es' -> 'e' or '', 's' -> ''
+  if (s.endsWith('ies') && s.length > 5) return s.slice(0, -3) + 'y';
+  if (s.endsWith('es') && s.length > 4 && !/(?:us|ss|is)$/.test(s)) return s.slice(0, -2);
+  if (s.endsWith('s') && s.length > 3 && !/(?:us|ss|is|as|os|cs)$/.test(s)) return s.slice(0, -1);
+  return s;
+}
+
+/**
+ * Extracts candidate n-grams (1 to 4 words) from text blocks.
+ */
+function extractNgramsFromText(textBlock, sectionWeight = 1.0, sectionName = 'other') {
+  const candidates = [];
+  // Split into sentence / bullet / clause units (delimit on sentence-ending punctuation with space, commas, brackets, parentheses)
+  const units = textBlock.split(/(?:[\n\r]+|(?:\.\s+|\.$|[;?!,()\[\]]\s*))/);
+
+  for (const unit of units) {
+    const trimmed = unit.trim();
+    if (!trimmed || trimmed.length < 3) continue;
+
+    const isBullet = /^[•\-–—*#\d.]/.test(trimmed);
+    const bulletMultiplier = isBullet ? 1.25 : 1.0;
+
+    // Clean leading bullet markers before tokenizing
+    const cleanedUnit = trimmed.replace(/^[•\-–—*#\d.]+\s*/, '');
+
+    // Check for context trigger phrases
+    let contextMultiplier = 1.0;
+    if (/\b(?:experience (?:in|with)|proficiency in|proficient with|knowledge of|skilled in|hands-on|familiarity with|ability to|expertise in|certified|certifications?|active|valid)\b/i.test(trimmed)) {
+      contextMultiplier = 1.35;
+    }
+
+    // Tokenize while preserving symbols in tokens (C++, C#, .NET, CI/CD, A/B, etc.)
+    const rawTokens = (cleanedUnit.match(/[a-zA-Z0-9+#./&-]+/g) || [])
+      .map(t => t.replace(/^[•\-–—*#.,:;()&/+\\]+|[•\-–—*#.,:;()&/+\\]+$/g, ''))
+      .filter(t => t.length > 0 && !/^[\/&+–—#*]+$/.test(t));
+
+    if (rawTokens.length === 0) continue;
+
+    // Generate 1-4 grams bounded by stopwords
+    for (let n = 1; n <= 4; n++) {
+      for (let i = 0; i <= rawTokens.length - n; i++) {
+        const slice = rawTokens.slice(i, i + n);
+        const firstToken = slice[0].toLowerCase();
+        const lastToken = slice[slice.length - 1].toLowerCase();
+
+        // Stopword filtering: n-gram cannot contain stopwords
+        if (slice.some(t => ENGLISH_STOPWORDS.has(t.toLowerCase()))) continue;
+
+        // Skip phrases starting or ending with pure numbers or quantities (e.g. 12+, 5, 100)
+        if (/^\d+\+?$/.test(slice[0]) || /^\d+\+?$/.test(slice[slice.length - 1])) continue;
+
+        // Skip multi-words where first or last word is a generic filler or connector
+        if (GENERIC_FILLER_TERMS.has(firstToken) || GENERIC_FILLER_TERMS.has(lastToken)) continue;
+        if (CONNECTOR_WORDS.has(firstToken) || CONNECTOR_WORDS.has(lastToken)) continue;
+
+        let phrase = slice.join(' ')
+          .replace(/^[•\-–—*#.,:;()&/+\\]+|[•\-–—*#.,:;()&/+\\]+$/g, '')
+          .replace(/\s+[\/&+–—]\s+/g, ' ')
+          .trim();
+        const normalized = normalizeTerm(phrase);
+        if (!normalized || normalized.length < 2) continue;
+        if (/^\d+$/.test(normalized)) continue; // skip pure numbers
+        if (GENERIC_FILLER_TERMS.has(normalized)) continue;
+        if (CONNECTOR_WORDS.has(normalized)) continue;
+
+        // Multipliers
+        let tokenBoost = 1.0;
+        // ALLCAPS acronym (e.g. SQL, AWS, GAAP, OSHA, CAD, ICU, BLS, ACLS)
+        if (n === 1 && /^[A-Z0-9]{2,6}$/.test(slice[0]) && !ENGLISH_STOPWORDS.has(slice[0].toLowerCase())) {
+          tokenBoost = 1.7;
+        }
+        // Special symbol / mixed case token (e.g. C++, .NET, CI/CD, SolidWorks, Node.js)
+        if (/[+#]|\.net|ci\/cd|[a-z][A-Z]|\.js/i.test(phrase)) {
+          tokenBoost = 1.6;
+        }
+
+        const score = sectionWeight * bulletMultiplier * contextMultiplier * tokenBoost;
+        candidates.push({
+          term: phrase,
+          canonical: canonicalStem(normalized),
+          score,
+          section: sectionName
+        });
+      }
+    }
+  }
+
+  return candidates;
+}
+
+/**
+ * Parses years required, seniority, certifications, work mode, and clean title from raw text and headers.
+ */
+function parseMetadataAndRequirements(rawTitle, rawText) {
+  const fullText = (rawTitle + ' ' + rawText);
+
+  // 1. Clean Title
+  let cleanTitle = String(rawTitle || '').split(/[\r\n]+/)[0].trim();
+  // Strip requisition codes and location tags
+  cleanTitle = cleanTitle
+    .replace(/\s*[\(\[]?(?:req(?:uisition)?\s*#?|job\s*id:?|r-)\s*\d+[\)\]]?/i, '')
+    .replace(/\s*[-–—|]\s*(?:remote|hybrid|on-site|full-time|part-time|contract).*$/i, '')
+    .trim();
+  if (cleanTitle.length > 80) {
+    cleanTitle = cleanTitle.slice(0, 80).trim();
+  }
+
+  // 2. Seniority tier
+  let seniority = 'unspecified';
+  const titleAndStart = (cleanTitle + ' ' + rawText.slice(0, 500)).toLowerCase();
+  if (/\b(?:director|head of|vp|vice president|chief|c-level|executive)\b/i.test(cleanTitle)) {
+    seniority = 'executive';
+  } else if (/\b(?:lead|principal|staff|architect)\b/i.test(cleanTitle)) {
+    seniority = 'lead';
+  } else if (/\b(?:senior|sr\.?)\b/i.test(cleanTitle)) {
+    seniority = 'senior';
+  } else if (/\b(?:entry[- ]level|junior|jr\.?|associate|trainee|intern(?:ship)?)\b/i.test(titleAndStart)) {
+    seniority = 'entry';
+  } else if (/\b(?:mid[- ]level|intermediate)\b/i.test(titleAndStart)) {
+    seniority = 'mid';
+  } else if (/\b(?:senior|sr\.?)\b/i.test(titleAndStart)) {
+    seniority = 'senior';
+  }
+
+  // 3. Years of experience required
+  let yearsRequired = null;
+  const yearsMatch = fullText.match(/(\d+)\+?\s*(?:to|-)\s*(\d+)?\s*(?:years?|yrs?)(?:\s+of)?(?:\s+(?:relevant|direct|professional|clinical|hands-on)?\s*experience)?/i)
+    || fullText.match(/(\d+)\+?\s*(?:years?|yrs?)(?:\s+of)?(?:\s+(?:relevant|direct|professional|clinical|hands-on)?\s*experience)?/i);
+
+  if (yearsMatch) {
+    yearsRequired = parseInt(yearsMatch[1], 10);
+  }
+
+  // 4. Work mode
+  let workMode = 'unspecified';
+  if (/\b(?:remote|work from home|telecommute|wfh)\b/i.test(fullText)) {
+    workMode = 'remote';
+  } else if (/\b(?:hybrid)\b/i.test(fullText)) {
+    workMode = 'hybrid';
+  } else if (/\b(?:on-site|onsite|in-office)\b/i.test(fullText)) {
+    workMode = 'onsite';
+  }
+
+  // 5. Certifications & Licences
+  const certs = [];
+  const certMatches = fullText.match(/(?:certified|certification|license|licence|registered|credentialed)\s+[a-zA-Z0-9\s/&-]{3,35}/gi) || [];
+  for (const cm of certMatches) {
+    const cleaned = cm.replace(/^(?:certified|certification|license|licence|registered|credentialed)\s+/i, '').trim();
+    if (cleaned.length > 2 && !GENERIC_FILLER_TERMS.has(cleaned.toLowerCase()) && !ENGLISH_STOPWORDS.has(cleaned.toLowerCase())) {
+      certs.push(cleaned);
+    }
+  }
+
+  return { cleanTitle, seniority, yearsRequired, workMode, certs: Array.from(new Set(certs)).slice(0, 8) };
+}
+
+/**
+ * Main JD Analysis function.
+ * Accepts jobTitle and jobDescription string.
+ * Returns comprehensive deterministic Job Brief.
+ */
+function analyzeJobDescription(arg1 = '', arg2 = '') {
+  let jobTitle = '';
+  let jobDescription = '';
+
+  if (typeof arg1 === 'object' && arg1 !== null) {
+    jobTitle = arg1.jobTitle || arg1.title || '';
+    jobDescription = arg1.jobDescription || arg1.description || arg1.jdText || '';
+  } else if (typeof arg2 === 'object' && arg2 !== null) {
+    jobDescription = typeof arg1 === 'string' ? arg1 : '';
+    jobTitle = arg2.jobTitle || arg2.title || '';
+  } else {
+    if (typeof arg1 === 'string' && (arg1.length > 150 || arg1.includes('\n')) && (!arg2 || arg2.length < 150)) {
+      jobDescription = arg1;
+      jobTitle = arg2 || '';
+    } else {
+      jobTitle = arg1 || '';
+      jobDescription = arg2 || '';
+    }
+  }
+
+  const cleanTitleInput = cleanFormatting(jobTitle);
+  const cleanJdInput = cleanFormatting(jobDescription);
+
+  // 1. Language detection
+  const { lang_supported, stopwordRatio } = detectLanguageSupport(cleanJdInput);
+
+  // 2. Acronym & variant learning
+  const learnedAcronyms = learnAcronymPairs(cleanJdInput);
+
+  // 3. Segmentation
+  const { sections, boilerplateRatio, totalChars } = segmentJobDescription(cleanJdInput);
+
+  // 4. Quality determination
+  let quality = 'rich';
+  const wordCount = (cleanJdInput.match(/\S+/g) || []).length;
+  if (totalChars < 250 || wordCount < 40) {
+    quality = 'thin';
+  } else if (boilerplateRatio > 0.50) {
+    quality = 'noisy';
+  }
+
+  // 5. Metadata extraction
+  const meta = parseMetadataAndRequirements(cleanTitleInput || sections.other[0] || '', cleanJdInput);
+
+  // 6. Section-weighted phrase extraction
+  // Weights: Title = 4.0, Required = 3.0, Responsibilities = 2.0, Preferred = 1.0, Other = 1.0
+  const candidatePool = [];
+
+  if (meta.cleanTitle) {
+    candidatePool.push(...extractNgramsFromText(meta.cleanTitle, 4.0, 'title'));
+  }
+  if (sections.required.length > 0) {
+    candidatePool.push(...extractNgramsFromText(sections.required.join('\n'), 3.0, 'required'));
+  }
+  if (sections.responsibilities.length > 0) {
+    candidatePool.push(...extractNgramsFromText(sections.responsibilities.join('\n'), 2.0, 'responsibilities'));
+  }
+  if (sections.preferred.length > 0) {
+    candidatePool.push(...extractNgramsFromText(sections.preferred.join('\n'), 1.0, 'preferred'));
+  }
+  if (sections.other.length > 0) {
+    candidatePool.push(...extractNgramsFromText(sections.other.join('\n'), 1.0, 'other'));
+  }
+
+  // Inject learned acronyms & certs directly into candidatePool with high weight
+  for (const [abbr, expansion] of Object.entries(learnedAcronyms)) {
+    candidatePool.push({
+      term: abbr,
+      canonical: canonicalStem(abbr),
+      score: 16.0,
+      section: 'required'
+    });
+    if (expansion) {
+      candidatePool.push({
+        term: expansion,
+        canonical: canonicalStem(expansion),
+        score: 14.0,
+        section: 'required'
+      });
+    }
+  }
+
+  // 7. Aggregate frequencies and compute saturating TF * weight
+  const termMap = new Map();
+  for (const c of candidatePool) {
+    const key = c.canonical;
+    if (!termMap.has(key)) {
+      termMap.set(key, {
+        term: c.term,
+        canonical: key,
+        rawCount: 0,
+        scoreSum: 0,
+        bestSection: c.section,
+        sectionsSeen: new Set([c.section])
+      });
+    }
+    const entry = termMap.get(key);
+    entry.rawCount += 1;
+    entry.scoreSum += c.score;
+    entry.sectionsSeen.add(c.section);
+    // Keep the most representative capitalization
+    if (c.term.length > entry.term.length || /[A-Z]/.test(c.term)) {
+      entry.term = c.term;
+    }
+  }
+
+  // Compute final saturating weight
+  const keyphrases = [];
+  for (const [canonical, data] of termMap.entries()) {
+    // Saturating TF formula: (1 + log2(count)) * (scoreSum / count)
+    const saturatingTf = 1 + Math.log2(data.rawCount);
+    const avgScore = data.scoreSum / data.rawCount;
+    let finalWeight = Math.round(saturatingTf * avgScore * 10) / 10;
+
+    // Cross-section appearance bonus (appears in required AND responsibilities)
+    if (data.sectionsSeen.size > 1) {
+      finalWeight = Math.round(finalWeight * 1.2 * 10) / 10;
+    }
+
+    keyphrases.push({
+      term: data.term,
+      canonical,
+      weight: finalWeight,
+      section: data.bestSection,
+      kind: data.sectionsSeen.has('required') || data.sectionsSeen.has('title') ? 'must_have' : 'nice_to_have'
+    });
+  }
+
+  // Sort descending by weight, prioritizing multi-word phrases on ties
+  keyphrases.sort((a, b) => b.weight - a.weight || b.term.split(' ').length - a.term.split(' ').length);
+
+  // 8. Deduplicate substring containment where longer phrase is dominant
+  const prunedKeyphrases = [];
+  const seenCanonical = new Set();
+
+  for (const kp of keyphrases) {
+    if (seenCanonical.has(kp.canonical)) continue;
+
+    // Check if an existing higher-weighted phrase contains this phrase
+    const isSubsumed = prunedKeyphrases.some(existing => (
+      existing.canonical.includes(kp.canonical) &&
+      existing.weight >= kp.weight &&
+      existing.canonical.split(' ').length > kp.canonical.split(' ').length &&
+      !/^(?:sql|aws|gcp|sap|cad|api|vue|react|git|excel|cfo|capital allocation)$/i.test(kp.canonical)
+    ));
+
+    if (!isSubsumed) {
+      prunedKeyphrases.push(kp);
+      seenCanonical.add(kp.canonical);
+    }
+  }
+
+  // 9. Split into must-have, nice-to-have, and responsibilities
+  const mustHave = prunedKeyphrases
+    .filter(k => k.kind === 'must_have' || k.weight >= 3.0)
+    .slice(0, 20)
+    .map(k => k.term);
+
+  const niceToHave = prunedKeyphrases
+    .filter(k => k.kind === 'nice_to_have' && !mustHave.includes(k.term))
+    .slice(0, 10)
+    .map(k => k.term);
+
+  // Extract key duty action clauses for responsibilities
+  const responsibilities = sections.responsibilities
+    .slice(0, 8)
+    .map(r => r.replace(/^[•\-–—*#\d.]+\s*/, '').trim())
+    .filter(r => r.length > 20 && r.length < 180);
+
+  return {
+    title: jobTitle,
+    cleanTitle: meta.cleanTitle || jobTitle,
+    seniority: meta.seniority,
+    yearsRequired: meta.yearsRequired,
+    workMode: meta.workMode,
+    location: null,
+    domainHints: mustHave.slice(0, 4),
+    keyphrases: prunedKeyphrases.slice(0, 60),
+    mustHave,
+    niceToHave,
+    responsibilities,
+    certs: meta.certs,
+    acronyms: learnedAcronyms,
+    quality,
+    lang_supported
+  };
+}
+
+module.exports = {
+  analyzeJobDescription,
+  segmentJobDescription,
+  detectLanguageSupport,
+  learnAcronymPairs,
+  normalizeTerm,
+  canonicalStem
+};

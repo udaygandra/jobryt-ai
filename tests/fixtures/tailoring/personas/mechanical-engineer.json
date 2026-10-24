@@ -1,0 +1,74 @@
+{
+  "name": "David Chen",
+  "profession": "Mechanical Engineer",
+  "target_titles": [
+    "Mechanical Design Engineer",
+    "Product Development Engineer"
+  ],
+  "domains": [
+    "Automotive Powertrain",
+    "Electro-Mechanical Packaging"
+  ],
+  "years_of_experience": 5,
+  "skills": [
+    "SolidWorks",
+    "AutoCAD (intermediate)",
+    "FEA",
+    "GD&T",
+    "Ansys",
+    "DFM",
+    "CNC Machining",
+    "Rapid Prototyping",
+    "Tolerance Stackup"
+  ],
+  "skills_categorized": [
+    {
+      "category": "CAD & Design",
+      "items": [
+        "SolidWorks",
+        "AutoCAD (intermediate)",
+        "GD&T",
+        "Tolerance Stackup",
+        "DFM"
+      ]
+    },
+    {
+      "category": "Simulation & Analysis",
+      "items": [
+        "FEA",
+        "Ansys"
+      ]
+    },
+    {
+      "category": "Fabrication",
+      "items": [
+        "CNC Machining",
+        "Rapid Prototyping"
+      ]
+    }
+  ],
+  "experience": [
+    {
+      "id": "me-1",
+      "role": "Mechanical Engineer",
+      "role_descriptor": "Design & Validation",
+      "company": "BorgWarner Propulsion",
+      "dates": "2021 - Present",
+      "bullets": [
+        "Designed cast aluminum enclosures in SolidWorks applying ASME Y14.5 GD&T standards for automotive tier-1 production.",
+        "Performed static structural and thermal FEA simulations in Ansys reducing prototype mass by 14% without yield failure.",
+        "Conducted tolerance stackup analyses for 35 manufactured sub-assemblies ensuring 99.8% first-pass assembly yield."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "degree": "B.S. in Mechanical Engineering",
+      "institution": "Purdue University",
+      "dates": "2016 - 2020"
+    }
+  ],
+  "certifications": [
+    "CSWP (Certified SolidWorks Professional)"
+  ]
+}

@@ -75,12 +75,16 @@ async function buildFullDepthResumeDocx({
   outputPath
 }) {
   const candidateName = (profile.name || 'Candidate').toUpperCase();
-  let candidateRole = (targetRole && targetRole !== 'Target Role')
-    ? targetRole.toUpperCase()
-    : ((profile.target_titles && profile.target_titles[0]) || profile.profession || 'PROFESSIONAL').toUpperCase();
+  const rawRole = (targetRole && targetRole !== 'Target Role')
+    ? targetRole
+    : ((profile.target_titles && profile.target_titles[0]) || profile.profession || 'Professional');
 
+  let candidateRole = rawRole;
   if (Array.isArray(headlineKeywords) && headlineKeywords.length > 0) {
-    candidateRole += '   |   ' + headlineKeywords.slice(0, 3).map(k => String(k).toUpperCase()).join('   |   ');
+    const kws = headlineKeywords.slice(0, 3).map(k => String(k).trim()).filter(Boolean);
+    if (kws.length === 1) candidateRole += ` | ${kws[0]}`;
+    else if (kws.length === 2) candidateRole += ` | ${kws[0]} & ${kws[1]}`;
+    else if (kws.length >= 3) candidateRole += ` | ${kws[0]}, ${kws[1]} & ${kws[2]}`;
   }
 
   // Contact line
@@ -249,7 +253,7 @@ async function buildFullDepthResumeDocx({
       const rawDates = origExp.dates || exp.dates || '';
       const verifiedDates = normalizeAtsDateRange(rawDates);
 
-      const roleDisplay = roleDescriptor ? `${verifiedRole} (${roleDescriptor})` : verifiedRole;
+      const roleDisplay = roleDescriptor ? `${verifiedRole} — ${roleDescriptor}` : verifiedRole;
 
       // Role, Company, Dates Header line
       paragraphs.push(

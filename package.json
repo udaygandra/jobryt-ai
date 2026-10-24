@@ -18,12 +18,15 @@
     "test-resume": "node scripts/engine/resume-to-profile.js --test",
     "promote-profile": "node scripts/engine/resume-to-profile.js --promote",
     "audit:security": "node scripts/admin/security-audit.js",
-    "test": "node tests/test-experience-calculator.js && node tests/test-llm-state.js && node tests/test-all-features-e2e.js && node tests/test-pdf-resume-parsing.js && node --test tests/test-phase42-streaming-relevance-autosave.test.js",
+    "test": "node tests/test-experience-calculator.js && node tests/test-llm-state.js && node tests/test-all-features-e2e.js && node tests/test-pdf-resume-parsing.js && node --test tests/test-phase42-streaming-relevance-autosave.test.js && npm run test:tailor",
     "test:boards": "node --test tests/test-all-jobboards.test.js",
     "test:llm": "node tests/test-multi-llm-providers.js",
     "test:e2e": "node tests/test-all-features-e2e.js",
+    "test:tailor": "node --test tests/test-cache-invalidation.test.js tests/test-deterministic-guards.test.js tests/test-tailor-repair-retry.test.js tests/test-document-generators.test.js tests/test-confirmed-additions.test.js tests/validate-tailored.test.js tests/test-prompt-injection-contract.test.js tests/test-jd-analyzer.test.js tests/test-term-matcher.test.js tests/test-evidence-selector.test.js tests/test-ats-scorer.test.js tests/test-validator-hardening.test.js tests/test-assembler.test.js tests/test-tailor-pipeline.test.js tests/test-document-roundtrip.test.js tests/test-tailor-matrix.test.js",
+    "test:tailor:matrix": "node --test tests/test-tailor-matrix.test.js",
+    "benchmark:tailor": "node scripts/admin/tailor-benchmark.js",
     "test:benchmark": "node tests/benchmark-25-roles.js",
-    "test:all": "node tests/test-experience-calculator.js && node tests/test-llm-state.js && node tests/test-all-features-e2e.js && node tests/test-pdf-resume-parsing.js && node --test tests/test-phase42-streaming-relevance-autosave.test.js && node --test tests/test-all-jobboards.test.js"
+    "test:all": "node tests/test-experience-calculator.js && node tests/test-llm-state.js && node tests/test-all-features-e2e.js && node tests/test-pdf-resume-parsing.js && node --test tests/test-phase42-streaming-relevance-autosave.test.js && npm run test:tailor && node --test tests/test-all-jobboards.test.js"
   },
   "repository": {
     "type": "git",

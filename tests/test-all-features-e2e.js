@@ -434,6 +434,7 @@ SQL, Python, Tableau, Power BI, dbt, Snowflake, Git
       targetLocations: ['Remote'],
       minScore: 60,
       freshnessHours: 48,
+      skipLLM: true,
       sendTelegram: false // Do not spam Telegram during automated E2E testing
     };
 

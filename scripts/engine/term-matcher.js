@@ -1,0 +1,371 @@
+'use strict';
+
+/**
+ * term-matcher.js
+ * Universal Term Matcher for Resume Tailoring Engine v3.
+ * Normalizes and classifies every keyphrase from the Job Brief against the candidate profile:
+ * - verified: explicitly supported by skills, experience bullets, job titles, certs, education, or confirmed additions.
+ * - adjacent: partial concept/token overlap (>= 50% tokens or shared head noun), NEVER counted as verified.
+ * - missing: candidate has no evidence for this keyphrase.
+ *
+ * ZERO hardcoded role or domain dictionaries.
+ */
+
+const { canonicalStem, normalizeTerm } = require('./jd-analyzer');
+
+/**
+ * Normalizes text and splits into set of canonical word tokens.
+ */
+function tokenizeToSet(text) {
+  if (!text || typeof text !== 'string') return new Set();
+  const tokens = text
+    .toLowerCase()
+    .replace(/[^\w+#./&-]+/g, ' ')
+    .split(/\s+/)
+    .map(t => canonicalStem(t))
+    .filter(t => t.length > 1);
+  return new Set(tokens);
+}
+
+/**
+ * Builds an index of all candidate profile evidence.
+ */
+function indexProfileEvidence(profile = {}, confirmedAdditions = []) {
+  const index = {
+    exactMap: new Map(), // canonical -> array of evidence refs
+    phrases: [], // array of { text, canonical, type, roleId, bulletIdx }
+    rawSkills: new Set(),
+    confirmedSkills: new Set()
+  };
+
+  function addEvidence(canonical, text, type, extra = {}) {
+    if (!canonical || canonical.length < 2) return;
+    if (!index.exactMap.has(canonical)) {
+      index.exactMap.set(canonical, []);
+    }
+    const ref = { type, text, canonical, ...extra };
+    index.exactMap.get(canonical).push(ref);
+    index.phrases.push(ref);
+  }
+
+  // 1. Candidate Skills
+  const skillsList = Array.isArray(profile.skills) ? profile.skills : [];
+  for (const s of skillsList) {
+    const raw = typeof s === 'string' ? s : s.name || '';
+    if (!raw) continue;
+    // Strip parenthesized qualifier for matching e.g. "Snowflake (Familiar)" -> "Snowflake"
+    const cleaned = raw.replace(/\s*\([^)]*\)\s*$/, '').trim();
+    const canon = canonicalStem(cleaned);
+    addEvidence(canon, raw, 'skill');
+    index.rawSkills.add(canon);
+  }
+
+  // Also check categorized_skills / skills_categorized if present
+  const catSkills = profile.skills_categorized || profile.categorized_skills;
+  if (Array.isArray(catSkills)) {
+    for (const group of catSkills) {
+      const catName = group.category || '';
+      if (Array.isArray(group.items)) {
+        for (const item of group.items) {
+          const raw = typeof item === 'string' ? item : '';
+          if (!raw) continue;
+          const cleaned = raw.replace(/\s*\([^)]*\)\s*$/, '').trim();
+          const canon = canonicalStem(cleaned);
+          addEvidence(canon, raw, 'skill', { category: catName });
+          index.rawSkills.add(canon);
+        }
+      }
+    }
+  } else if (catSkills && typeof catSkills === 'object') {
+    for (const [catName, list] of Object.entries(catSkills)) {
+      if (Array.isArray(list)) {
+        for (const item of list) {
+          const raw = typeof item === 'string' ? item : '';
+          if (!raw) continue;
+          const cleaned = raw.replace(/\s*\([^)]*\)\s*$/, '').trim();
+          const canon = canonicalStem(cleaned);
+          addEvidence(canon, raw, 'skill', { category: catName });
+          index.rawSkills.add(canon);
+        }
+      }
+    }
+  }
+
+  // Domains
+  const domainsList = Array.isArray(profile.domains) ? profile.domains : [];
+  for (const d of domainsList) {
+    const raw = typeof d === 'string' ? d : '';
+    if (!raw) continue;
+    addEvidence(canonicalStem(raw), raw, 'domain');
+    const words = raw.split(/\s+/);
+    if (words.length > 1) {
+      for (const w of words) {
+        if (w.length > 3) {
+          addEvidence(canonicalStem(w), raw, 'domain');
+        }
+      }
+    }
+  }
+
+  // 2. Confirmed Additions
+  const additionsList = Array.isArray(confirmedAdditions) ? confirmedAdditions : [];
+  for (const item of additionsList) {
+    const raw = typeof item === 'string' ? item : item.name || item.skill || '';
+    if (!raw) continue;
+    const canon = canonicalStem(raw);
+    addEvidence(canon, raw, 'confirmed_addition');
+    index.confirmedSkills.add(canon);
+  }
+
+  // 3. Experience Bullets & Titles
+  const expList = Array.isArray(profile.experience) ? profile.experience : [];
+  expList.forEach((role, rIdx) => {
+    const roleId = role.id || `pos-${rIdx}`;
+    const roleTitle = role.role || role.title || '';
+    if (roleTitle) {
+      addEvidence(canonicalStem(roleTitle), roleTitle, 'role_title', { roleId, roleTitle });
+    }
+    if (role.role_descriptor) {
+      addEvidence(canonicalStem(role.role_descriptor), role.role_descriptor, 'role_descriptor', { roleId });
+    }
+
+    const bullets = Array.isArray(role.bullets) ? role.bullets : [];
+    bullets.forEach((bulletText, bIdx) => {
+      const text = typeof bulletText === 'string' ? bulletText : (bulletText.text || '');
+      if (!text) return;
+      addEvidence(canonicalStem(text), text, 'bullet', { roleId, bulletIdx: bIdx, bulletText: text });
+
+      // Index clauses inside the bullet
+      const clauses = text.split(/[;,.]\s+/);
+      for (const clause of clauses) {
+        if (clause.length > 3) {
+          addEvidence(canonicalStem(clause), text, 'bullet', { roleId, bulletIdx: bIdx, bulletText: text });
+        }
+      }
+    });
+  });
+
+  // 4. Certifications
+  const certsList = Array.isArray(profile.certifications) ? profile.certifications : [];
+  for (const cert of certsList) {
+    const raw = typeof cert === 'string' ? cert : cert.name || '';
+    if (!raw) continue;
+    addEvidence(canonicalStem(raw), raw, 'certification');
+  }
+
+  // 5. Education
+  const eduList = Array.isArray(profile.education) ? profile.education : [];
+  for (const edu of eduList) {
+    const deg = typeof edu === 'string' ? edu : `${edu.degree || ''} ${edu.field || ''}`.trim();
+    if (!deg) continue;
+    addEvidence(canonicalStem(deg), deg, 'education');
+  }
+
+  return index;
+}
+
+/**
+ * Matches brief keyphrases against the profile evidence.
+ */
+function matchKeyphrases(briefArg = {}, profile = {}, options = []) {
+  const keyphrases = Array.isArray(briefArg)
+    ? briefArg
+    : (Array.isArray(briefArg.keyphrases) ? briefArg.keyphrases : []);
+
+  const acronyms = Array.isArray(briefArg)
+    ? (options && options.acronyms ? options.acronyms : {})
+    : (briefArg.acronyms || {});
+
+  const confirmedAdditions = Array.isArray(options)
+    ? options
+    : (options && options.confirmedAdditions ? options.confirmedAdditions : []);
+
+  const index = indexProfileEvidence(profile, confirmedAdditions);
+
+  const verified = [];
+  const adjacent = [];
+  const missing = [];
+
+  for (const kp of keyphrases) {
+    const term = kp.term;
+    const canonical = canonicalStem(kp.canonical || term);
+    const kpTokens = tokenizeToSet(term);
+
+    // 1. Direct or learned-acronym verified match
+    let matchedEvidence = null;
+
+    if (index.exactMap.has(canonical)) {
+      matchedEvidence = index.exactMap.get(canonical);
+    } else {
+      // Check learned acronym expansion
+      // If term is "GAAP", check if profile has "Generally Accepted Accounting Principles"
+      const expansion = acronyms[term.toUpperCase()] || acronyms[term];
+      if (expansion && index.exactMap.has(canonicalStem(expansion))) {
+        matchedEvidence = index.exactMap.get(canonicalStem(expansion));
+      }
+
+      // Check reverse: if term is expansion, check if profile has the acronym
+      if (!matchedEvidence) {
+        for (const [abbr, exp] of Object.entries(acronyms)) {
+          if (canonicalStem(exp) === canonical || canonicalStem(exp) === canonicalStem(term)) {
+            if (index.exactMap.has(canonicalStem(abbr))) {
+              matchedEvidence = index.exactMap.get(canonicalStem(abbr));
+              break;
+            }
+            const abbrRegex = new RegExp(`\\b${abbr}\\b`, 'i');
+            for (const phrase of index.phrases) {
+              if (phrase.type === 'skill' || phrase.type === 'certification' || phrase.type === 'confirmed_addition') {
+                if (abbrRegex.test(phrase.text)) {
+                  matchedEvidence = [phrase];
+                  break;
+                }
+              }
+            }
+            if (matchedEvidence) break;
+          }
+        }
+      }
+
+      // Check skills / certifications / education word boundary match (e.g. "AWS" in "AWS Certified Solutions Architect", "GAAP" in "US GAAP")
+      if (!matchedEvidence) {
+        const termRegex = new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+        for (const phrase of index.phrases) {
+          if (phrase.type === 'skill' || phrase.type === 'certification' || phrase.type === 'confirmed_addition' || phrase.type === 'education') {
+            if (termRegex.test(phrase.text)) {
+              matchedEvidence = [phrase];
+              break;
+            }
+          }
+        }
+      }
+
+      // Check bullet full-text substring search (for multi-word keyphrases or skills mentioned in bullets)
+      if (!matchedEvidence) {
+        const bulletMatches = [];
+        const expList = Array.isArray(profile.experience) ? profile.experience : [];
+        const termRegex = new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+
+        expList.forEach((role, rIdx) => {
+          const roleId = role.id || `pos-${rIdx}`;
+          const bullets = Array.isArray(role.bullets) ? role.bullets : [];
+          bullets.forEach((bText, bIdx) => {
+            const rawText = typeof bText === 'string' ? bText : (bText.text || '');
+            if (termRegex.test(rawText)) {
+              bulletMatches.push({
+                type: 'bullet',
+                roleId,
+                bulletIdx: bIdx,
+                bulletText: rawText,
+                term
+              });
+            }
+          });
+        });
+
+        if (bulletMatches.length > 0) {
+          matchedEvidence = bulletMatches;
+        }
+      }
+    }
+
+    if (matchedEvidence && matchedEvidence.length > 0) {
+      const hasBullet = matchedEvidence.some(e => e.type === 'bullet');
+      if (!hasBullet) {
+        const expList = Array.isArray(profile.experience) ? profile.experience : [];
+        const termRegex = new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+        const bulletMatches = [];
+
+        expList.forEach((role, rIdx) => {
+          const roleId = role.id || `pos-${rIdx}`;
+          const bullets = Array.isArray(role.bullets) ? role.bullets : [];
+          bullets.forEach((bText, bIdx) => {
+            const rawText = typeof bText === 'string' ? bText : (bText.text || '');
+            if (termRegex.test(rawText)) {
+              bulletMatches.push({
+                type: 'bullet',
+                roleId,
+                bulletIdx: bIdx,
+                bulletText: rawText,
+                term
+              });
+            }
+          });
+        });
+
+        if (bulletMatches.length > 0) {
+          matchedEvidence = [...matchedEvidence, ...bulletMatches];
+        }
+      }
+
+      verified.push({
+        term: kp.term,
+        canonical,
+        weight: kp.weight || 1.0,
+        section: kp.section || 'required',
+        kind: kp.kind || 'must_have',
+        evidence: matchedEvidence
+      });
+      continue;
+    }
+
+    // 2. Adjacent check: partial token overlap (>= 50%) with profile skills or phrases
+    let isAdjacent = false;
+    let adjacentReason = '';
+    const relatedTerms = [];
+
+    if (kpTokens.size >= 1) {
+      for (const phrase of index.phrases) {
+        const phraseTokens = tokenizeToSet(phrase.text);
+        if (phraseTokens.size === 0) continue;
+
+        let intersectionCount = 0;
+        for (const tok of kpTokens) {
+          if (phraseTokens.has(tok)) intersectionCount++;
+        }
+
+        const overlapRatio = intersectionCount / Math.max(kpTokens.size, 1);
+        if (overlapRatio >= 0.50 && intersectionCount >= 1) {
+          isAdjacent = true;
+          adjacentReason = `Overlap with ${phrase.type}: "${phrase.text}" (${Math.round(overlapRatio * 100)}% tokens)`;
+          relatedTerms.push(phrase.text);
+          break;
+        }
+      }
+    }
+
+    if (isAdjacent) {
+      adjacent.push({
+        term: kp.term,
+        canonical,
+        weight: kp.weight || 1.0,
+        section: kp.section || 'preferred',
+        kind: kp.kind || 'nice_to_have',
+        adjacentReason,
+        relatedTerms: Array.from(new Set(relatedTerms)).slice(0, 3)
+      });
+    } else {
+      missing.push({
+        term: kp.term,
+        canonical,
+        weight: kp.weight || 1.0,
+        section: kp.section || 'required',
+        kind: kp.kind || 'must_have'
+      });
+    }
+  }
+
+  return {
+    verified,
+    adjacent,
+    missing,
+    verifiedCount: verified.length,
+    adjacentCount: adjacent.length,
+    missingCount: missing.length
+  };
+}
+
+module.exports = {
+  matchKeyphrases,
+  indexProfileEvidence,
+  tokenizeToSet
+};

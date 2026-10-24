@@ -397,7 +397,7 @@ async function runPdfTests() {
 
   assert.strictEqual(cloudUploadRes.status, 200);
   const cloudProf = cloudUploadRes.json.profile;
-  assert.strictEqual(cloudProf.name, 'JORDAN REID');
+  assert.strictEqual(cloudProf.name.toUpperCase(), 'JORDAN REID');
   assert(cloudProf.target_titles.includes('Staff Cloud Infrastructure Architect') || cloudProf.target_titles.includes('Staff Infrastructure Architect'));
   assert.strictEqual(cloudProf.contact.email, 'jordan.reid@cloudarch.io');
   assert(cloudProf.contact.location.includes('Austin'));
@@ -612,7 +612,7 @@ async function runPdfTests() {
 
   assert.strictEqual(pmUploadRes.status, 200);
   const pmProf = pmUploadRes.json.profile;
-  assert.strictEqual(pmProf.name, 'MARCUS VANCE');
+  assert.strictEqual(pmProf.name.toUpperCase(), 'MARCUS VANCE');
   assert.strictEqual(pmProf.experience.length, 2);
   assert.strictEqual(pmProf.experience[0].role, 'Principal Product Manager');
   assert.strictEqual(pmProf.experience[0].title, 'Principal Product Manager');

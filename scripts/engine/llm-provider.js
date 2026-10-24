@@ -38,7 +38,7 @@ const DEFAULT_MODELS = {
  * Calls an LLM provider using either a provided HTTP helper or the native fetch API.
  * Supports fallback to a list of models if the primary model fails.
  */
-async function callLLMProvider({ prompt, systemInstruction = '', provider, model, env = process.env, httpRequestHelper = null }) {
+async function callLLMProvider({ prompt, systemInstruction = '', provider, model, env = process.env, httpRequestHelper = null, options = {} }) {
   const selectedProvider = (provider || env.LLM_PROVIDER || 'gemini').toLowerCase().trim();
   
   let candidateModel = null;
@@ -124,18 +124,24 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
       if (selectedProvider === 'gemini' || selectedProvider === 'google') {
         const geminiKey = getKey('GEMINI_API_KEY', 'gemini') || getKey('GOOGLE_API_KEY', 'google');
         if (!geminiKey) throw new Error('GEMINI_API_KEY is not set.');
-        const contents = [];
-        if (systemInstruction) contents.push({ role: 'user', parts: [{ text: systemInstruction }] });
-        contents.push({ role: 'user', parts: [{ text: prompt }] });
+        const contents = [{ role: 'user', parts: [{ text: prompt }] }];
+        
+        const body = {
+          contents,
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: typeof options.temperature === 'number' ? options.temperature : 0.4,
+            maxOutputTokens: options.maxOutputTokens || options.max_tokens || 8192
+          }
+        };
+        if (options.topP !== undefined) body.generationConfig.topP = options.topP;
+        if (systemInstruction) {
+          body.systemInstruction = { parts: [{ text: systemInstruction }] };
+        }
         
         const response = await makeRequest({
           url: `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent?key=${geminiKey}`,
-          body: {
-            contents,
-            generationConfig: {
-              responseMimeType: 'application/json'
-            }
-          },
+          body,
           json: true,
         });
         const rawText = response.candidates?.[0]?.content?.parts?.[0]?.text || '';
@@ -157,10 +163,19 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
         if (systemInstruction) messages.push({ role: 'system', content: systemInstruction });
         messages.push({ role: 'user', content: prompt });
         
+        const body = {
+          model: currentModel,
+          messages,
+          response_format: { type: 'json_object' },
+          temperature: typeof options.temperature === 'number' ? options.temperature : 0.4,
+          max_tokens: options.maxOutputTokens || options.max_tokens || 4096
+        };
+        if (options.topP !== undefined) body.top_p = options.topP;
+
         const response = await makeRequest({
           url: `${baseUrl}/chat/completions`,
           headers: { 'Authorization': `Bearer ${apiKey}` },
-          body: { model: currentModel, messages, response_format: { type: 'json_object' } },
+          body,
           json: true,
         });
         const rawText = response.choices?.[0]?.message?.content || '';
@@ -172,15 +187,19 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
         const apiKey = getKey('ANTHROPIC_API_KEY', 'claude') || getKey('CLAUDE_API_KEY', 'claude');
         if (!apiKey) throw new Error('ANTHROPIC_API_KEY is not set.');
         
+        const body = {
+          model: currentModel,
+          max_tokens: options.maxOutputTokens || options.max_tokens || 8192,
+          system: systemInstruction || undefined,
+          messages: [{ role: 'user', content: prompt }],
+        };
+        if (typeof options.temperature === 'number') body.temperature = options.temperature;
+        if (options.topP !== undefined) body.top_p = options.topP;
+
         const response = await makeRequest({
           url: 'https://api.anthropic.com/v1/messages',
           headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
-          body: {
-            model: currentModel,
-            max_tokens: 4096,
-            system: systemInstruction || undefined,
-            messages: [{ role: 'user', content: prompt }],
-          },
+          body,
           json: true,
         });
         const rawText = response.content?.[0]?.text || '';
@@ -192,9 +211,12 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
         const baseUrl = (env.OLLAMA_BASE_URL || 'http://localhost:11434').replace(/\/+$/, '');
         const fullPrompt = systemInstruction ? `${systemInstruction}\n\n${prompt}` : prompt;
         
+        const body = { model: currentModel, prompt: fullPrompt, stream: false, format: 'json' };
+        if (typeof options.temperature === 'number') body.options = { temperature: options.temperature };
+
         const response = await makeRequest({
           url: `${baseUrl}/api/generate`,
-          body: { model: currentModel, prompt: fullPrompt, stream: false, format: 'json' },
+          body,
           json: true,
         });
         const rawText = response.response || response.choices?.[0]?.message?.content || '';
@@ -227,9 +249,26 @@ function extractLLMResponseText(item) {
 
 function parseLLMJsonResponse(rawText) {
   if (!rawText) return null;
-  const cleanText = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
-  try { return JSON.parse(cleanText); } catch (_) { return null; }
+  const cleanText = String(rawText)
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/```json/gi, '')
+    .replace(/```/g, '')
+    .trim();
+
+  try {
+    return JSON.parse(cleanText);
+  } catch (_) {}
+
+  const start = cleanText.indexOf('{');
+  const end = cleanText.lastIndexOf('}');
+  if (start !== -1 && end !== -1 && end > start) {
+    try {
+      return JSON.parse(cleanText.slice(start, end + 1));
+    } catch (_) {}
+  }
+  return null;
 }
+
 
 // ── Dynamic Prompts ─────────────────────────────────────────────────────────
 
@@ -305,12 +344,24 @@ function buildDynamicGenerationPrompt(profileData, jobDescription, jobTitle = 'T
   let opts = extraOptions || {};
 
   // Support single options object
-  if (profileData && typeof profileData === 'object' && !jobDescription && profileData.profile) {
+  if (profileData && typeof profileData === 'object' && !jobDescription && (profileData.profile || profileData.jdText || profileData.jobDescription || profileData.targetRole || profileData.jobTitle)) {
     profile = profileData.profile;
-    jd = profileData.jobDescription || profileData.description || '';
-    title = profileData.jobTitle || profileData.title || 'Target Role';
-    comp = profileData.company || 'Target Company';
+    jd = profileData.jobDescription || profileData.jdText || profileData.description || '';
+    title = profileData.jobTitle || profileData.targetRole || profileData.title || '';
+    comp = profileData.company || profileData.companyName || '';
     opts = profileData;
+  } else if (opts && typeof opts === 'object') {
+    // If called with positional args, allow opts overrides if positional arg was default or empty
+    if (!jd) jd = opts.jobDescription || opts.jdText || opts.description || '';
+    if (!title || title === 'Target Role') title = opts.jobTitle || opts.targetRole || opts.title || title;
+    if (!comp || comp === 'Target Company') comp = opts.company || opts.companyName || comp;
+  }
+
+  // Ensure title and comp have fallbacks ONLY if genuinely empty
+  if (!title) title = 'Target Role';
+  if (!comp) comp = 'Target Company';
+  if (!jd) {
+    console.warn('[PromptBuilder] Warning: job description is empty or missing');
   }
 
   const profileJsonStr = typeof profile === 'string' ? profile : JSON.stringify(profile || {}, null, 2);

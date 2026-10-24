@@ -89,6 +89,130 @@ router.post('/', (req, res) => {
   }
 });
 
+const confirmedAdditionsPath = path.join(profilesDir, 'confirmed-additions.json');
+
+function getConfirmedAdditionsStore() {
+  if (fs.existsSync(confirmedAdditionsPath)) {
+    try {
+      return readJsonFile(confirmedAdditionsPath, {
+        candidate_id: 'master-profile',
+        version: 1,
+        confirmed_skills: [],
+        confirmed_metrics: [],
+        denied_additions: []
+      });
+    } catch (_) {}
+  }
+  return {
+    candidate_id: 'master-profile',
+    version: 1,
+    confirmed_skills: [],
+    confirmed_metrics: [],
+    denied_additions: []
+  };
+}
+
+function saveConfirmedAdditionsStore(data) {
+  fs.writeFileSync(confirmedAdditionsPath, JSON.stringify(data, null, 2), 'utf8');
+}
+
+// GET /api/profile/confirmed-additions
+router.get('/confirmed-additions', (req, res) => {
+  try {
+    const store = getConfirmedAdditionsStore();
+    res.json(store);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/profile/confirmed-additions
+router.post('/confirmed-additions', (req, res) => {
+  try {
+    const store = getConfirmedAdditionsStore();
+    const { type, skill, metric, denial, item } = req.body || {};
+    const now = new Date().toISOString();
+
+    if (type === 'skill' || skill || item?.name) {
+      const targetSkill = typeof skill === 'string' ? { name: skill } : (skill || item || { name: req.body.name, category: req.body.category, evidence: req.body.evidence });
+      if (!targetSkill.name) return res.status(400).json({ error: 'Skill name required' });
+      const name = String(targetSkill.name).trim();
+      const existing = store.confirmed_skills.find(s => (s.name || s).toLowerCase() === name.toLowerCase());
+      if (!existing) {
+        store.confirmed_skills.push({
+          name,
+          category: targetSkill.category || 'Confirmed Additions',
+          evidence: targetSkill.evidence || 'User confirmed during tailoring review',
+          confirmed_at: now
+        });
+      }
+    } else if (type === 'metric' || metric || item?.metric) {
+      const targetMetric = metric || item || { position_id: req.body.position_id, metric: req.body.metric, notes: req.body.notes };
+      if (!targetMetric.metric) return res.status(400).json({ error: 'Metric text required' });
+      store.confirmed_metrics.push({
+        position_id: targetMetric.position_id || null,
+        metric: String(targetMetric.metric).trim(),
+        notes: targetMetric.notes || '',
+        confirmed_at: now
+      });
+    } else if (type === 'denied' || denial || req.body.denied_type) {
+      const val = denial?.value || req.body.value || req.body.name;
+      if (!val) return res.status(400).json({ error: 'Value required for denial' });
+      store.denied_additions.push({
+        type: denial?.type || req.body.denied_type || 'skill',
+        value: String(val).trim(),
+        denied_at: now
+      });
+    } else if (Array.isArray(req.body.confirmed_skills) || Array.isArray(req.body.confirmed_metrics)) {
+      if (Array.isArray(req.body.confirmed_skills)) {
+        store.confirmed_skills = req.body.confirmed_skills;
+      }
+      if (Array.isArray(req.body.confirmed_metrics)) {
+        store.confirmed_metrics = req.body.confirmed_metrics;
+      }
+      if (Array.isArray(req.body.denied_additions)) {
+        store.denied_additions = req.body.denied_additions;
+      }
+    } else {
+      return res.status(400).json({ error: 'Invalid payload: must provide skill, metric, or denied addition' });
+    }
+
+    saveConfirmedAdditionsStore(store);
+    res.json({ success: true, message: 'Confirmed additions updated', store });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/profile/confirmed-additions
+router.delete('/confirmed-additions', (req, res) => {
+  try {
+    const store = getConfirmedAdditionsStore();
+    const type = req.query.type || req.body?.type;
+    const value = req.query.value || req.body?.value || req.query.name || req.body?.name;
+
+    if (!value) {
+      return res.status(400).json({ error: 'Value or name required for removal' });
+    }
+
+    const valLower = String(value).trim().toLowerCase();
+
+    if (type === 'metric') {
+      store.confirmed_metrics = store.confirmed_metrics.filter(m => (m.metric || '').toLowerCase() !== valLower);
+    } else if (type === 'denied') {
+      store.denied_additions = store.denied_additions.filter(d => (d.value || '').toLowerCase() !== valLower);
+    } else {
+      store.confirmed_skills = store.confirmed_skills.filter(s => (s.name || s).toLowerCase() !== valLower);
+    }
+
+    saveConfirmedAdditionsStore(store);
+    res.json({ success: true, message: 'Item removed from confirmed additions', store });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+
 // POST /api/profile/upload-resume
 router.post('/upload-resume', async (req, res) => {
   const { filename, fileBase64, fileText } = req.body || {};
@@ -156,7 +280,10 @@ router.post('/upload-resume', async (req, res) => {
     // 1. Waterfall LLM Parser if configured
     try {
       const { parseResume } = require('../../scripts/engine/resume-to-profile');
-      parsed = await parseResume(tempPath, { dryRun: true, deleteAfterParsing: false });
+      parsed = await Promise.race([
+        parseResume(tempPath, { dryRun: true, deleteAfterParsing: false }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('LLM parse timeout (25s)')), 25000))
+      ]);
     } catch (llmErr) {
       console.warn('⚠️ Waterfall LLM resume parser skipped or failed, using local resilient parser:', llmErr.message);
     }

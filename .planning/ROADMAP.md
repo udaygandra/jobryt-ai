@@ -744,12 +744,52 @@ updated: 2026-10-08T17:36:00Z
 - [x] [Plan 69.3: Document Generators Structured Bullet & Role Descriptor Rendering](.planning/phases/69/69-PLAN.md)
 - [x] [Plan 69.4: UI Fit Level & Telemetry Hydration](.planning/phases/69/69-PLAN.md)
 - [x] [Plan 69.5: Multi-Domain Automated Testing Suite & Regression Verification](.planning/phases/69/69-PLAN.md)
+
+### Phase 70: Truth-Locked Resume and Cover Letter Tailoring Pipeline
+**Status:** ✅ Completed (2026-10-22)
+**Objective:** Upgrade existing resume and cover letter tailoring pipeline to truth-locked design: update original files in place (no migrations, no parallel v2 folders); clean `master-profile.json` directly (stable position `id`, `role_descriptor`, verbatim qualifiers, clean punctuation); implement multi-factor cache key (`buildCacheKey`); deploy deterministic guards (seniority regex boundaries, qualifier reconciliation, employer body scrubber); introduce post-parse validator with 1 repair retry and `needs_review` flag; update DOCX and PDF generators; add candidate confirmation store; and integrate 46 validator tests into `npm test`.
+
+**Plans:**
+- [x] [Plan 70.1: In-Place Profile Cleanup & Multi-Factor Cache Key](.planning/phases/70/70-PLAN.md)
+- [x] [Plan 70.2: Prompt Specification, Schema v2 & Deterministic Guards](.planning/phases/70/70-PLAN.md)
+- [x] [Plan 70.3: Post-Parse Validator & One Repair Retry](.planning/phases/70/70-PLAN.md)
+- [x] [Plan 70.4: Document Generators (DOCX & PDF)](.planning/phases/70/70-PLAN.md)
+- [x] [Plan 70.5: Candidate Confirmation Flow & Fit Gate](.planning/phases/70/70-PLAN.md)
+- [x] [Plan 70.6: Comprehensive Test Suite & Acceptance](.planning/phases/70/70-PLAN.md)
 ---
 
+### Phase 71: Tailoring Engine v3 — Job Brief, Evidence Selection, Honest ATS Scoring & Prompt Rewrite
+**Status:** ✅ Completed (2026-10-24)
+**Research:** [71-RESEARCH.md](.planning/phases/71/71-RESEARCH.md)
+**Summary:** [71-SUMMARY.md](.planning/phases/71/71-SUMMARY.md)
+**Objective:** Fix the root causes of identical resumes: (R1) the JD/title/company never reach the LLM (argument-key mismatch in `buildDynamicGenerationPrompt`), (R2) profile-copy output, (R3) meaningless TF-IDF ATS score, (R4) untrusted `fit_level`, (R5) single mega-call on small models. Deliver a local-first pipeline: JD Analyzer -> Term Matcher -> Evidence Selector -> 1 LLM rewrite call (slim schema, new universal prompt) -> deterministic Assembler -> hardened Validator + honest ATS Scorer v3 -> max 1 targeted repair. Includes the old Phase 71 validator rules (outcome/intensifier/level inflation, banned phrases, hygiene, first-person, dual signature). Universal across careers; zero hardcoded roles/skills.
 
+**Plans:**
+- [x] [Wave 0: Hotfix JD injection + LLM options plumbing](.planning/phases/71/71-PLAN.md)
+- [x] [Wave 1: JD Analyzer (`jd-analyzer.js`)](.planning/phases/71/71-PLAN.md)
+- [x] [Wave 2: Term Matcher + Evidence Selector](.planning/phases/71/71-PLAN.md)
+- [x] [Wave 3: ATS Scorer v3 + derived `fit_level`](.planning/phases/71/71-PLAN.md)
+- [x] [Wave 4: Prompt v3, Assembler, Engine refactor, Validator hardening, Repair loop](.planning/phases/71/71-PLAN.md)
+---
 
+### Phase 72: Document Fidelity, Persona x JD Benchmark & Iteration Gate
+**Status:** ✅ Completed (2026-10-24)
+**Summary:** [72-SUMMARY.md](.planning/phases/72/72-SUMMARY.md)
+**Objective:** (1) Remove letter-spacing and other ATS-hostile output from PDF/DOCX; JD-ordered Key Skills block; parse round-trip tests. (2) Persona x JD matrix (>= 10 cross-domain personas x >= 3 JDs: varied seniority, work type, location, JD quality) with quantitative gates (validator, truth-lock, ATS vs ceiling, fit label, differentiation, documents, no-LLM fallback). (3) Live iteration loop: fix and re-run until two consecutive green live runs. (4) UI ATS report (matched / adjacent / missing, ceiling).
 
+**Plans:**
+- [x] [Wave 5: Document generators + parse round-trip](.planning/phases/72/72-PLAN.md)
+- [x] [Wave 6: Matrix benchmark, live iteration loop, UI report](.planning/phases/72/72-PLAN.md)
+---
 
+### Phase 73: Tailoring Modal UX Overhaul, Clean Keyphrase Hygiene & Live Re-Tailoring Pipeline
+**Status:** ✅ Complete (2026-10-24)
+**Summary:** [73-SUMMARY.md](.planning/phases/73/73-SUMMARY.md)
+**Objective:** (1) Fix [object Object] bug and sanitize JD keyphrase extraction to eliminate noisy trailing n-grams/connectors. (2) Re-architect tailoring modal into an intuitive, no-scroll UX with unified score status, sticky action bar, and clean tabbed navigation. (3) Connect adjacent skill confirmation to `confirmed-additions` store and live re-tailoring pipeline, dynamically updating candidate resume, ATS score, and generated PDF/DOCX documents in real time.
 
-
+**Plans:**
+- [x] [Plan 73.1: Clean Keyphrase Hygiene & [object Object] Resolution](.planning/phases/73/73-PLAN.md)
+- [x] [Plan 73.2: Live Re-Tailoring Pipeline & Document Regeneration](.planning/phases/73/73-PLAN.md)
+- [x] [Plan 73.3: Simplified No-Scroll Modal UX & Interactive Confirmations](.planning/phases/73/73-PLAN.md)
+---
 

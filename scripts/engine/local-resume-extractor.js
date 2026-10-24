@@ -18,12 +18,82 @@
 
 const fs = require('fs');
 const zlib = require('zlib');
+const crypto = require('crypto');
 let mammoth = null;
 try {
   mammoth = require('mammoth');
 } catch (_) {}
 
 const { calculateYearsOfExperience, cleanDocxAndMarkdownArtifacts } = require('./resume-to-profile');
+
+/**
+ * Universal text hygiene normalizer:
+ * Cleans punctuation spacing, removes stray parens commas, normalizes quotes/dashes without domain assumptions.
+ */
+function normalizeIngestedText(str) {
+  if (!str || typeof str !== 'string') return '';
+  return str
+    .replace(/([a-zA-Z0-9])\*+([a-zA-Z0-9])/g, '$1$2')
+    .replace(/\*+/g, '')
+    .replace(/[\u2013\u2014]/g, '–')
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[ \t]+([),.?!;:\]}])/g, '$1')
+    .replace(/\(\s*,\s*/g, '(')
+    .replace(/\s*,\s*\)/g, ')')
+    .replace(/([A-Za-z0-9]+),\s+(University|College|Institute|School|Academy|Hospital|Center|Corp|Corporation|Inc|LLC|Ltd|Dept|Department)\b/gi, '$1 $2')
+    .replace(/,\s*,+/g, ', ')
+    .replace(/[ \t]+/g, ' ')
+    .trim();
+}
+
+/**
+ * Universal split-sentence bullet merger:
+ * Detects bullets ending without terminal punctuation followed by an orphan fragment beginning with lowercase or a conjunction.
+ */
+function mergeSplitSentenceBullets(bullets = []) {
+  if (!Array.isArray(bullets) || bullets.length === 0) return [];
+  const merged = [];
+  const conjunctionRegex = /^(?:and|or|but|with|to|for|in|as|by|including)\b/i;
+
+  for (let i = 0; i < bullets.length; i++) {
+    const raw = typeof bullets[i] === 'string' ? bullets[i] : (bullets[i]?.text || '');
+    const clean = normalizeIngestedText(raw);
+    if (!clean) continue;
+
+    if (merged.length > 0) {
+      const prev = merged[merged.length - 1];
+      const prevText = typeof prev === 'string' ? prev : prev.text;
+      const endsWithoutTerminalPunctuation = !/[.!?]$/.test(prevText.trim());
+      const startsWithLowerOrConjunction = /^[a-z]/.test(clean) || conjunctionRegex.test(clean);
+
+      if (endsWithoutTerminalPunctuation && startsWithLowerOrConjunction) {
+        const combined = `${prevText.trim()} ${clean}`.replace(/[ \t]+/g, ' ').replace(/[ \t]+([),.?!;:\]}])/g, '$1');
+        if (typeof prev === 'string') {
+          merged[merged.length - 1] = combined;
+        } else {
+          prev.text = combined;
+        }
+        continue;
+      }
+    }
+
+    if (typeof bullets[i] === 'object' && bullets[i] !== null) {
+      merged.push({ ...bullets[i], text: clean });
+    } else {
+      merged.push(clean);
+    }
+  }
+  return merged;
+}
+
+/**
+ * Algorithmic position ID generator (deterministic, domain-agnostic)
+ */
+function generatePositionId(role = '', company = '', dates = '') {
+  const base = `${String(role).trim().toLowerCase()}_${String(company).trim().toLowerCase()}_${String(dates).trim().toLowerCase()}`;
+  return 'pos_' + crypto.createHash('md5').update(base).digest('hex').slice(0, 8);
+}
+
 
 const MONTH_NAMES = '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
 const DATE_TOKEN_REGEX = new RegExp(`(?:${MONTH_NAMES}\\s+\\d{4}|\\d{1,2}\\/\\d{2,4}|\\d{4})`, 'i');
@@ -591,6 +661,10 @@ function extractResumeLocallyFromText(rawText) {
         currentJob.bullets[lastIdx] = cleanedBullet;
       }
 
+      if (!currentJob.id) {
+        currentJob.id = generatePositionId(currentJob.role, currentJob.company, currentJob.dates);
+      }
+
       experiences.push(currentJob);
       if (currentJob.role && !profile.target_titles.includes(currentJob.role)) {
         profile.target_titles.push(currentJob.role);
@@ -1019,5 +1093,9 @@ module.exports = {
   extractDocxText,
   extractOpenXmlDocxText,
   extractResumeLocallyFromText,
-  splitRespectingParentheses
+  splitRespectingParentheses,
+  normalizeIngestedText,
+  mergeSplitSentenceBullets,
+  generatePositionId
 };
+

@@ -1,0 +1,88 @@
+{
+  "name": "Sahana Rao",
+  "profession": "Data Analyst",
+  "target_titles": [
+    "Data Analyst",
+    "BI Analyst",
+    "Senior Data Analyst"
+  ],
+  "domains": [
+    "Healthcare Analytics",
+    "Financial Business Intelligence"
+  ],
+  "years_of_experience": 5,
+  "skills": [
+    "SQL",
+    "Power BI",
+    "DAX",
+    "Python (Pandas, Matplotlib)",
+    "Tableau",
+    "Snowflake (Familiar)",
+    "Data Modeling",
+    "Star Schema",
+    "ETL pipelines",
+    "Excel (Advanced)"
+  ],
+  "skills_categorized": [
+    {
+      "category": "BI & Reporting",
+      "items": [
+        "Power BI",
+        "DAX",
+        "Tableau",
+        "Excel (Advanced)"
+      ]
+    },
+    {
+      "category": "Querying & Programming",
+      "items": [
+        "SQL",
+        "Python (Pandas, Matplotlib)"
+      ]
+    },
+    {
+      "category": "Data Warehousing",
+      "items": [
+        "Data Modeling",
+        "Star Schema",
+        "ETL pipelines",
+        "Snowflake (Familiar)"
+      ]
+    }
+  ],
+  "experience": [
+    {
+      "id": "da-1",
+      "role": "Data Analyst II",
+      "role_descriptor": "Operational Reporting",
+      "company": "HealthMetric Systems",
+      "dates": "2022 - Present",
+      "bullets": [
+        "Built 12 interactive Power BI executive dashboards utilizing DAX measures and dimensional star schemas.",
+        "Wrote automated SQL data reconciliation scripts across 8 source tables reducing weekly audit time by 6 hours.",
+        "Performed exploratory data analysis in Python using Pandas to detect and isolate outliers in billing datasets."
+      ]
+    },
+    {
+      "id": "da-2",
+      "role": "Data Analyst",
+      "role_descriptor": "Analytics Support",
+      "company": "FirstHorizon Finance",
+      "dates": "2020 - 2022",
+      "bullets": [
+        "Maintained corporate Tableau reports and conducted variance reconciliations for quarterly forecasting meetings.",
+        "Optimized recurring SQL queries in Snowflake reducing warehouse compute credit burn by 22%."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "degree": "B.S. in Statistics & Data Science",
+      "institution": "Rutgers University",
+      "dates": "2016 - 2020"
+    }
+  ],
+  "certifications": [
+    "Microsoft Certified: Power BI Data Analyst Associate"
+  ]
+}

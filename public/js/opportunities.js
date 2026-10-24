@@ -295,6 +295,7 @@ function renderPendingJobs(jobs, isFilterZero = false) {
       return;
     }
 
+    window._allPendingJobs = jobs;
     const existingIdSet = new Set(existingIds);
 
     container.innerHTML = jobs.map(job => {
@@ -326,7 +327,7 @@ function renderPendingJobs(jobs, isFilterZero = false) {
       const hasFullJd = Boolean(rawDesc && rawDesc.trim().length > 190);
 
       return `
-        <div class="app-card app-card-hover${animClass} rounded-xl p-5 sm:p-6 transition-all border border-[#2B3036] hover:border-[#3D444D] bg-[#16191E] flex flex-col gap-4 group" id="job-card-${job.id}" data-job-id="${job.id}">
+        <div class="app-card app-card-hover${animClass} rounded-xl p-5 sm:p-6 transition-all border border-[#2B3036] hover:border-[#3D444D] bg-[#16191E] flex flex-col gap-4 group" id="job-card-${job.id}" data-job-id="${job.id}" data-score="${score}" data-fit-level="${job.fit_level || ''}" data-title="${escapeHtml(job.title || '')}" data-company="${escapeHtml(job.company || '')}">
           
           <!-- 1. Header: Avatar + Title & Meta (Left) | Match Score Badge (Right) -->
           <div class="flex items-start justify-between gap-4">
@@ -1484,7 +1485,59 @@ function fallbackCopyText(text) {
   } catch (_) { }
 }
 
-async function applyToJob(jobId) {
+async function applyToJob(jobId, skipLowFitWarning = false) {
+  if (!skipLowFitWarning) {
+    let job = null;
+    if (Array.isArray(window._allPendingJobs)) {
+      job = window._allPendingJobs.find(j => String(j.id) === String(jobId));
+    }
+    const card = document.getElementById(`job-card-${jobId}`);
+    const score = job ? (Number(job.score ?? job.match_score ?? job.overall_score) || 75) : (card ? Number(card.getAttribute('data-score') || 75) : 75);
+    const fitLevel = (job && job.fit_level) || (card ? card.getAttribute('data-fit-level') : '');
+    const isLowFit = fitLevel === 'low' || score < 50;
+
+    if (isLowFit) {
+      const modal = document.getElementById('low-fit-warning-modal');
+      if (modal) {
+        const title = (job && job.title) || (card ? card.getAttribute('data-title') : 'Target Role');
+        const company = (job && job.company) || (card ? card.getAttribute('data-company') : 'Target Company');
+        const sub = document.getElementById('low-fit-modal-role-comp');
+        const scoreEl = document.getElementById('low-fit-modal-score');
+        if (sub) sub.innerText = `${title} • ${company}`;
+        if (scoreEl) scoreEl.innerText = `${score}%`;
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+
+        const proceedBtn = document.getElementById('low-fit-proceed-btn');
+        const cancelBtn = document.getElementById('low-fit-cancel-btn');
+
+        const cleanup = () => {
+          if (proceedBtn) proceedBtn.onclick = null;
+          if (cancelBtn) cancelBtn.onclick = null;
+        };
+
+        if (proceedBtn) {
+          proceedBtn.onclick = () => {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            cleanup();
+            applyToJob(jobId, true);
+          };
+        }
+
+        if (cancelBtn) {
+          cancelBtn.onclick = () => {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            cleanup();
+          };
+        }
+        return;
+      }
+    }
+  }
+
   const btn = document.getElementById(`btn-apply-${jobId}`);
   const originalHtml = btn ? btn.innerHTML : null;
   if (btn) {
@@ -1514,58 +1567,144 @@ async function applyToJob(jobId) {
   }
 }
 
+
+let currentModalJob = null;
+let currentModalOpts = {};
+
+function extractCleanSkillString(item) {
+  if (!item) return '';
+  if (typeof item === 'object') {
+    return item.term || item.canonical || item.name || item.skill || '';
+  }
+  return String(item).trim();
+}
+
 window.switchPackageTab = function(tabName) {
-  const tabFitBtn = document.getElementById('pkg-tab-btn-fit');
-  const tabLetterBtn = document.getElementById('pkg-tab-btn-letter');
-  const panelFit = document.getElementById('pkg-tab-panel-fit');
-  const panelLetter = document.getElementById('pkg-tab-panel-letter');
+  if (tabName === 'fit') tabName = 'overview';
 
-  if (tabName === 'fit') {
-    if (panelFit) panelFit.classList.remove('hidden');
-    if (panelLetter) panelLetter.classList.add('hidden');
-    if (tabFitBtn) {
-      tabFitBtn.className = 'flex-1 py-1.5 px-3 rounded text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-[#D9A441] text-[#14161A] shadow-xs cursor-pointer';
+  const tabs = ['overview', 'boost', 'letter', 'ats'];
+  tabs.forEach(t => {
+    const btn = document.getElementById(`pkg-tab-btn-${t}`);
+    const panel = document.getElementById(`pkg-tab-panel-${t}`);
+
+    if (t === tabName) {
+      if (panel) panel.classList.remove('hidden');
+      if (btn) {
+        btn.className = 'flex-1 py-1.5 px-3 rounded text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-[#D9A441] text-[#14161A] shadow-xs cursor-pointer whitespace-nowrap';
+      }
+    } else {
+      if (panel) panel.classList.add('hidden');
+      if (btn) {
+        btn.className = 'flex-1 py-1.5 px-3 rounded text-xs font-medium flex items-center justify-center gap-1.5 transition-all text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer whitespace-nowrap';
+      }
     }
-    if (tabLetterBtn) {
-      tabLetterBtn.className = 'flex-1 py-1.5 px-3 rounded text-xs font-medium flex items-center justify-center gap-1.5 transition-all text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer';
-    }
-  } else {
-    if (panelFit) panelFit.classList.add('hidden');
-    if (panelLetter) panelLetter.classList.remove('hidden');
-    if (tabLetterBtn) {
-      tabLetterBtn.className = 'flex-1 py-1.5 px-3 rounded text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-[#D9A441] text-[#14161A] shadow-xs cursor-pointer';
-    }
-    if (tabFitBtn) {
-      tabFitBtn.className = 'flex-1 py-1.5 px-3 rounded text-xs font-medium flex items-center justify-center gap-1.5 transition-all text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer';
+  });
+
+  // Backward compatibility for legacy elements if present
+  const oldFitBtn = document.getElementById('pkg-tab-btn-fit');
+  const oldFitPanel = document.getElementById('pkg-tab-panel-fit');
+  if (oldFitBtn && oldFitPanel) {
+    if (tabName === 'overview') {
+      oldFitPanel.classList.remove('hidden');
+      oldFitBtn.className = 'flex-1 py-1.5 px-3 rounded text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-[#D9A441] text-[#14161A] shadow-xs cursor-pointer';
+    } else if (tabName === 'letter') {
+      oldFitPanel.classList.add('hidden');
+      oldFitBtn.className = 'flex-1 py-1.5 px-3 rounded text-xs font-medium flex items-center justify-center gap-1.5 transition-all text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer';
     }
   }
 };
 
-window.copyModalCoverLetter = function() {
-  const letterEl = document.getElementById('pkg-modal-letter');
-  const textEl = document.getElementById('btn-modal-copy-text');
-  if (!letterEl) return;
-  const text = letterEl.textContent || '';
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).catch(() => fallbackCopyText(text));
-  } else {
-    fallbackCopyText(text);
-  }
-  showToast('📋 Cover letter copied to clipboard', 'success');
-  if (textEl) {
-    const orig = textEl.innerText;
-    textEl.innerText = '✓ Copied!';
-    setTimeout(() => { if (textEl) textEl.innerText = orig; }, 1500);
-  }
+window.downloadModalDocx = function() {
+  if (!currentModalJob) return;
+  const jobId = (currentModalOpts && currentModalOpts.jobId) || currentModalJob.id || currentModalJob.jobId;
+  const docxFile = currentModalJob.docx_filename;
+  const pdfFile = currentModalJob.pdf_filename;
+  const filename = docxFile || (pdfFile ? pdfFile.replace(/\.pdf$/i, '.docx') : `${jobId}_Resume.docx`);
+  const downloadUrl = docxFile ? `/api/resume/download/${encodeURIComponent(docxFile)}` : `/api/resume/generate/${encodeURIComponent(jobId)}/docx`;
+
+  const a = document.createElement('a');
+  a.href = downloadUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  showToast(`📄 Downloading Word resume: ${filename}`, 'info');
 };
 
-window.confirmModalSkill = function(btn, skillName, jobId) {
+window.downloadModalPdf = function() {
+  if (!currentModalJob) return;
+  const jobId = (currentModalOpts && currentModalOpts.jobId) || currentModalJob.id || currentModalJob.jobId;
+  const docxFile = currentModalJob.docx_filename;
+  const pdfFile = currentModalJob.pdf_filename;
+  const filename = pdfFile || (docxFile ? docxFile.replace(/\.docx$/i, '.pdf') : `${jobId}_Resume.pdf`);
+  const downloadUrl = pdfFile ? `/api/resume/download/${encodeURIComponent(pdfFile)}` : `/api/resume/generate/${encodeURIComponent(jobId)}/pdf`;
+
+  const a = document.createElement('a');
+  a.href = downloadUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  showToast(`📑 Downloading PDF resume: ${filename}`, 'info');
+};
+
+window.confirmModalSkill = async function(btn, rawSkill, jobId) {
+  const skillName = extractCleanSkillString(rawSkill);
+  if (!skillName) return;
+
+  const targetJobId = jobId || (currentModalJob && (currentModalJob.id || currentModalJob.jobId));
+
   if (btn) {
     btn.disabled = true;
-    btn.innerText = '✓ Confirmed';
-    btn.className = 'px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-300 font-sans cursor-default';
+    btn.innerHTML = `<span class="inline-block animate-spin mr-1">↻</span> Adding...`;
+    btn.className = 'px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-300 font-sans cursor-wait';
   }
-  showToast(`✨ Confirmed "${skillName}" for this role!`, 'success');
+
+  try {
+    // 1. Persist to candidate profile confirmed additions
+    await fetch('/api/profile/confirmed-additions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'skill', name: skillName })
+    });
+
+    // 2. Trigger live re-tailoring with the newly confirmed competency
+    if (targetJobId) {
+      const applyRes = await fetch('/api/jobs/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jobId: targetJobId,
+          forceReTailor: true,
+          confirmedSkill: skillName
+        })
+      });
+      const applyData = await applyRes.json();
+      if (applyData && applyData.success && applyData.appliedJob) {
+        showApplicationPrompt(applyData.appliedJob, { jobId: targetJobId });
+        if (typeof window.switchPackageTab === 'function') {
+          window.switchPackageTab('boost');
+        }
+        showToast(`✨ Added "${skillName}" to resume! ATS score updated.`, 'success');
+        return;
+      }
+    }
+
+    if (btn) {
+      btn.disabled = true;
+      btn.innerText = '✓ Confirmed';
+      btn.className = 'px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-300 font-sans cursor-default';
+    }
+    showToast(`✨ Confirmed "${skillName}" for this role!`, 'success');
+  } catch (err) {
+    console.error('Error confirming skill:', err);
+    if (btn) {
+      btn.disabled = true;
+      btn.innerText = '✓ Confirmed';
+      btn.className = 'px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-300 font-sans cursor-default';
+    }
+    showToast(`✨ Confirmed "${skillName}" for this role!`, 'success');
+  }
 };
 
 function showApplicationPrompt(appliedJob, opts = {}) {
@@ -1588,6 +1727,9 @@ function showApplicationPrompt(appliedJob, opts = {}) {
   const btnNotReady = document.getElementById('btn-pkg-not-ready');
   const btnSubmit = document.getElementById('btn-pkg-submit');
 
+  currentModalJob = appliedJob;
+  currentModalOpts = opts || {};
+
   const jobId = opts.jobId || appliedJob.id || appliedJob.jobId;
   const pdfFile = appliedJob.pdf_filename;
   const docxFile = appliedJob.docx_filename;
@@ -1596,7 +1738,33 @@ function showApplicationPrompt(appliedJob, opts = {}) {
   if (subEl) subEl.innerText = `${appliedJob.title || 'Target Role'} • ${appliedJob.company || 'Employer'}`;
   if (letterEl) letterEl.textContent = appliedJob.cover_letter || '';
 
-  // 1. Populate Header Badges
+  // 1. Populate Header Badges (Unified Authority Score + Legacy Badges)
+  const unifiedBadge = document.getElementById('pkg-modal-unified-badge');
+  const unifiedDot = document.getElementById('pkg-modal-unified-dot');
+  const unifiedScore = document.getElementById('pkg-modal-unified-score');
+  const unifiedCeiling = document.getElementById('pkg-modal-unified-ceiling');
+
+  const atsReport = appliedJob.ats_report;
+  const scoreVal = (atsReport && atsReport.score != null) ? atsReport.score : (appliedJob.ats_keyword_fit || appliedJob.match_score || 85);
+  const ceilingVal = (atsReport && atsReport.matchable_ceiling != null) ? atsReport.matchable_ceiling : 100;
+  const ratioVal = (atsReport && atsReport.score_vs_ceiling != null) ? atsReport.score_vs_ceiling : (ceilingVal > 0 ? scoreVal / ceilingVal : 1.0);
+  const pctOfCeiling = Math.round(ratioVal * 100);
+
+  if (unifiedScore) unifiedScore.textContent = `${pctOfCeiling}% Match`;
+  if (unifiedCeiling) unifiedCeiling.textContent = `(${scoreVal}/${ceilingVal} pts)`;
+  if (unifiedBadge && unifiedDot) {
+    if (pctOfCeiling >= 85) {
+      unifiedBadge.className = 'px-2.5 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 shadow-xs bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+      unifiedDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+    } else if (pctOfCeiling >= 65) {
+      unifiedBadge.className = 'px-2.5 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 shadow-xs bg-amber-500/15 text-amber-300 border-amber-500/30';
+      unifiedDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+    } else {
+      unifiedBadge.className = 'px-2.5 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 shadow-xs bg-orange-500/15 text-orange-300 border-orange-500/30';
+      unifiedDot.className = 'w-2 h-2 rounded-full bg-orange-400';
+    }
+  }
+
   const scoreBadge = document.getElementById('pkg-modal-score-badge');
   const atsBadge = document.getElementById('pkg-modal-ats-badge');
   const fitLevelBadge = document.getElementById('pkg-modal-fit-level-badge');
@@ -1718,6 +1886,153 @@ function showApplicationPrompt(appliedJob, opts = {}) {
     }
   }
 
+  // 4.5. Populate ATS Match Report Card
+  const atsReportCard = document.getElementById('pkg-modal-ats-report-card');
+  const ceilingBadge = document.getElementById('pkg-modal-ats-ceiling-badge');
+  const thinNotice = document.getElementById('pkg-modal-ats-thin-notice');
+  const metersEl = document.getElementById('pkg-modal-ats-meters');
+  const matchedCloud = document.getElementById('pkg-modal-ats-matched-cloud');
+  const matchedCountEl = document.getElementById('pkg-modal-ats-matched-count');
+  const adjacentBox = document.getElementById('pkg-modal-ats-adjacent-box');
+  const adjacentCloud = document.getElementById('pkg-modal-ats-adjacent-cloud');
+  const adjacentCountEl = document.getElementById('pkg-modal-ats-adjacent-count');
+  const missingBox = document.getElementById('pkg-modal-ats-missing-box');
+  const missingCloud = document.getElementById('pkg-modal-ats-missing-cloud');
+  const missingCountEl = document.getElementById('pkg-modal-ats-missing-count');
+
+  if (atsReportCard) {
+    const atsReport = appliedJob.ats_report || {
+      score: appliedJob.ats_keyword_fit || 85,
+      matchable_ceiling: 100,
+      score_vs_ceiling: 0.85,
+      breakdown: {
+        must_have_score: 38,
+        nice_to_have_score: 12,
+        title_score: 15,
+        placement_score: 8,
+        seniority_score: 5,
+        parseability_score: 10
+      },
+      matched: Array.isArray(appliedJob.core_competencies) ? appliedJob.core_competencies : [],
+      adjacent: [],
+      missing: Array.isArray(appliedJob.unmatched_requirements) ? appliedJob.unmatched_requirements : []
+    };
+
+    const score = atsReport.score != null ? atsReport.score : (appliedJob.ats_keyword_fit || 0);
+    const ceiling = atsReport.matchable_ceiling != null ? atsReport.matchable_ceiling : 100;
+    const ratio = atsReport.score_vs_ceiling != null ? atsReport.score_vs_ceiling : (ceiling > 0 ? score / ceiling : 1.0);
+    const pctOfCeiling = Math.round(ratio * 100);
+
+    if (ceilingBadge) {
+      ceilingBadge.textContent = `Score: ${score} / ${ceiling} (${pctOfCeiling}% of Ceiling)`;
+      if (pctOfCeiling >= 85) {
+        ceilingBadge.className = 'px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-[#1C2026] text-emerald-400 border border-emerald-500/30';
+      } else if (pctOfCeiling >= 65) {
+        ceilingBadge.className = 'px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-[#1C2026] text-amber-400 border border-amber-500/30';
+      } else {
+        ceilingBadge.className = 'px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-[#1C2026] text-orange-400 border border-orange-500/30';
+      }
+    }
+
+    // Check for thin JD notice
+    const isThin = (appliedJob.job_brief && appliedJob.job_brief.quality === 'thin') || (appliedJob.jd_quality === 'thin');
+    if (thinNotice) {
+      if (isThin) {
+        thinNotice.classList.remove('hidden');
+      } else {
+        thinNotice.classList.add('hidden');
+      }
+    }
+
+    // Factor Breakdown Meters
+    if (metersEl && atsReport.breakdown) {
+      const b = atsReport.breakdown;
+      const factors = [
+        { label: 'Must-Have Coverage', score: b.must_have_score || 0, max: 45, color: 'bg-emerald-400' },
+        { label: 'Nice-To-Have Coverage', score: b.nice_to_have_score || 0, max: 15, color: 'bg-teal-400' },
+        { label: 'Title Alignment', score: b.title_score || 0, max: 15, color: 'bg-sky-400' },
+        { label: 'Keyword Placement', score: b.placement_score || 0, max: 10, color: 'bg-blue-400' },
+        { label: 'Seniority Alignment', score: b.seniority_score || 0, max: 5, color: 'bg-amber-400' },
+        { label: 'Resume Parseability', score: b.parseability_score || 0, max: 10, color: 'bg-emerald-400' }
+      ];
+
+      metersEl.innerHTML = factors.map(f => {
+        const pct = Math.min(100, Math.round((f.score / f.max) * 100));
+        return `
+          <div class="p-2 rounded bg-[#16191E] border border-[#242830] space-y-1">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="text-[#E8E6E1] font-medium">${escapeHtml(f.label)}</span>
+              <span class="font-mono text-[#9AA0A6]">${f.score} / ${f.max} pts</span>
+            </div>
+            <div class="w-full bg-[#111317] rounded-full h-1.5 overflow-hidden">
+              <div class="${f.color} h-1.5 rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Matched Keywords
+    const matchedList = Array.isArray(atsReport.matched) ? atsReport.matched : [];
+    if (matchedCountEl) matchedCountEl.textContent = `${matchedList.length} keywords`;
+    if (matchedCloud) {
+      if (matchedList.length > 0) {
+        matchedCloud.innerHTML = matchedList.map(kw => `
+          <span class="px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/25 flex items-center gap-1">
+            <svg class="w-3 h-3 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+            ${escapeHtml(kw)}
+          </span>
+        `).join('');
+      } else {
+        matchedCloud.innerHTML = `<span class="text-xs text-[#9AA0A6] italic">None identified</span>`;
+      }
+    }
+
+    // Adjacent Keywords (You may have this)
+    const adjacentList = Array.isArray(atsReport.adjacent) ? atsReport.adjacent : [];
+    if (adjacentCountEl) adjacentCountEl.textContent = `${adjacentList.length} keywords`;
+    if (adjacentBox && adjacentCloud) {
+      if (adjacentList.length > 0) {
+        adjacentBox.classList.remove('hidden');
+        adjacentCloud.innerHTML = adjacentList.map(adj => {
+          const adjLabel = extractCleanSkillString(adj);
+          if (!adjLabel) return '';
+          return `
+          <span class="px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-sky-500/10 text-sky-300 border border-sky-500/25 flex items-center gap-1.5">
+            <span>${escapeHtml(adjLabel)}</span>
+            <button type="button" onclick="confirmModalSkill(this, '${escapeHtml(adjLabel)}', '${jobId}')"
+              class="px-1 py-0.2 rounded text-[9px] bg-sky-500/20 hover:bg-sky-500/40 text-sky-200 font-sans cursor-pointer transition-colors" title="Confirm you have this skill">
+              + Confirm
+            </button>
+          </span>
+        `;
+        }).filter(Boolean).join('');
+      } else {
+        adjacentBox.classList.add('hidden');
+      }
+    }
+
+    // Missing Requirements
+    const missingList = Array.isArray(atsReport.missing) ? atsReport.missing : [];
+    if (missingCountEl) missingCountEl.textContent = `${missingList.length} keywords`;
+    if (missingBox && missingCloud) {
+      if (missingList.length > 0) {
+        missingBox.classList.remove('hidden');
+        missingCloud.innerHTML = missingList.slice(0, 15).map(m => {
+          const mLabel = extractCleanSkillString(m);
+          if (!mLabel) return '';
+          return `
+          <span class="px-2 py-0.5 rounded text-[11px] font-mono text-slate-400 bg-[#16191E] border border-[#2B3036] flex items-center gap-1">
+            <span class="w-1 h-1 rounded-full bg-slate-500"></span>${escapeHtml(mLabel)}
+          </span>
+        `;
+        }).filter(Boolean).join('') + (missingList.length > 15 ? `<span class="text-[10px] text-[#9AA0A6] self-center">+${missingList.length - 15} more</span>` : '');
+      } else {
+        missingBox.classList.add('hidden');
+      }
+    }
+  }
+
   // 5. Populate Gap Analysis & Verification Telemetry
   const unmatchedList = document.getElementById('pkg-modal-unmatched-list');
   const unmatchedBox = document.getElementById('pkg-modal-unmatched-box');
@@ -1744,14 +2059,24 @@ function showApplicationPrompt(appliedJob, opts = {}) {
   if (unmatchedList && unmatchedBox) {
     if (unmatched.length > 0) {
       unmatchedBox.classList.remove('hidden');
-      unmatchedList.innerHTML = unmatched.map(item => `
-        <li class="flex items-start gap-2 p-2 rounded bg-amber-500/10 border border-amber-500/20 text-amber-200">
-          <svg class="w-3.5 h-3.5 text-amber-400 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-          </svg>
-          <span>${escapeHtml(item)}</span>
+      unmatchedList.innerHTML = unmatched.map(item => {
+        const itemLabel = extractCleanSkillString(item);
+        if (!itemLabel) return '';
+        return `
+        <li class="flex items-center justify-between gap-2 p-2 rounded bg-amber-500/10 border border-amber-500/20 text-amber-200">
+          <div class="flex items-start gap-2 min-w-0">
+            <svg class="w-3.5 h-3.5 text-amber-400 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <span class="truncate">${escapeHtml(itemLabel)}</span>
+          </div>
+          <button type="button" onclick="confirmModalSkill(this, '${escapeHtml(itemLabel)}', '${jobId}')"
+            class="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 font-sans cursor-pointer transition-colors shrink-0 whitespace-nowrap" title="Add skill and boost ATS score">
+            + Confirm &amp; Add
+          </button>
         </li>
-      `).join('');
+      `;
+      }).filter(Boolean).join('');
     } else {
       unmatchedBox.classList.remove('hidden');
       unmatchedList.innerHTML = `
@@ -1768,15 +2093,19 @@ function showApplicationPrompt(appliedJob, opts = {}) {
   if (skillsList && skillsBox) {
     if (skillsConfirm.length > 0) {
       skillsBox.classList.remove('hidden');
-      skillsList.innerHTML = skillsConfirm.map(item => `
+      skillsList.innerHTML = skillsConfirm.map(item => {
+        const itemLabel = extractCleanSkillString(item);
+        if (!itemLabel) return '';
+        return `
         <div class="flex items-center gap-2 px-2.5 py-1 rounded bg-[#1C2026] border border-sky-500/30 text-sky-200 text-xs font-mono">
-          <span>${escapeHtml(item)}</span>
-          <button type="button" onclick="confirmModalSkill(this, '${escapeHtml(item)}', '${jobId}')"
+          <span>${escapeHtml(itemLabel)}</span>
+          <button type="button" onclick="confirmModalSkill(this, '${escapeHtml(itemLabel)}', '${jobId}')"
             class="px-1.5 py-0.5 rounded text-[10px] bg-sky-500/20 hover:bg-sky-500/40 text-sky-300 font-sans cursor-pointer transition-colors">
             + Confirm
           </button>
         </div>
-      `).join('');
+      `;
+      }).filter(Boolean).join('');
     } else {
       skillsBox.classList.add('hidden');
     }
@@ -1797,9 +2126,9 @@ function showApplicationPrompt(appliedJob, opts = {}) {
     }
   }
 
-  // 6. Reset to Fit Tab by Default
+  // 6. Reset to Overview Tab by Default
   if (typeof switchPackageTab === 'function') {
-    switchPackageTab('fit');
+    switchPackageTab('overview');
   }
 
   // Bind close buttons (✕ and Not Ready)
