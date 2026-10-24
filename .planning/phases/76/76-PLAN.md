@@ -49,7 +49,7 @@ Establish a universal, zero-hardcoding semantic competency extraction architectu
 - [ ] **Client-Side Defense-in-Depth (`public/js/opportunities.js`):**
   - Verify that both "Boost Your Match" and "ATS Breakdown" tabs display identical, clean lists.
 
-### Plan 76.4: Full Multi-Domain, Cross-Country Verification Matrix
+### Plan 76.4: Full Multi-Domain Verification & Automated Security Audit
 - [ ] **Comprehensive Multi-Domain Test Suite (`tests/test-universal-competency-cleanliness.test.js`):**
   - **Aviation & Process Excellence** (Air Canada real posting): Zero fragments (`become part`, `iconic Canadian symbol`, `varied stakeholders`), all tools verified (`SQL`, `Power BI`, `Snowflake`, `Python`, `DAX`, `Fabric`, `Lean Six Sigma`).
   - **Fintech & AI Analytics** (Syntrace real posting): Zero perks/fragments (`scaled companies`, `every part`, `users trust`, `security part`, `real ownership`, `exposure`), all tools verified (`SQL`, `Python`, `Data Analysis`).
@@ -57,6 +57,9 @@ Establish a universal, zero-hardcoding semantic competency extraction architectu
   - **Heavy Engineering** (Aerospace/Defense posting): Zero corporate mission text; authentic engineering skills preserved (`FEA`, `GD&T`, `SolidWorks`, `MATLAB`).
   - **Finance & Accounting** (Global Big 4 posting): Zero team/culture noise; authentic financial standards preserved (`IFRS`, `US GAAP`, `Financial Modeling`, `SOX`).
   - **Trade & Technical** (Commercial Electrical / Construction): Zero jobsite narrative; authentic technical skills preserved (`NEC`, `Conduit Bending`, `Single-Line Diagrams`).
+- [ ] **Automated Security & Vulnerability Remediation (Ponytail Safe Mode):**
+  - Run npm audit & dependency vulnerability remediation (verified 0 vulnerabilities in dependency tree).
+  - Run `npm run audit:security` to audit git history, `.gitignore`, local network port bindings, and zero-secret exposure.
 - [ ] **Full Regression Runs:**
   - Run `node --test tests/test-universal-competency-cleanliness.test.js`.
   - Run `tests/test-tailor-matrix.test.js` (10 cross-domain personas).
