@@ -53,12 +53,32 @@ const GENERIC_FILLER_TERMS = new Set([
   'drive', 'driving', 'lead', 'leading', 'will', 'best', 'solutions', 'purpose', 'driven', 'winning',
   'candidate', 'candidates', 'closely', 'work', 'working', 'collaborate', 'collaborating', 'tools',
   'creation', 'succeed', 'succeeding', 'need', 'needs', 'partner', 'partners', 'relevant', 'possible',
-  'assist', 'assisting', 'help', 'helping', 'team', 'teams'
+  'assist', 'assisting', 'help', 'helping', 'team', 'teams',
+  'con', 'etc', 'quality technical', 'new features', 'features', 'feature',
+  'improvements', 'improvement', 'performance improvements', 'issues', 'issue', 'debug issues',
+  'understand business', 'business requirements', 'technical deliverables', 'deliverables',
+  'developer tools', 'tools', 'tool', 'methods', 'methodology'
+]);
+
+const ACTION_VERBS = new Set([
+  'understand', 'understanding', 'debug', 'debugging', 'troubleshoot', 'troubleshooting',
+  'improve', 'improving', 'deliver', 'delivering', 'support', 'supporting', 'ensure', 'ensuring',
+  'perform', 'performing', 'collaborate', 'collaborating', 'partner', 'partnering',
+  'execute', 'executing', 'evaluate', 'evaluating', 'assess', 'assessing',
+  'identify', 'identifying', 'gather', 'gathering', 'translate', 'translating',
+  'present', 'presenting', 'communicate', 'communicating', 'write', 'writing',
+  'handle', 'handling', 'manage', 'managing', 'assist', 'assisting', 'help', 'helping',
+  'participate', 'participating', 'facilitate', 'facilitating', 'foster', 'fostering',
+  'oversee', 'overseeing', 'coordinate', 'coordinating', 'liaise', 'liaising'
+]);
+
+const KNOWN_SHORT_TOKENS = new Set([
+  'c', 'r', 'ai', 'ml', 'bi', 'ui', 'ux', 'qa', 'hr', 'pr', 'it', 'ip', 'os', 'go', 'ci', 'cd', 'db', 'ar', 'vr'
 ]);
 
 const CONNECTOR_WORDS = new Set([
   'and', 'or', '&', '/', 'with', 'for', 'in', 'to', 'the', 'a', 'an', 'of', 'on', 'at', 'by',
-  'from', 'as', 'into', 'like', 'through', 'over', 'via', 'ensure', 'ensuring', 'best', 'will'
+  'from', 'as', 'into', 'like', 'through', 'over', 'via', 'ensure', 'ensuring', 'best', 'will', 'con'
 ]);
 
 // Header category patterns
@@ -81,17 +101,24 @@ const SECTION_HEADERS = {
 };
 
 /**
- * Strips HTML and markdown formatting to produce clean plaintext.
+ * Strips HTML and markdown formatting to produce clean plaintext,
+ * preserving block tags (li, p, div, br, tr, h1-h6) as newlines so list items
+ * never run together into continuous text.
  */
 function cleanFormatting(raw) {
   if (!raw || typeof raw !== 'string') return '';
   return raw
-    .replace(/<[^>]+>/g, ' ') // Strip HTML tags
+    .replace(/<\/(?:li|p|div|tr|h[1-6]|section|article|blockquote)>/gi, '\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<li[^>]*>/gi, '\n• ')
+    .replace(/<[^>]+>/g, ' ') // Strip remaining inline HTML tags
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1') // Strip markdown links [text](url) -> text
     .replace(/[*_#`~>]/g, ' ') // Strip markdown syntax characters
     .replace(/\r\n/g, '\n')
     .replace(/\r/g, '\n')
     .replace(/[ \t]+/g, ' ')
+    .replace(/\n\s+/g, '\n')
+    .replace(/\n{2,}/g, '\n\n')
     .trim();
 }
 
@@ -242,8 +269,8 @@ function canonicalStem(term) {
  */
 function extractNgramsFromText(textBlock, sectionWeight = 1.0, sectionName = 'other') {
   const candidates = [];
-  // Split into sentence / bullet / clause units (delimit on sentence-ending punctuation with space, commas, brackets, parentheses)
-  const units = textBlock.split(/(?:[\n\r]+|(?:\.\s+|\.$|[;?!,()\[\]]\s*))/);
+  // Split into sentence / bullet / clause units (delimit on sentence-ending punctuation with space, commas, brackets, parentheses, dividers)
+  const units = textBlock.split(/(?:[\n\r]+|[;?!,()\[\]•·▪▫|\t]\s*|(?:\.\s+|\.$)|(?:\s+[\/&]\s+))/);
 
   for (const unit of units) {
     const trimmed = unit.trim();
@@ -277,6 +304,17 @@ function extractNgramsFromText(textBlock, sectionWeight = 1.0, sectionName = 'ot
 
         // Stopword filtering: n-gram cannot contain stopwords
         if (slice.some(t => ENGLISH_STOPWORDS.has(t.toLowerCase()))) continue;
+
+        // Duplicate word rejection: n-grams repeating a token (e.g. "Power ... Power", "Model ... Model") are sliding-window errors
+        const sliceLower = slice.map(t => t.toLowerCase());
+        if (new Set(sliceLower).size !== sliceLower.length) continue;
+
+        // Action-verb / task phrase rejection: multi-word phrases starting with an action verb describe tasks, not competencies
+        if (n >= 2 && ACTION_VERBS.has(firstToken)) continue;
+
+        // Truncated boundary residue rejection: discard if first or last token is < 3 chars and not a recognized tech acronym
+        if (firstToken.length < 3 && !KNOWN_SHORT_TOKENS.has(firstToken)) continue;
+        if (lastToken.length < 3 && !KNOWN_SHORT_TOKENS.has(lastToken)) continue;
 
         // Skip phrases starting or ending with pure numbers or quantities (e.g. 12+, 5, 100)
         if (/^\d+\+?$/.test(slice[0]) || /^\d+\+?$/.test(slice[slice.length - 1])) continue;
@@ -537,7 +575,24 @@ function analyzeJobDescription(arg1 = '', arg2 = '') {
       !/^(?:sql|aws|gcp|sap|cad|api|vue|react|git|excel|cfo|capital allocation)$/i.test(kp.canonical)
     ));
 
-    if (!isSubsumed) {
+    // Check if kp is a runaway compound formed by concatenating two already recognized skills
+    // e.g. "Data Model Design SQL" = "Data Model Design" + "SQL"
+    // or "Power BI Service DAX" = "Power BI Service" + "DAX"
+    let isCompoundOfExisting = false;
+    const kpWords = kp.canonical.split(' ');
+    if (kpWords.length >= 3) {
+      for (const existing of prunedKeyphrases) {
+        if (existing.canonical.split(' ').length >= 2 && kp.canonical.startsWith(existing.canonical + ' ')) {
+          const suffix = kp.canonical.slice(existing.canonical.length + 1).trim();
+          if (prunedKeyphrases.some(other => other.canonical === suffix)) {
+            isCompoundOfExisting = true;
+            break;
+          }
+        }
+      }
+    }
+
+    if (!isSubsumed && !isCompoundOfExisting) {
       prunedKeyphrases.push(kp);
       seenCanonical.add(kp.canonical);
     }
@@ -581,6 +636,7 @@ function analyzeJobDescription(arg1 = '', arg2 = '') {
 
 module.exports = {
   analyzeJobDescription,
+  cleanFormatting,
   segmentJobDescription,
   detectLanguageSupport,
   learnAcronymPairs,
