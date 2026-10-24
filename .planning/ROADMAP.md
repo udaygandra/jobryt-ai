@@ -818,15 +818,15 @@ updated: 2026-10-08T17:36:00Z
 ---
 
 ### Phase 76: AI-Assisted Semantic Competency Extraction & Pure Requirement Gating
-**Status:** ⏳ In Planning
+**Status:** ✅ Completed
 **Plan:** [76-PLAN.md](.planning/phases/76/76-PLAN.md)
-**Objective:** Replace noisy n-gram text slicing with an intelligent, semantic competency extractor. (1) Use fast LLM extraction when an API key is available to extract strictly authentic skills, tools, domain credentials, and technical proficiencies from the posting. (2) Strictly isolate skill extraction to explicit requirement sections (`Qualifications`, `Requirements`, `Skills`, `What you bring`), never extracting from marketing boilerplate, "About us", "What you get", or company overviews. (3) Guarantee that gap items suggested to candidates are 100% legitimate, role-relevant competencies, eliminating sentence fragments (`become part`, `iconic Canadian symbol`, `varied stakeholders`, `scaled companies`). (4) Clear stale tailored cache records so existing postings re-run through the new extraction engine.
+**Objective:** Replace noisy n-gram text slicing with an intelligent, section-isolated semantic competency extraction architecture. (1) Use fast LLM extraction when an API key is available to extract strictly authentic skills, tools, domain credentials, and technical proficiencies from the posting. (2) Strictly isolate skill extraction to explicit requirement sections (`Qualifications`, `Requirements`, `Skills`, `What you bring`), never extracting from marketing boilerplate, "About us", "What you get", or company overviews. (3) Guarantee that gap items suggested to candidates are 100% legitimate, role-relevant competencies, eliminating sentence fragments (`become part`, `iconic Canadian symbol`, `varied stakeholders`, `scaled companies`). (4) Clear stale tailored cache records so existing postings re-run through the new extraction engine.
 
 **Plans:**
-- [ ] [Plan 76.1: Semantic Section Boundary Gate & Strict Boilerplate Isolation](.planning/phases/76/76-PLAN.md)
-- [ ] [Plan 76.2: AI-Assisted Semantic Skill Extractor with Resilient Fallback](.planning/phases/76/76-PLAN.md)
-- [ ] [Plan 76.3: Tailored Cache Migration & Pure UI Gap Presentation](.planning/phases/76/76-PLAN.md)
-- [ ] [Plan 76.4: Full Verification on Real-World Air Canada & Syntrace Postings](.planning/phases/76/76-PLAN.md)
+- [x] [Plan 76.1: Semantic Section Boundary Gate & Strict Boilerplate Isolation](.planning/phases/76/76-PLAN.md)
+- [x] [Plan 76.2: AI-Assisted Semantic Skill Extractor with Resilient Fallback](.planning/phases/76/76-PLAN.md)
+- [x] [Plan 76.3: Tailored Cache Migration & Pure UI Gap Presentation](.planning/phases/76/76-PLAN.md)
+- [x] [Plan 76.4: Full Verification on Real-World Air Canada & Syntrace Postings](.planning/phases/76/76-PLAN.md)
 ---
 
 

@@ -58,7 +58,8 @@ const GENERIC_FILLER_TERMS = new Set([
   'improvements', 'improvement', 'performance improvements', 'issues', 'issue', 'debug issues',
   'understand business', 'business requirements', 'technical deliverables', 'deliverables',
   'developer tools', 'tools', 'tool', 'methods', 'methodology',
-  'expertise', 'extensive', 'deep', 'clear', 'ideally'
+  'expertise', 'extensive', 'deep', 'clear', 'ideally', 'exposure', 'related',
+  'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'
 ]);
 
 const ACTION_VERBS = new Set([
@@ -70,7 +71,9 @@ const ACTION_VERBS = new Set([
   'present', 'presenting', 'communicate', 'communicating', 'write', 'writing',
   'handle', 'handling', 'manage', 'managing', 'assist', 'assisting', 'help', 'helping',
   'participate', 'participating', 'facilitate', 'facilitating', 'foster', 'fostering',
-  'oversee', 'overseeing', 'coordinate', 'coordinating', 'liaise', 'liaising'
+  'oversee', 'overseeing', 'coordinate', 'coordinating', 'liaise', 'liaising',
+  'establish', 'establishing', 'established', 'document', 'documenting', 'documented',
+  'use', 'using', 'used', 'define', 'defining', 'defined'
 ]);
 
 const SENIORITY_MODIFIERS = new Set([
