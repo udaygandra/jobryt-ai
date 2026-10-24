@@ -4,11 +4,12 @@
 
 ## Current Position
 - **Milestone**: v1.2-Polish-and-Optimization
-- **Phase**: Phase 73: Tailoring Modal UX Overhaul, Clean Keyphrase Hygiene & Live Re-Tailoring Pipeline
-- **Task**: Completed Phase 73 (73-SUMMARY.md)
+- **Phase**: Phase 74: Universal Keyphrase Token Hygiene, Deduplicated Skill Lists & Light-Theme Visual Polish
+- **Task**: Completed Phase 74 (74-SUMMARY.md)
 - **Status**: Verified
 
 ## Completed Plans & Phases
+- [x] **Phase 74: Universal Keyphrase Token Hygiene, Deduplicated Skill Lists & Light-Theme Visual Polish (HTML Delimiter Normalization, Sliding-Window N-Gram Hygiene, Single Source of Truth Parity, Composite Skill Redundancy Suppression, and Complete Light-Mode Theme Polish)** (Milestone v1.2)
 - [x] **Phase 73: Tailoring Modal UX Overhaul, Clean Keyphrase Hygiene & Live Re-Tailoring Pipeline (Zero [object Object], Clean Token Boundaries, Auxiliary Verb Elimination, Unified Authority Score Badge, 4-Tab Segmented Switch, Sticky Action Footer, and Live Re-Tailoring Pipeline with Document Regeneration)** (Milestone v1.2)
 - [x] **Phase 72: Document Fidelity, Persona x JD Benchmark & Iteration Gate (Unfragmented PDF/DOCX Typography, 10 Cross-Domain Personas x 24 JDs Benchmark Suite with 100% Pass Rate, Quantitative Gates, and UI ATS Match Report Panel)** (Milestone v1.2)
 - [x] **Phase 71: Tailoring Engine v3 — Job Brief, Evidence Selection, Honest ATS Scoring & Prompt Rewrite (Universal JD Analyzer, Term Matcher, Evidence Selector, Prompt v3 XYZ Formula, Deterministic Assembler, Hardened Validator, Honest Multi-Factor ATS Scorer v3 with Ceiling Telemetry)** (Milestone v1.2)

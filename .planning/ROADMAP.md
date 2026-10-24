@@ -793,3 +793,16 @@ updated: 2026-10-08T17:36:00Z
 - [x] [Plan 73.3: Simplified No-Scroll Modal UX & Interactive Confirmations](.planning/phases/73/73-PLAN.md)
 ---
 
+### Phase 74: Universal Keyphrase Token Hygiene, Deduplicated Skill Lists & Light-Theme Visual Polish
+**Status:** ✅ Completed
+**Plan:** [74-PLAN.md](.planning/phases/74/74-PLAN.md)
+**Objective:** (1) Explain and unify discrepant skill lists between Boost Your Match and ATS Breakdown into a single source of truth. (2) Prevent HTML tag run-together and sliding-window n-gram bleed (`Desktop Power BI Service`, `Power BI Service DAX`, `understand business`, `con`). (3) Suppress redundant composite skills when candidate already has core skills verified. (4) Comprehensive light-mode CSS overhaul for the tailoring modal and all surface cards.
+
+**Plans:**
+- [x] [Plan 74.1: Universal Keyphrase Token Hygiene & Boundary Guard](.planning/phases/74/74-PLAN.md)
+- [x] [Plan 74.2: Single Source of Truth for Adjacent Skills & Redundancy Suppression](.planning/phases/74/74-PLAN.md)
+- [x] [Plan 74.3: Comprehensive Light-Theme Visual Polish](.planning/phases/74/74-PLAN.md)
+- [x] [Plan 74.4: Full Regression & Verification](.planning/phases/74/74-PLAN.md)
+---
+
+
