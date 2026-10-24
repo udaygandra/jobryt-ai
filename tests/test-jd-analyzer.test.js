@@ -74,7 +74,7 @@ test('Wave 1 JD Analyzer - Extracts domain-relevant must-haves across diverse pr
     },
     {
       file: '03-registered-nurse.json',
-      expectedMustHaves: ['registered nurse', 'critical care', 'bls', 'acls'],
+      expectedMustHaves: ['rn', 'critical care', 'bls', 'acls'],
       expectedYears: 3,
       expectedSeniority: 'unspecified'
     },

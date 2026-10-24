@@ -62,7 +62,7 @@ test('Wave 4 Pipeline - Runs end-to-end tailoring, persists artifacts, computes 
   assert.ok(fs.existsSync(artifacts.docxPath), 'resume.docx must exist');
 
   const savedJson = JSON.parse(fs.readFileSync(artifacts.jsonPath, 'utf8'));
-  assert.equal(savedJson.schema_version, 2);
+  assert.equal(savedJson.schema_version, 3);
   assert.ok(savedJson.ats_report, 'saved JSON has ats_report');
   assert.ok(savedJson.generation_mode, 'saved JSON has generation_mode');
 

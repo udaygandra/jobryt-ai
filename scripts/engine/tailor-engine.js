@@ -574,6 +574,7 @@ function assembleDeterministicPackage({
   const matches = termMatches || matchKeyphrases(brief.keyphrases, profile, {
     confirmedAdditions,
     acronyms: brief.acronyms,
+    company,
     targetRole: targetRole || brief.cleanTitle || brief.title
   });
   const evidence = evidenceSelection || selectEvidence(profile, { matchedKeyphrases: matches, jobBrief: brief });
@@ -797,9 +798,9 @@ async function tailorJobApplication(jobArg, profileArg, customTone = 'Profession
       const cached = JSON.parse(fs.readFileSync(artifacts.jsonPath, 'utf8'));
       const cachedCoverTxt = fs.readFileSync(artifacts.txtPath, 'utf8');
 
-      // Multi-factor cache validation: must match currentCacheKey and be schema version >= 2
-      if (!cached.cache_key || cached.cache_key !== currentCacheKey) {
-        throw new Error(`Cache invalidation: cache_key mismatch (cached: ${cached.cache_key || 'v1-legacy'}, current: ${currentCacheKey})`);
+      // Multi-factor cache validation: must match currentCacheKey and be schema version >= 3 (Phase 76 clean competency model)
+      if (!cached.cache_key || cached.cache_key !== currentCacheKey || !cached.schema_version || cached.schema_version < 3) {
+        throw new Error(`Cache invalidation: cache_key or schema mismatch (cached schema: ${cached.schema_version || 1}, current: 3)`);
       }
 
       // Cache invalidation guard: if master profile was modified after cache was created, invalidate cache
@@ -1445,7 +1446,7 @@ ${candidateName}`;
   const resumeJsonData = {
     id: safeJobId,
     cache_key: currentCacheKey,
-    schema_version: 2,
+    schema_version: 3,
     needs_review: isNeedsReview,
     validation_errors: validationErrors,
     validation_warnings: validationWarnings,

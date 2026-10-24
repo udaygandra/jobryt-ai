@@ -58,7 +58,7 @@ const GENERIC_FILLER_TERMS = new Set([
   'improvements', 'improvement', 'performance improvements', 'issues', 'issue', 'debug issues',
   'understand business', 'business requirements', 'technical deliverables', 'deliverables',
   'developer tools', 'tools', 'tool', 'methods', 'methodology',
-  'expertise', 'extensive', 'deep'
+  'expertise', 'extensive', 'deep', 'clear', 'ideally'
 ]);
 
 const ACTION_VERBS = new Set([
@@ -180,19 +180,19 @@ const CONNECTOR_WORDS = new Set([
 // Header category patterns
 const SECTION_HEADERS = {
   boilerplate: [
-    /^(?:about (?:us|our company|the company|the team)|who we are|company overview|our mission|our culture)\b/i,
-    /^(?:benefits|perks|what we offer|compensation|salary (?:range|and benefits)|our benefits|why work with us)\b/i,
-    /^(?:equal (?:opportunity|employment)|eeo|affirmative action|diversity (?:&|and) inclusion|legal (?:notice|disclaimer)|privacy notice|accommodations?)\b/i,
-    /^(?:how to apply|application (?:process|instructions)|to apply)\b/i
+    /^(?:about (?:the job|the role|us|our company|the company|the team|[a-z0-9\s&'-]+)|who we are|what we do|company overview|our mission|our vision|our culture|our story|why (?:join|work with) us|life at [a-z0-9\s&'-]+)\b/i,
+    /^(?:what you (?:get|will get)|what we offer|perks|benefits|compensation|salary (?:range|and benefits)|our benefits|total rewards|employee perks|rewards)\b/i,
+    /^(?:equal (?:opportunity|employment)|eeo|affirmative action|diversity (?:&|and) inclusion|legal (?:notice|disclaimer)|privacy notice|accommodations?|conditions of employment|linguistic requirements|working conditions|employment equity|notice)\b/i,
+    /^(?:how to apply|application (?:process|instructions)|to apply|apply now|how to join|submissions?|interview process)\b/i
   ],
   required: [
-    /^(?:.*?\b(?:qualifications|requirements)|what you(?:'ll)? need|what you bring|must[- ]haves?|skills required|who you are)\b/i
+    /^(?:.*?\b(?:qualifications|requirements)|what you(?:'ll)? need|what you bring|must[- ]haves?|skills required|who you are|essential (?:skills|criteria|requirements)|minimum qualifications)\b/i
   ],
   preferred: [
-    /^(?:preferred (?:qualifications|skills|experience)|nice[- ]to[- ]haves?|bonus (?:points|skills|qualifications)|desired (?:skills|experience)|pluses?|additional qualifications)\b/i
+    /^(?:preferred (?:qualifications|skills|experience)|nice[- ]to[- ]haves?|bonus (?:points|skills|qualifications)|desired (?:skills|experience)|pluses?|additional qualifications|assets?)\b/i
   ],
   responsibilities: [
-    /^(?:.*?\b(?:responsibilities|duties)|what you(?:'ll)? do|the role|role overview|job description|scope of work|day[- ]to[- ]day|what you will be doing)\b/i
+    /^(?:.*?\b(?:responsibilities|duties)|what you(?:'ll)? do|the role|role overview|job description|scope of work|day[- ]to[- ]day|what you will be doing|key accountabilities|core deliverables)\b/i
   ]
 };
 
@@ -310,9 +310,14 @@ function learnAcronymPairs(text) {
   const pattern1 = /\b([A-Z][A-Za-z0-9&/-]+(?:\s+[A-Za-z0-9&/-]+){1,5})\s*\(([A-Z0-9]{2,8})\)/g;
   let match;
   while ((match = pattern1.exec(text)) !== null) {
-    const expansion = match[1].trim();
+    let expansion = match[1].trim();
     const abbr = match[2].trim();
     if (abbr.length >= 2 && !ENGLISH_STOPWORDS.has(abbr.toLowerCase())) {
+      // If leading word is an adjective like 'Current', 'Active', 'Demonstrated', strip it to match exact acronym words
+      const words = expansion.split(/\s+/);
+      if (words.length > abbr.length && ['Current', 'Active', 'Demonstrated', 'Strong', 'Working', 'Hands-on', 'Prior'].includes(words[0])) {
+        expansion = words.slice(1).join(' ');
+      }
       acronyms[abbr] = expansion;
     }
   }
@@ -588,9 +593,10 @@ function analyzeJobDescription(arg1 = '', arg2 = '') {
   const meta = parseMetadataAndRequirements(cleanTitleInput || sections.other[0] || '', cleanJdInput);
 
   // 6. Section-weighted phrase extraction
-  // Weights: Required = 3.0, Responsibilities = 2.0, Preferred = 1.0, Other = 1.0
+  // Weights: Required = 3.0, Responsibilities = 2.0, Preferred = 1.0, Other = 1.0 (fallback only)
   // Note: Target role title is NOT extracted as a skill requirement.
   const candidatePool = [];
+  const hasStructuredSections = (sections.required.length > 0 || sections.responsibilities.length > 0 || sections.preferred.length > 0);
 
   if (sections.required.length > 0) {
     candidatePool.push(...extractNgramsFromText(sections.required.join('\n'), 3.0, 'required'));
@@ -601,7 +607,8 @@ function analyzeJobDescription(arg1 = '', arg2 = '') {
   if (sections.preferred.length > 0) {
     candidatePool.push(...extractNgramsFromText(sections.preferred.join('\n'), 1.0, 'preferred'));
   }
-  if (sections.other.length > 0) {
+  // Only extract from unclassified 'other' text if the job description completely lacks structured sections
+  if (!hasStructuredSections && sections.other.length > 0) {
     candidatePool.push(...extractNgramsFromText(sections.other.join('\n'), 1.0, 'other'));
   }
 

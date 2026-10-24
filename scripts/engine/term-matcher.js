@@ -116,18 +116,58 @@ function isLegitimateCompetency(term, options = {}, profile = {}) {
   // 6. Action verb check
   if (ACTION_VERBS && ACTION_VERBS.has(lower)) return false;
 
-  // 7. Check if multi-word phrase consists entirely of conversational filler / verbs
+  // 7. Check if term matches employer company name or company brand token
+  const companyName = (options.company || '').toLowerCase().trim();
+  if (companyName && companyName.length >= 3) {
+    if (lower === companyName || lower.includes(companyName) || companyName.includes(lower)) {
+      return false;
+    }
+  }
+
+  // 8. Universal participle, past-tense verb, and conversational fragment guard
+  const CONVERSATIONAL_PRONOUNS_DETERMINERS = new Set([
+    'our', 'your', 'their', 'my', 'his', 'her', 'its', 'we', 'you', 'they', 'every',
+    'someone', 'anyone', 'everyone', 'nobody', 'another', 'other', 'others', 'top', 'new'
+  ]);
+
+  const PAST_OR_PARTICIPLE_VERBS = new Set([
+    'become', 'became', 'becoming', 'scaled', 'scaling', 'built', 'building', 'delivered',
+    'delivering', 'used', 'using', 'ranked', 'ranking', 'trusted', 'trusting', 'trust',
+    'turning', 'turned', 'turn', 'measuring', 'measured', 'answering', 'answered',
+    'serving', 'served', 'bringing', 'brought', 'bring', 'brings', 'sending', 'sent', 'send'
+  ]);
+
+  if (CONVERSATIONAL_PRONOUNS_DETERMINERS.has(lower) || PAST_OR_PARTICIPLE_VERBS.has(lower)) {
+    return false;
+  }
+
+  // Check multi-word phrases for conversational leading/trailing words
   const words = lower.split(/\s+/);
   if (words.length >= 2) {
+    const firstWord = words[0];
+    const lastWord = words[words.length - 1];
+
+    if (CONVERSATIONAL_PRONOUNS_DETERMINERS.has(firstWord) || CONVERSATIONAL_PRONOUNS_DETERMINERS.has(lastWord)) {
+      return false;
+    }
+
+    // A phrase ending in 'company' or 'companies' (e.g. 'fast-growing company') describes the employer, not a candidate competency
+    if (lastWord === 'company' || lastWord === 'companies') {
+      return false;
+    }
+
+    if ((PAST_OR_PARTICIPLE_VERBS.has(firstWord) || EVERYDAY_CONVERSATIONAL_VERBS.has(firstWord)) && !/[+#]|\.net|ci\/cd|\.js/i.test(term)) {
+      return false;
+    }
+
     if (words.every(w =>
       (EVERYDAY_VOCABULARY_NOUNS && EVERYDAY_VOCABULARY_NOUNS.has(w)) ||
       (EVERYDAY_CONVERSATIONAL_VERBS && EVERYDAY_CONVERSATIONAL_VERBS.has(w)) ||
       (GENERIC_FILLER_TERMS && GENERIC_FILLER_TERMS.has(w)) ||
-      (ACTION_VERBS && ACTION_VERBS.has(w))
+      (ACTION_VERBS && ACTION_VERBS.has(w)) ||
+      CONVERSATIONAL_PRONOUNS_DETERMINERS.has(w) ||
+      PAST_OR_PARTICIPLE_VERBS.has(w)
     )) {
-      return false;
-    }
-    if (EVERYDAY_CONVERSATIONAL_VERBS && EVERYDAY_CONVERSATIONAL_VERBS.has(words[0]) && !/[+#]|\.net|ci\/cd|\.js/i.test(term)) {
       return false;
     }
   }
