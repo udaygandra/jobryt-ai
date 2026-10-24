@@ -1386,8 +1386,9 @@ ${candidateName}`;
   fitLevel = deriveFitLevel(atsReport.score, { missingMustHaves: atsReport.missing });
   assembledPackage.fit_level = fitLevel;
 
-  // Single Source of Truth: ensure suggested_skills_to_confirm is 100% identical to atsReport.adjacent
+  // Single Source of Truth: ensure suggested_skills_to_confirm and unmatched_requirements are 100% identical to atsReport
   suggestedSkillsToConfirm = Array.from(new Set(atsReport.adjacent || []));
+  unmatchedRequirements = Array.from(new Set(atsReport.missing || []));
 
   // ── Step 3: Generate the PDF & Word (.docx) Resumes ────────────────────────
   let pdfFilename = null;
