@@ -172,6 +172,61 @@ function isLegitimateCompetency(term, options = {}, profile = {}) {
     }
   }
 
+  // 9. Universal Geographic, Location, and Work-Arrangement Barrier
+  const LOCATION_WORDS = new Set([
+    'location', 'locations', 'work location', 'onsite', 'on site', 'remote', 'hybrid',
+    'workplace', 'work setting', 'physical location', 'office', 'headquarters', 'commute',
+    'city', 'province', 'state', 'country', 'address', 'postal', 'postal code', 'zip', 'zip code',
+    'canada', 'ontario', 'toronto', 'mississauga', 'vancouver', 'montreal', 'calgary', 'ottawa',
+    'edmonton', 'winnipeg', 'quebec', 'alberta', 'british columbia', 'manitoba', 'saskatchewan',
+    'nova scotia', 'new brunswick', 'newfoundland', 'pei',
+    'united states', 'usa', 'us', 'california', 'texas', 'new york', 'florida',
+    'australia', 'sydney', 'melbourne', 'brisbane', 'perth', 'adelaide',
+    'united kingdom', 'uk', 'london', 'manchester', 'birmingham', 'leeds',
+    'germany', 'berlin', 'munich', 'frankfurt', 'france', 'paris',
+    'india', 'bangalore', 'mumbai', 'delhi', 'hyderabad', 'chennai', 'pune',
+    'singapore', 'japan', 'tokyo', 'brazil', 'sao paulo', 'netherlands', 'amsterdam',
+    'dubai', 'uae'
+  ]);
+
+  const EMPLOYMENT_LOGISTICS_WORDS = new Set([
+    'permanent employment', 'permanent', 'full time', 'part time', 'full-time', 'part-time',
+    'hourly', 'salary', 'vacancies', 'vacancy', 'starts as soon as possible', 'as soon as possible',
+    'day shift', 'night shift', 'per week', 'per hour', 'source job bank', 'job bank',
+    'work conditions', 'work under pressure', 'tight deadlines', 'criminal record check',
+    'security and safety', 'attention to detail', 'team building opportunities', 'parking available',
+    'free parking available', 'amenities', 'on-site amenities', 'other benefits', 'dental plan',
+    'health care plan', 'group insurance benefits'
+  ]);
+
+  if (LOCATION_WORDS.has(lower) || EMPLOYMENT_LOGISTICS_WORDS.has(lower)) {
+    return false;
+  }
+
+  const LOCATION_PREFIX_REGEX = /^(?:location|work location|work setting|city|address|postal|commute|onsite|on site|remote|hybrid|permanent|full[- ]time|part[- ]time|hourly|salary|starts as|vacancy|vacancies|source job|security and safety|work under|tight deadlines|criminal record)\b/i;
+  if (LOCATION_PREFIX_REGEX.test(lower)) {
+    return false;
+  }
+
+  // Reject phrases ending with country, state/province, or postal/zip codes
+  if (/\b(?:canada|ontario|toronto|mississauga|quebec|alberta|bc|on|qc|ab|mb|sk|ns|nb|nl|pe|usa|us|uk|australia)\b/i.test(lower) &&
+      /\b(?:location|street|ave|road|dr|blvd|suite|floor|postal|zip|[a-z]\d[a-z]\s?\d[a-z]\d|\d{5})\b/i.test(lower)) {
+    return false;
+  }
+
+  // If job location is provided in options, reject any term matching or contained in it
+  const jobLoc = (options.location || '').toLowerCase().trim();
+  if (jobLoc && jobLoc.length >= 3) {
+    if (lower === jobLoc || jobLoc.includes(lower)) {
+      return false;
+    }
+    const locClean = jobLoc.replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    const locTokens = locClean.split(' ').filter(w => w.length >= 4);
+    if (locTokens.some(tok => lower === tok || (lower.includes(tok) && !/sql|python|power bi|aws|azure/i.test(lower)))) {
+      return false;
+    }
+  }
+
   return true;
 }
 

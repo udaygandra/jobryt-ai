@@ -184,18 +184,19 @@ const CONNECTOR_WORDS = new Set([
 const SECTION_HEADERS = {
   boilerplate: [
     /^(?:about (?:the job|the role|us|our company|the company|the team|[a-z0-9\s&'-]+)|who we are|what we do|company overview|our mission|our vision|our culture|our story|why (?:join|work with) us|life at [a-z0-9\s&'-]+)\b/i,
-    /^(?:what you (?:get|will get)|what we offer|perks|benefits|compensation|salary (?:range|and benefits)|our benefits|total rewards|employee perks|rewards)\b/i,
-    /^(?:equal (?:opportunity|employment)|eeo|affirmative action|diversity (?:&|and) inclusion|legal (?:notice|disclaimer)|privacy notice|accommodations?|conditions of employment|linguistic requirements|working conditions|employment equity|notice)\b/i,
-    /^(?:how to apply|application (?:process|instructions)|to apply|apply now|how to join|submissions?|interview process)\b/i
+    /^(?:what you (?:get|will get)|what we offer|perks|benefits|compensation|salary (?:range|and benefits)|our benefits|total rewards|employee perks|rewards|health benefits|financial benefits|other benefits)\b/i,
+    /^(?:equal (?:opportunity|employment)|eeo|affirmative action|diversity (?:&|and) inclusion|legal (?:notice|disclaimer)|privacy notice|accommodations?|conditions of employment|linguistic requirements|working conditions|employment equity|notice|security and safety|work conditions(?: and physical capabilities)?)\b/i,
+    /^(?:how to apply|application (?:process|instructions)|to apply|apply now|how to join|submissions?|interview process)\b/i,
+    /^(?:job details|work location|terms of employment|work setting|schedule|hours|work schedule|source|overview)\b/i
   ],
   required: [
-    /^(?:.*?\b(?:qualifications|requirements)|what you(?:'ll)? need|what you bring|must[- ]haves?|skills required|who you are|essential (?:skills|criteria|requirements)|minimum qualifications)\b/i
+    /^(?:.*?\b(?:qualifications|requirements)|what you(?:'ll)? need|what you bring|must[- ]haves?|skills required|who you are|essential (?:skills|criteria|requirements)|minimum qualifications|experience and specialization|computer and technology knowledge)\b/i
   ],
   preferred: [
     /^(?:preferred (?:qualifications|skills|experience)|nice[- ]to[- ]haves?|bonus (?:points|skills|qualifications)|desired (?:skills|experience)|pluses?|additional qualifications|assets?)\b/i
   ],
   responsibilities: [
-    /^(?:.*?\b(?:responsibilities|duties)|what you(?:'ll)? do|the role|role overview|job description|scope of work|day[- ]to[- ]day|what you will be doing|key accountabilities|core deliverables)\b/i
+    /^(?:.*?\b(?:responsibilities|duties)|what you(?:'ll)? do|the role|role overview|job description|scope of work|day[- ]to[- ]day|what you will be doing|key accountabilities|core deliverables|tasks)\b/i
   ]
 };
 

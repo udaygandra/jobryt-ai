@@ -406,6 +406,52 @@ async function fetchCanadaJobBank() {
   console.error(`[Fetch] Canada Job Bank found: ${count} jobs`);
 }
 
+/**
+ * Fetches full posting details directly from Canada Job Bank.
+ */
+async function fetchJobBankDetails(postingId) {
+  if (!postingId) return '';
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const url = `https://www.jobbank.gc.ca/jobsearch/jobposting/${postingId}`;
+      const res = await hostFetch(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          'Accept': 'text/html',
+          'Accept-Language': 'en-CA,en-US;q=0.9'
+        },
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!res.ok) {
+        if (attempt < 2) await new Promise(r => setTimeout(r, 400));
+        continue;
+      }
+      const html = await res.text();
+      const detailsMatch = html.match(/<div[^>]*id=["']job-details["'][^>]*>([\s\S]*?)<\/div>/i)
+        || html.match(/<div[^>]*id=["']job-posting-details["'][^>]*>([\s\S]*?)<\/div>/i)
+        || html.match(/<section[^>]*class=["'][^"']*job-posting-detail[^"']*["'][^>]*>([\s\S]*?)<\/section>/i)
+        || html.match(/<main[\s\S]*?>([\s\S]*?)<\/main>/i);
+      if (detailsMatch && detailsMatch[1].trim()) {
+        const clean = detailsMatch[1]
+          .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+          .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
+          .replace(/<\/(?:li|p|div|tr|h[1-6]|section|article|blockquote)>/gi, '\n')
+          .replace(/<br\s*\/?>/gi, '\n')
+          .replace(/<li[^>]*>/gi, '\n• ')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/[ \t]+/g, ' ')
+          .replace(/\n\s+/g, '\n')
+          .replace(/\n{2,}/g, '\n\n')
+          .trim();
+        if (clean.length > 50) return clean;
+      }
+    } catch (_) {
+      if (attempt < 2) await new Promise(r => setTimeout(r, 400));
+    }
+  }
+  return '';
+}
+
 async function fetchLinkedInJobDetails(numId) {
   if (!numId) return '';
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -1807,6 +1853,7 @@ module.exports = {
   fetchAllJobs,
   fetchAdzuna,
   fetchCanadaJobBank,
+  fetchJobBankDetails,
   fetchUSAJobs,
   fetchGlobalRemoteFeeds,
   fetchLinkedIn,

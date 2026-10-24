@@ -8,7 +8,7 @@ const fs = require('fs');
 const router = express.Router();
 const jobsDb = require('../../scripts/core/jobs-db');
 const { tailorJobApplication, getTailoredArtifactPaths } = require('../../scripts/engine/tailor-engine');
-const { fetchLinkedInJobDetails } = require('../../scripts/engine/fetch-all-boards');
+const { fetchLinkedInJobDetails, fetchJobBankDetails } = require('../../scripts/engine/fetch-all-boards');
 const { getMasterProfile } = require('./profile');
 
 // GET /api/jobs/pending
@@ -70,20 +70,8 @@ router.post('/apply', async (req, res) => {
       return res.status(404).json({ error: `Job record not found for ID: ${jobId}` });
     }
 
-    // Auto-enrich job description if truncated/stubbed
-    const curDesc = job.description || job.snippet || '';
-    if (curDesc.length < 250) {
-      const u = job.job_url || job.redirect_url || job.url || '';
-      const numMatch = u.match(/-([0-9]{5,})/i) || u.match(/\/([0-9]{5,})/i);
-      if (numMatch && numMatch[1]) {
-        try {
-          const fullDesc = await fetchLinkedInJobDetails(numMatch[1]);
-          if (fullDesc && fullDesc.length > 250) {
-            job.description = fullDesc;
-          }
-        } catch (_) {}
-      }
-    }
+    // Auto-enrich job description if truncated/stubbed with strict source-fencing
+    await enrichJobRecord(job);
 
     const profile = getMasterProfile();
     const shouldCommit = commit !== false;
@@ -115,21 +103,52 @@ router.post('/apply', async (req, res) => {
   }
 });
 
+/**
+ * Enriches truncated or stubbed job descriptions strictly from the job's authentic source board.
+ * NEVER cross-queries another job board or allows ID collision.
+ */
+async function enrichJobRecord(job) {
+  if (!job) return;
+  const curDesc = job.description || job.snippet || '';
+  if (curDesc.length >= 250) return;
+
+  const url = job.job_url || job.redirect_url || job.url || '';
+  if (!url) return;
+
+  try {
+    // 1. LinkedIn jobs: only query LinkedIn guest API if the URL is authentically LinkedIn
+    if (/(?:linkedin\.com|licdn\.com)/i.test(url)) {
+      const numMatch = url.match(/-([0-9]{5,})/i) || url.match(/\/([0-9]{5,})/i);
+      if (numMatch && numMatch[1]) {
+        const fullDesc = await fetchLinkedInJobDetails(numMatch[1]);
+        if (fullDesc && fullDesc.length > 250) {
+          job.description = fullDesc;
+        }
+      }
+    }
+    // 2. Canada Job Bank: query Canada Job Bank posting parser
+    else if (/(?:jobbank\.gc\.ca)/i.test(url)) {
+      const numMatch = url.match(/jobposting\/([0-9]+)/i) || url.match(/\/([0-9]{5,})/i);
+      if (numMatch && numMatch[1]) {
+        const fullDesc = await fetchJobBankDetails(numMatch[1]);
+        if (fullDesc && fullDesc.length > 50) {
+          job.description = curDesc ? `${curDesc}\n\n${fullDesc}` : fullDesc;
+        }
+      }
+    }
+  } catch (_) {}
+}
+
 // POST /api/jobs/:id/refresh-details (Fetch & save full JD if previously truncated)
 router.post('/:id/refresh-details', async (req, res) => {
   try {
     const { id } = req.params;
     const job = jobsDb.findJobRecord(id);
     if (!job) return res.status(404).json({ error: 'Job not found' });
-    const url = job.job_url || job.redirect_url || job.url || '';
-    const numMatch = url.match(/-([0-9]{5,})/i) || url.match(/\/([0-9]{5,})/i);
-    if (numMatch && numMatch[1]) {
-      const fullDesc = await fetchLinkedInJobDetails(numMatch[1]);
-      if (fullDesc && fullDesc.length > 200) {
-        job.description = fullDesc;
-        jobsDb.savePendingJob(job);
-        return res.json({ success: true, description: fullDesc });
-      }
+    await enrichJobRecord(job);
+    if (job.description && job.description.length > 100) {
+      jobsDb.savePendingJob(job);
+      return res.json({ success: true, description: job.description });
     }
     res.json({ success: false, message: 'Could not retrieve full description' });
   } catch (err) {

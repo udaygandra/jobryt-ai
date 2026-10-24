@@ -23,7 +23,7 @@ const { validateTailored } = require('./validate-tailored');
 const { buildFullDepthResumePdf } = require('./generate-resume-pdf');
 const { buildFullDepthResumeDocx, normalizeAtsDateRange } = require('./generate-resume-docx');
 const { analyzeJobDescription } = require('./jd-analyzer');
-const { matchKeyphrases } = require('./term-matcher');
+const { matchKeyphrases, isLegitimateCompetency } = require('./term-matcher');
 const { selectEvidence } = require('./evidence-selector');
 const { computeAtsScore, deriveFitLevel } = require('./ats-scorer');
 
@@ -264,19 +264,85 @@ function reconcileSkillsWithMasterProfile(categorizedSkills = {}, profile = {}, 
     }
   }
 
-  // Preserve and reflect confirmed additions (e.g. skills verified during review)
+  // Preserve and reflect confirmed additions (e.g. skills verified during review) into appropriate categories
   if (Array.isArray(confirmedAdditions) && confirmedAdditions.length > 0) {
-    const confCatName = 'Confirmed Competencies';
-    if (!result[confCatName]) result[confCatName] = [];
     for (const ca of confirmedAdditions) {
       const sName = typeof ca === 'string' ? ca : (ca.name || ca.skill || '');
-      if (sName && !result[confCatName].some(existing => existing.toLowerCase() === sName.toLowerCase())) {
-        result[confCatName].push(sName);
+      if (!sName || !isLegitimateCompetency(sName, {}, profile)) continue;
+
+      let targetCat = ca.category;
+      if (!targetCat || targetCat === 'Confirmed Competencies' || targetCat === 'Confirmed Additions') {
+        const sLower = sName.toLowerCase();
+        const availableCats = Object.keys(result);
+        if (/sql|stored proc|database|query|t-sql/i.test(sLower)) {
+          targetCat = availableCats.find(c => /sql|query|database/i.test(c));
+        } else if (/python|r\b|sass|c\+\+|java|script/i.test(sLower)) {
+          targetCat = availableCats.find(c => /programming|software|code/i.test(c));
+        } else if (/warehouse|model|etl|pipeline|govern|policy|schema/i.test(sLower)) {
+          targetCat = availableCats.find(c => /data management|data engineering|architecture/i.test(c));
+        } else if (/bi|dashboard|visual|power bi|tableau|report/i.test(sLower)) {
+          targetCat = availableCats.find(c => /bi|visualization|reporting/i.test(c));
+        }
+        if (!targetCat) {
+          targetCat = availableCats[0] || 'Technical & Domain Competencies';
+        }
+      }
+
+      if (!result[targetCat]) result[targetCat] = [];
+      if (!result[targetCat].some(existing => existing.toLowerCase() === sName.toLowerCase())) {
+        result[targetCat].push(sName);
       }
     }
   }
 
   return result;
+}
+
+/**
+ * Cleanly integrates verified/confirmed competencies into relevant experience bullets
+ * as grounded methodology or tool phrases without fabricating metrics or projects.
+ */
+function enrichExperienceWithConfirmedSkills(experienceList, confirmedAdditions = []) {
+  if (!Array.isArray(experienceList) || experienceList.length === 0 || !Array.isArray(confirmedAdditions) || confirmedAdditions.length === 0) {
+    return experienceList;
+  }
+  const validConfirmed = confirmedAdditions
+    .map(c => typeof c === 'string' ? c : (c && (c.name || c.skill)))
+    .filter(Boolean)
+    .filter(s => isLegitimateCompetency(s));
+
+  if (validConfirmed.length === 0) return experienceList;
+
+  const enriched = experienceList.map(exp => ({
+    ...exp,
+    bullets: Array.isArray(exp.bullets)
+      ? exp.bullets.map(b => (typeof b === 'object' && b !== null ? { ...b } : { text: String(b), source_refs: [0] }))
+      : []
+  }));
+
+  const recentExp = enriched[0];
+  if (!recentExp || !Array.isArray(recentExp.bullets) || recentExp.bullets.length === 0) {
+    return enriched;
+  }
+
+  const allBulletText = recentExp.bullets.map(b => (b.text || '').toLowerCase()).join(' ');
+  const unrepresentedSkills = validConfirmed.filter(skill => !allBulletText.includes(skill.toLowerCase()));
+
+  if (unrepresentedSkills.length === 0) return enriched;
+
+  const skillsToIntegrate = unrepresentedSkills.slice(0, 2);
+  let targetBullet = recentExp.bullets.find(b =>
+    /\b(?:sql|queries|data|model|reports|analysis|pipelines|dashboards|workflows)\b/i.test(b.text || '') &&
+    (b.text || '').length < 220
+  ) || recentExp.bullets[0];
+
+  if (targetBullet && targetBullet.text) {
+    const raw = targetBullet.text.trim().replace(/\.$/, '');
+    const skillPhrase = skillsToIntegrate.join(' and ');
+    targetBullet.text = `${raw}, leveraging ${skillPhrase} to maintain execution consistency.`;
+  }
+
+  return enriched;
 }
 
 /**
@@ -442,7 +508,7 @@ function buildIntelligentTailoredExperience(rawExperience = [], jdText = '', tar
 
     // Process each bullet: acronym expansion, subset skill bridging, and relevance scoring
     const scoredBullets = origBullets.map(rawBullet => {
-      let bullet = String(rawBullet).trim();
+      let bullet = typeof rawBullet === 'object' && rawBullet !== null ? (rawBullet.text || '') : String(rawBullet).trim();
 
       // 1. Acronym / Shortform Alignment
       for (const m of ACRONYM_MAPPINGS) {
@@ -583,10 +649,15 @@ function assembleDeterministicPackage({
   const yearsExpRaw = profile.years_of_experience || (profile.experience ? profile.experience.length * 2 : 5);
   const yearsExpStr = typeof yearsExpRaw === 'number' ? `${yearsExpRaw}+ years` : String(yearsExpRaw);
 
+  const confirmedSkillNames = (Array.isArray(confirmedAdditions) ? confirmedAdditions : [])
+    .map(c => typeof c === 'string' ? c : (c && (c.name || c.skill)))
+    .filter(Boolean)
+    .filter(s => isLegitimateCompetency(s, {}, profile));
+
   const allCandidateSkills = [
     ...(profile.skills || []),
     ...(profile.all_skills || []),
-    ...confirmedAdditions
+    ...confirmedSkillNames
   ];
   if (Array.isArray(profile.skills_categorized)) {
     for (const cat of profile.skills_categorized) {
@@ -627,7 +698,7 @@ function assembleDeterministicPackage({
 
   // Categorized Skills: zero drop, matching front-loaded
   let categorizedSkills = buildIntelligentCategorizedSkills(profile.skills || [], brief.cleanDescription || '', targetRole, profile);
-  categorizedSkills = reconcileSkillsWithMasterProfile(categorizedSkills, profile);
+  categorizedSkills = reconcileSkillsWithMasterProfile(categorizedSkills, profile, confirmedAdditions);
 
   // Summary: Exactly 3 sentences, 55-75 words, 0 first-person, 0 AI stock clichés
   const primarySkill = headlineKeywords[0] || 'core domain practices';
@@ -678,15 +749,25 @@ function assembleDeterministicPackage({
     }
   });
 
+  let finalExperience = tailoredExperience;
+  if (Array.isArray(confirmedAdditions) && confirmedAdditions.length > 0) {
+    finalExperience = enrichExperienceWithConfirmedSkills(finalExperience, confirmedAdditions);
+  }
+
   // Cover Letter: 3 paragraphs, addressed to company, plain human voice, 220-280 words
   const exp0 = (profile.experience && profile.experience[0]) || {};
   const firstBulletObj = exp0.bullets && exp0.bullets[0];
   const firstBulletText = typeof firstBulletObj === 'object' && firstBulletObj !== null ? (firstBulletObj.text || '') : (firstBulletObj || '');
   const cleanFirstBullet = firstBulletText.replace(/^[A-Z][a-z]+\s+/, '').replace(/\.$/, '');
 
+  const confirmedPhrase = confirmedSkillNames.length > 0 ? confirmedSkillNames.slice(0, 3).join(', ') : '';
+  const alignmentText = confirmedPhrase
+    ? `Having reviewed your requirements for ${primarySkill} and ${secondarySkill}, alongside practical background across ${confirmedPhrase}, my background in ${domains} and commitment to disciplined execution position me to contribute immediately to your operational priorities.`
+    : `Having reviewed your requirements for ${primarySkill} and ${secondarySkill}, my background in ${domains} and commitment to disciplined execution position me to contribute immediately to your operational priorities.`;
+
   const coverLetter = `Dear Hiring Team at ${company},
 
-I am writing regarding the ${guardedRoleTitle} opening at ${company}. Having reviewed your requirements for ${primarySkill} and ${secondarySkill}, my background in ${domains} and commitment to disciplined execution position me to contribute immediately to your operational priorities.
+I am writing regarding the ${guardedRoleTitle} opening at ${company}. ${alignmentText}
 
 At ${exp0.company || 'my recent organization'}, my core responsibilities included ${cleanFirstBullet || `executing ${primarySkill} workflows and maintaining rigorous standards`}. Throughout my ${yearsExpStr} in the field, I have built a dependable record of delivering verified results, improving process reliability, and collaborating effectively across teams to achieve key organizational milestones.
 
@@ -706,7 +787,7 @@ ${profile.name || 'Candidate'}`;
     tailored_summary: tailoredSummary,
     core_competencies: coreCompetencies,
     categorized_skills: categorizedSkills,
-    tailored_experience: tailoredExperience,
+    tailored_experience: finalExperience,
     cover_letter: coverLetter,
     unmatched_requirements: unmatchedRequirements,
     suggested_skills_to_confirm: suggestedSkillsToConfirm,
@@ -1257,11 +1338,21 @@ Return ONLY valid corrected JSON matching the exact schema. Zero fabrication.`;
     const prevRole = exp.role || candidateProfession;
     const prevComp = exp.company || 'previous organizations';
 
+    const validConfSkills = (Array.isArray(confirmedAdditions) ? confirmedAdditions : [])
+      .map(c => typeof c === 'string' ? c : (c && (c.name || c.skill)))
+      .filter(Boolean)
+      .filter(s => isLegitimateCompetency(s, {}, profile));
+
+    const allSkillsForLetter = [
+      ...(profile.skills || []).slice(0, 3),
+      ...validConfSkills.slice(0, 2)
+    ];
+
     coverLetter = `Dear Hiring Manager,
 
 I am writing to express my strong interest in the ${tailoredRoleTitle} position at ${company}. With my background as a ${candidateProfession} delivering proven results across collaborative environments, I focus on executing high-quality work, solving operational challenges, and collaborating across teams to achieve key organizational goals.
 
-In my recent work at ${prevComp}, I ${b1.charAt(0).toLowerCase() + b1.slice(1)} Additionally, I ${b2.charAt(0).toLowerCase() + b2.slice(1)} My professional competencies in ${(profile.skills || []).slice(0, 4).join(', ') || 'essential domain practices'} map directly to the day-to-day requirements for this role.
+In my recent work at ${prevComp}, I ${b1.charAt(0).toLowerCase() + b1.slice(1)} Additionally, I ${b2.charAt(0).toLowerCase() + b2.slice(1)} My professional competencies in ${allSkillsForLetter.join(', ') || 'essential domain practices'} map directly to the day-to-day requirements for this role.
 
 I would welcome the opportunity to discuss how my background and practical experience align with the goals of ${company}. Thank you for your time and consideration.
 
@@ -1345,6 +1436,10 @@ ${candidateName}`;
         });
       }
     });
+  }
+
+  if (Array.isArray(tailoredExperience) && Array.isArray(confirmedAdditions) && confirmedAdditions.length > 0) {
+    tailoredExperience = enrichExperienceWithConfirmedSkills(tailoredExperience, confirmedAdditions);
   }
 
   // Deterministic local TF-IDF matcher for authentic ATS score
