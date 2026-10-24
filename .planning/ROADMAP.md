@@ -806,15 +806,15 @@ updated: 2026-10-08T17:36:00Z
 ---
 
 ### Phase 75: High-Precision Competency Extraction, Role-Relevant Gap Validation & Non-Skill Elimination
-**Status:** ⏳ In Planning
+**Status:** ✅ Completed
 **Plan:** [75-PLAN.md](.planning/phases/75/75-PLAN.md)
 **Objective:** (1) Stop extracting target role titles as candidate skills. (2) Filter everyday conversational words/verbs (`companies`, `part`, `conversations`, `send`), seniority modifiers (`senior`, `junior`), broad isolated category nouns (`data`), and soft buzzwords (`clear thinking`). (3) Implement semantic competency validator `isLegitimateCompetency` to ensure adjacent and missing gap lists contain only genuine, role-relevant skills.
 
 **Plans:**
-- [ ] [Plan 75.1: Non-Skill & Everyday Noise Elimination in JD Analyzer](.planning/phases/75/75-PLAN.md)
-- [ ] [Plan 75.2: Role-Relevant Competency Validator & Strict Matcher Guard](.planning/phases/75/75-PLAN.md)
-- [ ] [Plan 75.3: UI Presentation & Interactive Confirmation Polish](.planning/phases/75/75-PLAN.md)
-- [ ] [Plan 75.4: Comprehensive Market-Wide Regression & Verification](.planning/phases/75/75-PLAN.md)
+- [x] [Plan 75.1: Non-Skill & Everyday Noise Elimination in JD Analyzer](.planning/phases/75/75-PLAN.md)
+- [x] [Plan 75.2: Role-Relevant Competency Validator & Strict Matcher Guard](.planning/phases/75/75-PLAN.md)
+- [x] [Plan 75.3: UI Presentation & Interactive Confirmation Polish](.planning/phases/75/75-PLAN.md)
+- [x] [Plan 75.4: Comprehensive Market-Wide Regression & Verification](.planning/phases/75/75-PLAN.md)
 ---
 
 
