@@ -1341,5 +1341,225 @@ body {
   color: #0F172A !important;
 }
 
+/* ── Global Surface & Color Overrides for Light Mode ──────────────────── */
+[data-theme="light"] .bg-\[\#1C2026\] {
+  background-color: #F1F5F9 !important;
+  border-color: #E2E8F0 !important;
+  color: #1E232B !important;
+}
+
+[data-theme="light"] .hover\:bg-\[\#252B33\]:hover {
+  background-color: #E2E8F0 !important;
+}
+
+/* ── Light Mode Modal Backdrops ───────────────────────────────────────── */
+[data-theme="light"] #applied-confirm-modal,
+[data-theme="light"] #low-fit-warning-modal,
+[data-theme="light"] #letter-modal,
+[data-theme="light"] #scan-modal {
+  background-color: rgba(15, 23, 42, 0.6) !important;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* ── Light Mode Modal Dialog Cards ────────────────────────────────────── */
+[data-theme="light"] #applied-confirm-modal > div,
+[data-theme="light"] #low-fit-warning-modal > div,
+[data-theme="light"] #letter-modal > div,
+[data-theme="light"] #scan-modal > div {
+  background-color: #FFFFFF !important;
+  border-color: #E2E8F0 !important;
+  color: #0F172A !important;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1) !important;
+}
+
+/* ── Tailored Package Modal (#applied-confirm-modal) Polish ───────────── */
+[data-theme="light"] #applied-confirm-modal .border-b,
+[data-theme="light"] #applied-confirm-modal .border-t {
+  border-color: #E2E8F0 !important;
+}
+
+[data-theme="light"] #pkg-modal-title {
+  color: #0F172A !important;
+}
+
+[data-theme="light"] #pkg-modal-subtitle {
+  color: #64748B !important;
+}
+
+[data-theme="light"] #pkg-modal-close {
+  color: #64748B !important;
+}
+
+[data-theme="light"] #pkg-modal-close:hover {
+  color: #0F172A !important;
+  background-color: #F1F5F9 !important;
+}
+
+/* Segmented Tab Switch Navigation */
+[data-theme="light"] #applied-confirm-modal .bg-\[\#111317\].border-\[\#2B3036\] {
+  background-color: #F1F5F9 !important;
+  border-color: #E2E8F0 !important;
+}
+
+[data-theme="light"] #applied-confirm-modal #pkg-tab-btn-overview.bg-\[\#D9A441\] {
+  background-color: #D97706 !important;
+  color: #FFFFFF !important;
+}
+
+[data-theme="light"] #applied-confirm-modal button.text-\[\#9AA0A6\] {
+  color: #64748B !important;
+}
+
+[data-theme="light"] #applied-confirm-modal button.text-\[\#9AA0A6\]:hover {
+  color: #0F172A !important;
+}
+
+/* Modal Content Cards & Panels */
+[data-theme="light"] #applied-confirm-modal #pkg-modal-resume-chip,
+[data-theme="light"] #applied-confirm-modal #pkg-tab-panel-overview > div,
+[data-theme="light"] #applied-confirm-modal #pkg-tab-panel-boost > div,
+[data-theme="light"] #applied-confirm-modal #pkg-modal-ats-report-card,
+[data-theme="light"] #applied-confirm-modal #pkg-modal-letter,
+[data-theme="light"] #letter-modal #letter-modal-body,
+[data-theme="light"] #low-fit-warning-modal p.bg-\[\#111317\] {
+  background-color: #F8FAFC !important;
+  border-color: #E2E8F0 !important;
+  color: #1E293B !important;
+}
+
+[data-theme="light"] #applied-confirm-modal .text-\[\#E8E6E1\],
+[data-theme="light"] #applied-confirm-modal .text-\[\#CBD5E1\],
+[data-theme="light"] #applied-confirm-modal .text-slate-300,
+[data-theme="light"] #low-fit-warning-modal .text-\[\#E8E6E1\],
+[data-theme="light"] #low-fit-warning-modal .text-\[\#CBD5E1\] {
+  color: #1E293B !important;
+}
+
+[data-theme="light"] #applied-confirm-modal .text-\[\#9AA0A6\],
+[data-theme="light"] #applied-confirm-modal .text-slate-400,
+[data-theme="light"] #low-fit-warning-modal .text-\[\#9AA0A6\] {
+  color: #64748B !important;
+}
+
+/* Inputs, Selects & Buttons */
+[data-theme="light"] #applied-confirm-modal #pkg-modal-format,
+[data-theme="light"] #applied-confirm-modal #pkg-modal-format option {
+  background-color: #FFFFFF !important;
+  color: #0F172A !important;
+  border-color: #CBD5E1 !important;
+}
+
+[data-theme="light"] #applied-confirm-modal #btn-modal-dl-docx,
+[data-theme="light"] #applied-confirm-modal #btn-modal-dl-pdf {
+  background-color: #FFFFFF !important;
+  border-color: #CBD5E1 !important;
+  color: #0F172A !important;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
+}
+
+[data-theme="light"] #applied-confirm-modal #btn-modal-dl-docx:hover,
+[data-theme="light"] #applied-confirm-modal #btn-modal-dl-pdf:hover {
+  background-color: #F1F5F9 !important;
+  border-color: #94A3B8 !important;
+}
+
+[data-theme="light"] #applied-confirm-modal #btn-pkg-not-ready,
+[data-theme="light"] #low-fit-cancel-btn {
+  background-color: #F1F5F9 !important;
+  border-color: #CBD5E1 !important;
+  color: #334155 !important;
+}
+
+[data-theme="light"] #applied-confirm-modal #btn-pkg-not-ready:hover,
+[data-theme="light"] #low-fit-cancel-btn:hover {
+  background-color: #E2E8F0 !important;
+}
+
+[data-theme="light"] #applied-confirm-modal #btn-pkg-submit,
+[data-theme="light"] #low-fit-proceed-btn {
+  background-color: #D97706 !important;
+  color: #FFFFFF !important;
+}
+
+[data-theme="light"] #applied-confirm-modal #btn-pkg-submit:hover,
+[data-theme="light"] #low-fit-proceed-btn:hover {
+  background-color: #B45309 !important;
+}
+
+[data-theme="light"] #applied-confirm-modal .bg-\[\#14161A\] {
+  background-color: #FFFFFF !important;
+  border-color: #E2E8F0 !important;
+}
+
+/* Skill Pills & Chips */
+[data-theme="light"] #applied-confirm-modal #pkg-modal-skills-list > div,
+[data-theme="light"] #applied-confirm-modal #pkg-modal-ats-adjacent-cloud > span {
+  background-color: #F0F9FF !important;
+  border-color: #BAE6FD !important;
+  color: #0369A1 !important;
+}
+
+[data-theme="light"] #applied-confirm-modal #pkg-modal-skills-list button,
+[data-theme="light"] #applied-confirm-modal #pkg-modal-ats-adjacent-cloud button {
+  background-color: #E0F2FE !important;
+  color: #0369A1 !important;
+}
+
+[data-theme="light"] #applied-confirm-modal #pkg-modal-skills-list button:hover,
+[data-theme="light"] #applied-confirm-modal #pkg-modal-ats-adjacent-cloud button:hover {
+  background-color: #BAE6FD !important;
+}
+
+[data-theme="light"] #applied-confirm-modal #pkg-modal-competencies-cloud > span,
+[data-theme="light"] #applied-confirm-modal #pkg-modal-ats-matched-cloud > span {
+  background-color: #ECFDF5 !important;
+  border-color: #A7F3D0 !important;
+  color: #047857 !important;
+}
+
+[data-theme="light"] #applied-confirm-modal #pkg-modal-ats-ceiling-badge {
+  background-color: #ECFDF5 !important;
+  border-color: #A7F3D0 !important;
+  color: #047857 !important;
+}
+
+[data-theme="light"] #applied-confirm-modal #pkg-modal-unmatched-list li {
+  background-color: #FFFBEB !important;
+  border-color: #FDE68A !important;
+  color: #92400E !important;
+}
+
+[data-theme="light"] #applied-confirm-modal #pkg-modal-unmatched-list button {
+  background-color: #FEF3C7 !important;
+  color: #B45309 !important;
+}
+
+[data-theme="light"] #applied-confirm-modal #pkg-modal-unmatched-list button:hover {
+  background-color: #FDE68A !important;
+}
+
+[data-theme="light"] #applied-confirm-modal #pkg-modal-metrics-list li {
+  background-color: #F8FAFC !important;
+  border-color: #E2E8F0 !important;
+}
+
+[data-theme="light"] #applied-confirm-modal #pkg-modal-metrics-list input {
+  background-color: #FFFFFF !important;
+  border-color: #CBD5E1 !important;
+  color: #0F172A !important;
+}
+
+[data-theme="light"] #applied-confirm-modal #btn-modal-copy-letter {
+  background-color: #F1F5F9 !important;
+  border-color: #CBD5E1 !important;
+  color: #0F172A !important;
+}
+
+[data-theme="light"] #applied-confirm-modal #btn-modal-copy-letter:hover {
+  background-color: #E2E8F0 !important;
+}
+
+
 
 
