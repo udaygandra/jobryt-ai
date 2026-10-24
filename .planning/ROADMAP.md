@@ -829,4 +829,17 @@ updated: 2026-10-08T17:36:00Z
 - [x] [Plan 76.4: Full Verification on Real-World Air Canada & Syntrace Postings](.planning/phases/76/76-PLAN.md)
 ---
 
+### Phase 77: Universal Authentic Job Ingestion, Location Skill Immunity & Grounded Competency Integration
+**Status:** ⏳ In Progress
+**Plan:** [77-PLAN.md](.planning/phases/77/77-PLAN.md)
+**Objective:** (1) Fix cross-source scraper URL collision (fence `fetchLinkedInJobDetails` to LinkedIn URLs and add native Canada Job Bank parser). (2) Enforce strict location immunity in `isLegitimateCompetency` and `extractKeyphrases` so cities/locations never become competencies. (3) Enable seamless zero-fabrication integration of confirmed competencies into skills categories, relevant responsibility phrases, and tailored cover letters. (4) Invalidate corrupted cache records and sanitize confirmed additions store.
+
+**Plans:**
+- [ ] [Plan 77.1: Cross-Source Scraper Isolation & Authentic Job Bank Parsing](.planning/phases/77/77-PLAN.md)
+- [ ] [Plan 77.2: Universal Location Immunity & Non-Competency Barrier](.planning/phases/77/77-PLAN.md)
+- [ ] [Plan 77.3: Grounded Zero-Fabrication Competency Integration Engine](.planning/phases/77/77-PLAN.md)
+- [ ] [Plan 77.4: Verification with Real Snappay Job Bank Posting & Full Regression](.planning/phases/77/77-PLAN.md)
+---
+
+
 
