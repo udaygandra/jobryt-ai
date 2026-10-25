@@ -8,6 +8,7 @@ const router = express.Router();
 const path = require('path');
 const fs = require('fs');
 const { getDataDir, readJsonFile } = require('../../scripts/core/common-utils');
+const { inferSubskillCategory, atomizeExperienceBullets } = require('../../scripts/engine/tailor-engine');
 
 const dataDir = getDataDir();
 const profilesDir = path.join(dataDir, 'profiles');
@@ -41,6 +42,14 @@ function getMasterProfile() {
         profileData.country_code = detected;
       }
     } catch (_) {}
+  }
+
+  if (profileData && Array.isArray(profileData.experience)) {
+    profileData.experience.forEach(exp => {
+      if (exp && exp.bullets) {
+        exp.bullets = atomizeExperienceBullets(exp.bullets);
+      }
+    });
   }
 
   return profileData;
@@ -138,10 +147,15 @@ router.post('/confirmed-additions', (req, res) => {
       if (!targetSkill.name) return res.status(400).json({ error: 'Skill name required' });
       const name = String(targetSkill.name).trim();
       const existing = store.confirmed_skills.find(s => (s.name || s).toLowerCase() === name.toLowerCase());
+      const rawCategory = targetSkill.category;
+      const cleanCategory = (!rawCategory || rawCategory === 'Confirmed Additions' || rawCategory === 'Confirmed Competencies')
+        ? inferSubskillCategory(name)
+        : rawCategory;
+
       if (!existing) {
         store.confirmed_skills.push({
           name,
-          category: targetSkill.category || 'Confirmed Additions',
+          category: cleanCategory,
           evidence: targetSkill.evidence || 'User confirmed during tailoring review',
           confirmed_at: now
         });

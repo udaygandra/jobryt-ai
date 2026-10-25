@@ -39,12 +39,52 @@ function normalizeAtsDateRange(datesStr) {
 }
 
 /**
+ * Decomposes multi-sentence paragraph walls into crisp, discrete atomic bullet points.
+ */
+function atomizeExperienceBullets(bullets) {
+  if (!bullets) return [];
+  const rawList = Array.isArray(bullets) ? bullets : [bullets];
+  const atomic = [];
+
+  for (const item of rawList) {
+    if (!item) continue;
+    const text = typeof item === 'object' && item !== null ? (item.text || '') : String(item);
+    const cleanText = text.replace(/^[\s•*·\-–—]+\s*/, '').trim();
+    if (!cleanText) continue;
+
+    if (cleanText.includes('\n')) {
+      const subLines = cleanText.split('\n')
+        .map(l => l.replace(/^[\s•*·\-–—]+\s*/, '').trim())
+        .filter(Boolean);
+      atomic.push(...atomizeExperienceBullets(subLines));
+      continue;
+    }
+
+    if (cleanText.length > 160 && /\.\s+[A-Z]/.test(cleanText)) {
+      const sentenceRe = new RegExp('(?<=[a-z0-9%)]\\.)\\s+(?=[A-Z])', 'g');
+      const sentences = cleanText.split(sentenceRe)
+        .map(s => s.replace(/^[\s•*·\-–—]+\s*/, '').trim())
+        .filter(s => s.length > 15);
+
+      if (sentences.length > 1) {
+        atomic.push(...sentences);
+        continue;
+      }
+    }
+
+    atomic.push(cleanText);
+  }
+
+  return atomic;
+}
+
+/**
  * Parses skill groups from categorizedSkills or fallback flat array
  */
 function parseSkillGroups(input, fallbackSkills = []) {
   if (input && typeof input === 'object' && !Array.isArray(input)) {
     return Object.entries(input)
-      .filter(([_, list]) => Array.isArray(list) && list.length > 0)
+      .filter(([label, list]) => label !== 'Confirmed Additions' && label !== 'Confirmed Competencies' && Array.isArray(list) && list.length > 0)
       .map(([label, list]) => ({
         label,
         skills: list.map(s => String(s).trim()).filter(Boolean)
@@ -186,32 +226,8 @@ async function buildFullDepthResumeDocx({
 
   // 3. CORE COMPETENCIES & SKILLS
   const skillGroups = parseSkillGroups(categorizedSkills, profile.skills || []);
-  if (skillGroups.length > 0 || (Array.isArray(coreCompetencies) && coreCompetencies.length > 0)) {
+  if (skillGroups.length > 0) {
     paragraphs.push(createSectionHeader('Core Competencies & Skills'));
-
-    if (Array.isArray(coreCompetencies) && coreCompetencies.length > 0) {
-      paragraphs.push(
-        new Paragraph({
-          spacing: { before: 40, after: 60 },
-          children: [
-            new TextRun({
-              text: 'Key Focus: ',
-              bold: true,
-              size: 19, // 9.5pt
-              color: '0F172A',
-              font: 'Calibri'
-            }),
-            new TextRun({
-              text: coreCompetencies.join(' • '),
-              size: 18, // 9pt
-              color: '0F172A',
-              bold: true,
-              font: 'Calibri'
-            })
-          ]
-        })
-      );
-    }
 
     skillGroups.forEach(group => {
       paragraphs.push(
@@ -285,7 +301,7 @@ async function buildFullDepthResumeDocx({
       );
 
       // Bullets
-      const bullets = exp.bullets || [];
+      const bullets = atomizeExperienceBullets(exp.bullets || []);
       bullets.forEach(bullet => {
         const rawBullet = typeof bullet === 'object' && bullet !== null ? (bullet.text || '') : String(bullet || '');
         const cleanBullet = rawBullet.replace(/\*\*(.*?)\*\*/g, '$1').trim();

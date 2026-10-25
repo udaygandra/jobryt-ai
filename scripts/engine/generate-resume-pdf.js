@@ -34,6 +34,46 @@ function normalizeAtsDateRange(datesStr) {
 }
 
 /**
+ * Decomposes multi-sentence paragraph walls into crisp, discrete atomic bullet points.
+ */
+function atomizeExperienceBullets(bullets) {
+  if (!bullets) return [];
+  const rawList = Array.isArray(bullets) ? bullets : [bullets];
+  const atomic = [];
+
+  for (const item of rawList) {
+    if (!item) continue;
+    const text = typeof item === 'object' && item !== null ? (item.text || '') : String(item);
+    const cleanText = text.replace(/^[\s•*·\-–—]+\s*/, '').trim();
+    if (!cleanText) continue;
+
+    if (cleanText.includes('\n')) {
+      const subLines = cleanText.split('\n')
+        .map(l => l.replace(/^[\s•*·\-–—]+\s*/, '').trim())
+        .filter(Boolean);
+      atomic.push(...atomizeExperienceBullets(subLines));
+      continue;
+    }
+
+    if (cleanText.length > 160 && /\.\s+[A-Z]/.test(cleanText)) {
+      const sentenceRe = new RegExp('(?<=[a-z0-9%)]\\.)\\s+(?=[A-Z])', 'g');
+      const sentences = cleanText.split(sentenceRe)
+        .map(s => s.replace(/^[\s•*·\-–—]+\s*/, '').trim())
+        .filter(s => s.length > 15);
+
+      if (sentences.length > 1) {
+        atomic.push(...sentences);
+        continue;
+      }
+    }
+
+    atomic.push(cleanText);
+  }
+
+  return atomic;
+}
+
+/**
  * Parses skill groups from categorizedSkills or fallback flat array
  */
 function parseSkillGroups(input, fallbackSkills = []) {
@@ -42,6 +82,7 @@ function parseSkillGroups(input, fallbackSkills = []) {
   const addItems = (label, list) => {
     if (!label || !Array.isArray(list) || list.length === 0) return;
     const cleanLabel = String(label).trim();
+    if (cleanLabel === 'Confirmed Additions' || cleanLabel === 'Confirmed Competencies') return;
     const cleanList = list.map(s => typeof s === 'string' ? s.trim() : (s?.name || String(s))).filter(Boolean);
     if (cleanList.length > 0) {
       groups[cleanLabel] = (groups[cleanLabel] || []).concat(cleanList);
@@ -192,17 +233,6 @@ function renderPdfBuffer({
     // 3. CORE COMPETENCIES & SKILLS
     addSectionHeader('Core Competencies & Skills');
 
-    if (Array.isArray(coreCompetencies) && coreCompetencies.length > 0) {
-      doc.font('Helvetica-Bold')
-         .fontSize(compact ? 8 : 8.5)
-         .fillColor(primaryColor)
-         .text('Key Focus: ', { continued: true })
-         .font('Helvetica')
-         .fillColor(darkColor)
-         .text(coreCompetencies.join(' • '))
-         .moveDown(compact ? 0.15 : 0.2);
-    }
-
     const skillGroups = parseSkillGroups(categorizedSkills || profile.skills_categorized, profile.skills);
 
     for (const [groupLabel, skills] of Object.entries(skillGroups)) {
@@ -249,7 +279,7 @@ function renderPdfBuffer({
 
       doc.moveDown(compact ? 0.1 : 0.15);
 
-      const bullets = exp.bullets || [];
+      const bullets = atomizeExperienceBullets(exp.bullets || []);
       for (const bullet of bullets) {
         const rawBullet = typeof bullet === 'object' && bullet !== null ? (bullet.text || '') : String(bullet || '');
         const cleanBullet = rawBullet.replace(/\*\*(.*?)\*\*/g, '$1').trim();

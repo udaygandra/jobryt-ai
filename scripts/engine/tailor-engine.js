@@ -273,20 +273,8 @@ function reconcileSkillsWithMasterProfile(categorizedSkills = {}, profile = {}, 
 
       let targetCat = ca.category;
       if (!targetCat || targetCat === 'Confirmed Competencies' || targetCat === 'Confirmed Additions') {
-        const sLower = sName.toLowerCase();
-        const availableCats = Object.keys(result);
-        if (/sql|stored proc|database|query|t-sql/i.test(sLower)) {
-          targetCat = availableCats.find(c => /sql|query|database/i.test(c));
-        } else if (/python|r\b|sass|c\+\+|java|script/i.test(sLower)) {
-          targetCat = availableCats.find(c => /programming|software|code/i.test(c));
-        } else if (/warehouse|model|etl|pipeline|govern|policy|schema/i.test(sLower)) {
-          targetCat = availableCats.find(c => /data management|data engineering|architecture/i.test(c));
-        } else if (/bi|dashboard|visual|power bi|tableau|report/i.test(sLower)) {
-          targetCat = availableCats.find(c => /bi|visualization|reporting/i.test(c));
-        }
-        if (!targetCat) {
-          targetCat = availableCats[0] || 'Technical & Domain Competencies';
-        }
+        const availableCats = Object.keys(result).filter(c => c !== 'Confirmed Additions' && c !== 'Confirmed Competencies');
+        targetCat = inferSubskillCategory(sName, availableCats);
       }
 
       if (!result[targetCat]) result[targetCat] = [];
@@ -296,12 +284,108 @@ function reconcileSkillsWithMasterProfile(categorizedSkills = {}, profile = {}, 
     }
   }
 
+  // Guarantee that artificial category names never leak into the output
+  delete result['Confirmed Additions'];
+  delete result['Confirmed Competencies'];
+
   return result;
+}
+
+/**
+ * Universal subskill category classifier:
+ * Dynamically routes any skill into its standard professional domain category,
+ * ensuring no artificial "Confirmed Additions" labels ever appear.
+ */
+function inferSubskillCategory(skillName, availableCategories = []) {
+  if (!skillName || typeof skillName !== 'string') return 'Technical & Domain Competencies';
+  const sLower = skillName.toLowerCase();
+  const validAvail = (Array.isArray(availableCategories) ? availableCategories : [])
+    .filter(c => c !== 'Confirmed Additions' && c !== 'Confirmed Competencies');
+
+  // 1. Spreadsheet, Modeling & Advanced Formulas
+  if (/\b(?:excel|vba|macro|macros|pivot|pivots|xlookup|index|index-match|lookup|vlookup|spreadsheet|sheets|calc|formula|formulas)\b/i.test(sLower)) {
+    return validAvail.find(c => /excel|reporting|analytics/i.test(c)) || 'Excel & Reporting';
+  }
+  // 2. SQL & Databases
+  if (/\b(?:sql|t-sql|stored proc|stored procedures|database|databases|query|queries|postgres|postgresql|mysql|sqlite|oracle|db2)\b/i.test(sLower)) {
+    return validAvail.find(c => /sql|query|database/i.test(c)) || 'SQL & Databases';
+  }
+  // 3. BI, Visualization & Reporting
+  if (/\b(?:power bi|tableau|looker|dax|power query|dashboard|dashboards|visualization|visualizations|kpi|kpis|fabric|synapse|reporting|qlik)\b/i.test(sLower)) {
+    return validAvail.find(c => /bi|visualization|reporting/i.test(c)) || 'BI & Visualization';
+  }
+  // 4. Data Management, Warehousing & Modeling
+  if (/\b(?:warehouse|warehousing|data model|data modeling|star schema|dimensional|etl|elt|pipeline|pipelines|data quality|governance|lakehouse|data lake|data dictionary)\b/i.test(sLower)) {
+    return validAvail.find(c => /data management|data engineering|architecture/i.test(c)) || 'Data Management';
+  }
+  // 5. Business, Merchandising & Financial Planning
+  if (/\b(?:planning|merchandise|merchandising|financial|forecast|forecasting|budget|budgeting|inventory|allocation|variance|p&l|ebitda|accounting|cost)\b/i.test(sLower)) {
+    return validAvail.find(c => /planning|business|finance|analytics/i.test(c)) || 'Business Analysis & Planning';
+  }
+  // 6. Programming & Software Development
+  if (/\b(?:python|pandas|numpy|scipy|matplotlib|seaborn|r\b|c\+\+|java|c#|typescript|javascript|react|node|golang|rust|scala)\b/i.test(sLower)) {
+    return validAvail.find(c => /programming|software|code/i.test(c)) || 'Programming';
+  }
+  // 7. Cloud, Platforms & Infrastructure
+  if (/\b(?:aws|azure|gcp|google cloud|cloud|docker|kubernetes|terraform|linux|devops|snowflake|bigquery)\b/i.test(sLower)) {
+    return validAvail.find(c => /cloud|platform|infrastructure|database/i.test(c)) || 'Databases & Cloud';
+  }
+  // 8. Tools, Collaboration & Methodology
+  if (/\b(?:agile|scrum|jira|confluence|git|github|ci\/cd|office|automate)\b/i.test(sLower)) {
+    return validAvail.find(c => /tools|workflow|collaboration/i.test(c)) || 'Tools & Workflow';
+  }
+
+  return validAvail[0] || 'Technical & Domain Competencies';
+}
+
+/**
+ * Decomposes multi-sentence paragraph walls into crisp, discrete atomic bullet points.
+ * Splits on newlines, bullet symbols, and sentence boundaries (period + space followed by a capital letter / action verb)
+ * while preserving acronyms, decimals, and abbreviations.
+ */
+function atomizeExperienceBullets(bullets) {
+  if (!bullets) return [];
+  const rawList = Array.isArray(bullets) ? bullets : [bullets];
+  const atomic = [];
+
+  for (const item of rawList) {
+    if (!item) continue;
+    const text = typeof item === 'object' && item !== null ? (item.text || '') : String(item);
+    const cleanText = text.replace(/^[\s•*·\-–—]+\s*/, '').trim();
+    if (!cleanText) continue;
+
+    // 1. Split on newlines if present
+    if (cleanText.includes('\n')) {
+      const subLines = cleanText.split('\n')
+        .map(l => l.replace(/^[\s•*·\-–—]+\s*/, '').trim())
+        .filter(Boolean);
+      atomic.push(...atomizeExperienceBullets(subLines));
+      continue;
+    }
+
+    // 2. If it's a long paragraph (> 160 chars) containing multiple action sentences:
+    if (cleanText.length > 160 && /\.\s+[A-Z]/.test(cleanText)) {
+      const sentenceRe = new RegExp('(?<=[a-z0-9%)]\\.)\\s+(?=[A-Z])', 'g');
+      const sentences = cleanText.split(sentenceRe)
+        .map(s => s.replace(/^[\s•*·\-–—]+\s*/, '').trim())
+        .filter(s => s.length > 15);
+
+      if (sentences.length > 1) {
+        atomic.push(...sentences);
+        continue;
+      }
+    }
+
+    atomic.push(cleanText);
+  }
+
+  return atomic;
 }
 
 /**
  * Cleanly integrates verified/confirmed competencies into relevant experience bullets
  * as grounded methodology or tool phrases without fabricating metrics or projects.
+ * Avoids false positive generic collisions (e.g. "Price Variation Index" vs Excel "INDEX").
  */
 function enrichExperienceWithConfirmedSkills(experienceList, confirmedAdditions = []) {
   if (!Array.isArray(experienceList) || experienceList.length === 0 || !Array.isArray(confirmedAdditions) || confirmedAdditions.length === 0) {
@@ -314,33 +398,93 @@ function enrichExperienceWithConfirmedSkills(experienceList, confirmedAdditions 
 
   if (validConfirmed.length === 0) return experienceList;
 
+  // Atomize bullets so each role consists of distinct atomic sentences
   const enriched = experienceList.map(exp => ({
     ...exp,
-    bullets: Array.isArray(exp.bullets)
-      ? exp.bullets.map(b => (typeof b === 'object' && b !== null ? { ...b } : { text: String(b), source_refs: [0] }))
-      : []
+    bullets: atomizeExperienceBullets(exp.bullets || []).map(b =>
+      (typeof b === 'object' && b !== null ? { ...b } : { text: String(b), source_refs: [0] })
+    )
   }));
 
-  const recentExp = enriched[0];
-  if (!recentExp || !Array.isArray(recentExp.bullets) || recentExp.bullets.length === 0) {
-    return enriched;
-  }
+  const escapeRegex = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-  const allBulletText = recentExp.bullets.map(b => (b.text || '').toLowerCase()).join(' ');
-  const unrepresentedSkills = validConfirmed.filter(skill => !allBulletText.includes(skill.toLowerCase()));
+  for (const skill of validConfirmed) {
+    const sLower = skill.toLowerCase();
+    const skillWordRe = new RegExp(`\\b${escapeRegex(skill)}\\b`, 'i');
 
-  if (unrepresentedSkills.length === 0) return enriched;
+    // Check if skill is already authentically present in ANY bullet
+    let alreadyPresent = false;
+    for (const exp of enriched) {
+      for (const b of exp.bullets) {
+        const bText = b.text || '';
+        if (skillWordRe.test(bText)) {
+          // Special guard for "INDEX": "price variation index" is a financial index metric, not Excel INDEX
+          if (sLower === 'index' && !/index-match|index\s+function|index\s+formula|index\s+lookup/i.test(bText)) {
+            continue; // Keep searching/weaving
+          }
+          alreadyPresent = true;
+          break;
+        }
+      }
+      if (alreadyPresent) break;
+    }
 
-  const skillsToIntegrate = unrepresentedSkills.slice(0, 2);
-  let targetBullet = recentExp.bullets.find(b =>
-    /\b(?:sql|queries|data|model|reports|analysis|pipelines|dashboards|workflows)\b/i.test(b.text || '') &&
-    (b.text || '').length < 220
-  ) || recentExp.bullets[0];
+    if (alreadyPresent) continue;
 
-  if (targetBullet && targetBullet.text) {
-    const raw = targetBullet.text.trim().replace(/\.$/, '');
-    const skillPhrase = skillsToIntegrate.join(' and ');
-    targetBullet.text = `${raw}, leveraging ${skillPhrase} to maintain execution consistency.`;
+    // Determine domain affinity keywords to find the most contextually relevant bullet
+    let affinityKeywords = ['analysis', 'data', 'reports', 'models'];
+    if (/index|xlookup|pivot|excel|vba|macro|formula/i.test(sLower)) {
+      affinityKeywords = ['sql', 'excel', 'data preparation', 'extract', 'filter', 'aggregate', 'validate', 'reporting', 'records', 'analysis'];
+    } else if (/power bi|tableau|dax|dashboard|visual/i.test(sLower)) {
+      affinityKeywords = ['dashboard', 'power bi', 'visualization', 'kpi', 'reports', 'visualizations'];
+    } else if (/sql|query|database|stored proc/i.test(sLower)) {
+      affinityKeywords = ['sql', 'query', 'queries', 'table', 'database', 'extract'];
+    } else if (/planning|forecast|budget|inventory|allocation/i.test(sLower)) {
+      affinityKeywords = ['planning', 'forecast', 'kpi', 'demand', 'procurement', 'tracking'];
+    }
+
+    let bestBullet = null;
+    let highestScore = -1;
+
+    for (const exp of enriched) {
+      if (!Array.isArray(exp.bullets) || exp.bullets.length === 0) continue;
+      for (const b of exp.bullets) {
+        const textLower = (b.text || '').toLowerCase();
+        let score = 0;
+        for (const kw of affinityKeywords) {
+          if (textLower.includes(kw)) score += 3;
+        }
+        if (textLower.length > 250) score -= 4; // Prefer moderate length bullets for clean reading
+        if (score > highestScore) {
+          highestScore = score;
+          bestBullet = b;
+        }
+      }
+    }
+
+    if (bestBullet && bestBullet.text) {
+      const raw = bestBullet.text.trim().replace(/\.$/, '');
+      let woven = '';
+
+      if (/index|xlookup|pivot|excel|vba/i.test(sLower)) {
+        const toolLabel = sLower === 'index' ? 'INDEX-MATCH formulas' : skill;
+        if (/sql queries/i.test(raw)) {
+          woven = raw.replace(/(Wrote complex SQL queries[^,]*)/i, `$1 and analytical models leveraging ${toolLabel}`);
+        } else if (/dashboard|reporting/i.test(raw)) {
+          woven = `${raw}, leveraging ${toolLabel} for enhanced analytical precision.`;
+        } else {
+          woven = `${raw}, utilizing ${toolLabel} for structured data modeling and validation.`;
+        }
+      } else if (/dax|power query|fabric|synapse/i.test(sLower)) {
+        woven = `${raw}, incorporating ${skill} to optimize data transformations and calculation logic.`;
+      } else if (/financial planning|inventory management|merchandise planning|allocation/i.test(sLower)) {
+        woven = `${raw}, applying ${skill} principles to ensure rigorous alignment with category targets.`;
+      } else {
+        woven = `${raw}, leveraging ${skill} to enhance workflow efficiency and execution accuracy.`;
+      }
+
+      bestBullet.text = woven.endsWith('.') ? woven : `${woven}.`;
+    }
   }
 
   return enriched;
@@ -497,7 +641,7 @@ function buildIntelligentTailoredExperience(rawExperience = [], jdText = '', tar
   const searchCorpus = `${targetRole} ${jdText}`.toLowerCase();
 
   return rawExperience.map(exp => {
-    const origBullets = Array.isArray(exp.bullets) ? exp.bullets : [];
+    const origBullets = atomizeExperienceBullets(Array.isArray(exp.bullets) ? exp.bullets : []);
     if (origBullets.length === 0) {
       return {
         role: exp.role || 'Role',
@@ -727,7 +871,7 @@ function assembleDeterministicPackage({
     company: exp.company || 'Company',
     location: exp.location || '',
     dates: normalizeAtsDateRange(exp.dates || ''),
-    bullets: (exp.bullets || []).map((b, bIdx) => {
+    bullets: atomizeExperienceBullets(exp.bullets || []).map((b, bIdx) => {
       const text = typeof b === 'object' && b !== null ? (b.text || '') : String(b);
       const cleanText = scrubEmployerNameFromText(text, company);
       return {
@@ -1693,13 +1837,16 @@ module.exports = {
   buildCacheKey,
   computeTfIdfAtsScore,
   reconcileSkillsWithMasterProfile,
+  enrichExperienceWithConfirmedSkills,
   scrubEmployerNameFromText,
   buildIntelligentCategorizedSkills,
   buildIntelligentTailoredExperience,
   sanitizeJobTitle,
   resolveGuardedRoleTitle,
   buildFullDepthResumeDocx,
-  normalizeAtsDateRange
+  normalizeAtsDateRange,
+  atomizeExperienceBullets,
+  inferSubskillCategory
 };
 
 

@@ -26,6 +26,7 @@ const { getDataDir } = require('../core/common-utils');
 const { loadPrompt } = require('../core/prompt-loader');
 const { recordModelCall, recordModelError, getAvailableWaterfallModels, getNextWaterfallModel } = require('./llm-state-manager');
 const { callLLMProvider } = require('./llm-provider');
+const { atomizeExperienceBullets } = require('./tailor-engine');
 const dataDir = getDataDir();
 const profilePath = path.join(dataDir, 'profiles', 'master-profile.json');
 const backupPath = path.join(dataDir, 'profiles', 'master-profile.backup.json');
@@ -606,6 +607,9 @@ function normalizeProfileFields(parsedProfile) {
         bullets = exp.bullets.split('\n').map(b => b.replace(/^[\s•*·\-–—]+\s*/, '').trim()).filter(Boolean);
       }
 
+      // De-aggregate any dense multi-sentence paragraph bullets into discrete atomic bullets
+      bullets = atomizeExperienceBullets(bullets);
+
       // Strip any trailing next-job titles that accidentally got attached to the end of a bullet
       bullets = bullets.map(b => {
         return b.replace(/\.\s+(?:Data Analyst|Senior|Software Engineer|Cloud|Architect|Engineer|Consultant|Developer)\s*(?:[—–-]|at|@).+$/i, '.').trim();
@@ -737,13 +741,16 @@ function normalizeProfileFields(parsedProfile) {
         }
       }
 
+      degree = cleanDocxAndMarkdownArtifacts(degree).replace(/[(\s–—-]+$/, '').trim();
+      institution = cleanDocxAndMarkdownArtifacts(institution).replace(/^[(\s–—-]+/, '').replace(/[)\s–—-]+$/, '').trim();
+
       return {
         degree,
         institution,
         dates,
         year: dates
       };
-    }).filter(e => e.degree || e.institution);
+    }).filter(e => (e.degree && e.institution) || (e.degree && e.dates && e.degree.length > 3));
   } else {
     parsedProfile.education = [];
   }
