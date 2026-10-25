@@ -166,7 +166,11 @@ const ISOLATED_CATEGORY_NOUNS = new Set([
   'area', 'areas', 'level', 'levels', 'aspect', 'aspects', 'standard', 'standards',
   'effort', 'efforts', 'skill', 'skills', 'competency', 'competencies',
   'design', 'language', 'server', 'requisition', 'results', 'result', 'initiative',
-  'initiatives', 'bugs', 'bug', 'infrastructure', 'architecture', 'responsiveness', 'culture', 'finance'
+  'initiatives', 'bugs', 'bug', 'infrastructure', 'architecture', 'responsiveness', 'culture', 'finance',
+  'query', 'queries', 'querying', 'database', 'databases', 'table', 'tables', 'transformation', 'transformations',
+  'development', 'optimization', 'management', 'analysis', 'delivery', 'records', 'care', 'support', 'flow',
+  'unit', 'chain', 'reporting', 'ledger', 'triage', 'treatment', 'coordination', 'workflow', 'drafting', 'inspection',
+  'modeling', 'reconciliation', 'statement', 'statements'
 ]);
 
 const SOFT_BUZZWORDS = new Set([
@@ -768,6 +772,30 @@ function analyzeJobDescription(arg1 = '', arg2 = '') {
   };
 }
 
+const DOMAIN_ACRONYMS = [
+  { short: 'aws', full: 'amazon web services' },
+  { short: 'gcp', full: 'google cloud platform' },
+  { short: 'azure', full: 'microsoft azure' },
+  { short: 'ci/cd', full: 'continuous integration' },
+  { short: 'k8s', full: 'kubernetes' },
+  { short: 'ehr', full: 'electronic health records' },
+  { short: 'emr', full: 'electronic medical records' },
+  { short: 'icu', full: 'intensive care unit' },
+  { short: 'picu', full: 'pediatric intensive care unit' },
+  { short: 'acls', full: 'advanced cardiac life support' },
+  { short: 'bls', full: 'basic life support' },
+  { short: 'gaap', full: 'generally accepted accounting principles' },
+  { short: 'cpa', full: 'certified public accountant' },
+  { short: 'dcf', full: 'discounted cash flow' },
+  { short: 'erp', full: 'enterprise resource planning' },
+  { short: 'crm', full: 'customer relationship management' },
+  { short: 'seo', full: 'search engine optimization' },
+  { short: 'cro', full: 'conversion rate optimization' },
+  { short: 'cad', full: 'computer-aided design' },
+  { short: 'bim', full: 'building information modeling' },
+  { short: 'fea', full: 'finite element analysis' }
+];
+
 module.exports = {
   analyzeJobDescription,
   cleanFormatting,
@@ -782,5 +810,6 @@ module.exports = {
   ISOLATED_CATEGORY_NOUNS,
   SOFT_BUZZWORDS,
   GENERIC_FILLER_TERMS,
-  ACTION_VERBS
+  ACTION_VERBS,
+  DOMAIN_ACRONYMS
 };

@@ -27,7 +27,9 @@ const {
   ACTION_VERBS,
   EVERYDAY_VOCABULARY_NOUNS,
   SENIORITY_MODIFIERS,
-  GENERIC_FILLER_TERMS
+  GENERIC_FILLER_TERMS,
+  ISOLATED_CATEGORY_NOUNS,
+  DOMAIN_ACRONYMS
 } = require('./jd-analyzer');
 
 // Header regex matching start of qualifications/requirements sections
@@ -99,7 +101,11 @@ const REQUIREMENT_STOPWORDS = new Set([
   'tools', 'tool', 'methods', 'methodology', 'requisition', 'results', 'result',
   'initiative', 'initiatives', 'bugs', 'bug', 'language', 'devise', 'expect', 'expectation',
   'design', 'problems', 'problem', 'architecture', 'infrastructure', 'responsiveness', 'culture',
-  'registered', 'register', 'licensure', 'license'
+  'registered', 'register', 'licensure', 'license',
+  'query', 'queries', 'querying', 'database', 'databases', 'table', 'tables', 'transformation', 'transformations',
+  'development', 'optimization', 'management', 'analysis', 'delivery', 'records', 'care', 'support', 'flow',
+  'unit', 'chain', 'reporting', 'ledger', 'triage', 'treatment', 'coordination', 'workflow', 'drafting', 'inspection',
+  'modeling', 'reconciliation', 'statement', 'statements'
 ]);
 
 function stripBoldMarkers(line) {
@@ -189,7 +195,17 @@ function extractSkillCandidatesFromLines(lines, options = {}, profile = {}) {
       }
     }
 
-    // 2. Extract uppercase technical tokens (e.g. Python, AWS, Docker, GraphQL, CI/CD, SQL)
+    // 2. Extract multi-word compound technical/domain phrases (e.g. "Spring Boot", "Intensive Care Unit", "Power Query", "Financial Statement Analysis")
+    const COMPOUND_PHRASE_RE = /\b([A-Z][A-Za-z0-9+#]*(?:\s+[A-Z][A-Za-z0-9+#]*){1,3})\b/g;
+    let cm;
+    while ((cm = COMPOUND_PHRASE_RE.exec(line)) !== null) {
+      const phrase = cm[1].trim();
+      if (phrase.length > 3 && isLegitimateCompetency(phrase, { ...options, targetRole }, profile)) {
+        extracted.add(phrase);
+      }
+    }
+
+    // 3. Extract uppercase technical tokens (e.g. Python, AWS, Docker, GraphQL, CI/CD, SQL)
     let m;
     SKILL_TOKEN_RE.lastIndex = 0;
     while ((m = SKILL_TOKEN_RE.exec(line)) !== null) {
@@ -202,7 +218,19 @@ function extractSkillCandidatesFromLines(lines, options = {}, profile = {}) {
     }
   }
 
-  return Array.from(extracted);
+  // Filter out single-word tokens that are constituents of multi-word competencies
+  // (e.g. if 'Power Query' or 'AWS Glue' or 'SQL Server' is present, suppress isolated 'Query', 'Glue', 'Server')
+  const rawList = Array.from(extracted);
+  const multiWordPhrases = rawList.filter(t => t.includes(' ')).map(t => t.toLowerCase());
+  return rawList.filter(tok => {
+    if (tok.includes(' ')) return true;
+    const lowerTok = tok.toLowerCase();
+    const isSubToken = multiWordPhrases.some(phrase => {
+      const words = phrase.split(/\s+/);
+      return words.includes(lowerTok);
+    });
+    return !isSubToken;
+  });
 }
 
 /**
@@ -218,18 +246,40 @@ function classifyRequirementsIntoBuckets(candidates, profile = {}, options = {})
 
   // Index profile declared skills
   const declaredSkills = new Set();
+  const allDeclaredSkillNames = [];
   const rawSkills = profile.skills || [];
   if (Array.isArray(rawSkills)) {
     for (const s of rawSkills) {
-      if (typeof s === 'string') declaredSkills.add(canonicalStem(s));
-      else if (s && s.name) declaredSkills.add(canonicalStem(s.name));
+      const str = typeof s === 'string' ? s : (s && s.name ? s.name : '');
+      if (str) {
+        declaredSkills.add(canonicalStem(str));
+        allDeclaredSkillNames.push(str.toLowerCase());
+      }
     }
   } else if (typeof rawSkills === 'object') {
     for (const list of Object.values(rawSkills)) {
       if (Array.isArray(list)) {
         for (const s of list) {
-          if (typeof s === 'string') declaredSkills.add(canonicalStem(s));
-          else if (s && s.name) declaredSkills.add(canonicalStem(s.name));
+          const str = typeof s === 'string' ? s : (s && s.name ? s.name : '');
+          if (str) {
+            declaredSkills.add(canonicalStem(str));
+            allDeclaredSkillNames.push(str.toLowerCase());
+          }
+        }
+      }
+    }
+  }
+
+  // Include skills_categorized if available
+  if (Array.isArray(profile.skills_categorized)) {
+    for (const cat of profile.skills_categorized) {
+      const items = cat.items || cat.skills || [];
+      if (Array.isArray(items)) {
+        for (const item of items) {
+          if (typeof item === 'string' && item) {
+            declaredSkills.add(canonicalStem(item));
+            allDeclaredSkillNames.push(item.toLowerCase());
+          }
         }
       }
     }
@@ -239,7 +289,10 @@ function classifyRequirementsIntoBuckets(candidates, profile = {}, options = {})
   const confirmedAdditions = options.confirmedAdditions || profile.confirmed_additions || [];
   for (const ca of confirmedAdditions) {
     const sName = typeof ca === 'string' ? ca : (ca.name || ca.skill || '');
-    if (sName) declaredSkills.add(canonicalStem(sName));
+    if (sName) {
+      declaredSkills.add(canonicalStem(sName));
+      allDeclaredSkillNames.push(sName.toLowerCase());
+    }
   }
 
   // Index experience bullets & project text for evidenced skills
@@ -249,9 +302,50 @@ function classifyRequirementsIntoBuckets(candidates, profile = {}, options = {})
   for (const term of candidates) {
     const stem = canonicalStem(term);
     const termRegex = new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+    const lowerTerm = term.toLowerCase();
 
-    // 1. Is it already declared in skills?
-    if (declaredSkills.has(stem)) {
+    // Check if term is subsumed by an already declared compound competency or acronym
+    const isSubsumedByDeclared = allDeclaredSkillNames.some(ds => {
+      if (ds === lowerTerm) return true;
+      if (canonicalStem(ds) === stem) return true;
+
+      // Word boundary containment: requirement term exists as a distinct word or phrase within declared skill
+      const escapedTerm = lowerTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (new RegExp(`(?:^|[^a-zA-Z0-9])${escapedTerm}(?:$|[^a-zA-Z0-9])`, 'i').test(ds)) {
+        return true;
+      }
+
+      // Reverse check: declared skill is a compound term containing requirement
+      const escapedDs = ds.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (new RegExp(`(?:^|[^a-zA-Z0-9])${escapedDs}(?:$|[^a-zA-Z0-9])`, 'i').test(lowerTerm)) {
+        return true;
+      }
+
+      // All-words containment: e.g. term = "Pediatric Care", declared = "Pediatric Intensive Care Unit"
+      const termWords = lowerTerm.split(/[\s/&,-]+/).filter(w => w.length > 2);
+      if (termWords.length >= 2 && termWords.every(w => new RegExp(`(?:^|[^a-zA-Z0-9])${w}(?:$|[^a-zA-Z0-9])`, 'i').test(ds))) {
+        return true;
+      }
+
+      // Check multi-domain acronyms (AWS, EHR, GAAP, PICU, ICU, etc.)
+      const isAcronymMatch = DOMAIN_ACRONYMS.some(({ short, full }) => {
+        const shortRe = new RegExp(`(?:^|[^a-zA-Z0-9])${short}(?:$|[^a-zA-Z0-9])`, 'i');
+        const fullRe = new RegExp(`(?:^|[^a-zA-Z0-9])${full}(?:$|[^a-zA-Z0-9])`, 'i');
+        const dsHasShort = shortRe.test(ds);
+        const dsHasFull = fullRe.test(ds);
+        const termHasShort = shortRe.test(lowerTerm);
+        const termHasFull = fullRe.test(lowerTerm);
+
+        return (termHasShort && dsHasFull) ||
+               (termHasFull && dsHasShort) ||
+               (termHasShort && dsHasShort) ||
+               (termHasFull && dsHasFull);
+      });
+      return isAcronymMatch;
+    });
+
+    // 1. Is it already declared in skills or subsumed by a compound skill?
+    if (declaredSkills.has(stem) || isSubsumedByDeclared) {
       existing.push({
         term,
         canonical: normalizeTerm(term),

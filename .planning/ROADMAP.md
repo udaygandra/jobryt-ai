@@ -878,16 +878,17 @@ updated: 2026-10-08T17:36:00Z
 ---
 
 ### Phase 81: Generalized Global Competency Extraction, Dynamic Category Clustering, Semantic Subsumption & Multi-Country Education Hygiene
-**Status:** ⏳ In Progress
+**Status:** ✅ Complete
 **Plan:** [81-PLAN.md](.planning/phases/81/81-PLAN.md)
+**Summary:** [81-SUMMARY.md](.planning/phases/81/81-SUMMARY.md)
 **Objective:** (1) Universal Maximal Entity Span Suppression & Noun/Verb Gating: When a multi-word compound tool, entity, or domain competency (e.g. Intensive Care Unit, Financial Statement Analysis, Continuous Integration, Supply Chain Optimization, Spring Boot, AutoCAD Civil 3D) appears in a JD, suppress constituent sub-tokens (Care, Unit, Statement, Integration, Chain, Boot, Engine, Design) from breaking out as standalone skills. Gate isolated English dictionary verbs and structural nouns (query, database, table, transformation, development, optimization, analysis, management, system, records, delivery, care, operations, strategy, design) so they never surface as isolated skill gaps unless qualified in multi-word competencies. (2) Universal Hierarchical & Compound Competency Subsumption: When classifying requirements in `requirement-extractor.js`, verify if a candidate's existing skills or confirmed competencies already subsume or encompass the requirement across diverse professions (Healthcare/Nursing, Finance/Accounting, Cloud/Software, Supply Chain/Operations, Civil/Mechanical Engineering). Subsumed competencies are treated as satisfied, never flagged as gaps or prompted in HITL modals. (3) Dynamic Profile-First Category Clustering & Sibling Merging: Discard hardcoded category mappings. When assigning or confirming skills, resolve them dynamically against the candidate's existing active categories via token/lemma Jaccard similarity and category content affinity. Automatically consolidate sibling categories that share core semantic stems (e.g. Clinical Nursing & Patient Care vs Clinical Care & Inpatient Services, Financial Reporting & Compliance vs Corporate Accounting & Financial Statements, Cloud Infrastructure & DevOps vs Cloud Services & Automation) into a single unified category, eliminating duplicate sibling rows for any resume worldwide. (4) Universal Global Education Punctuation & Affiliation Normalization: Build a deterministic parsing and sanitization pipeline in `resume-to-profile.js` and `local-resume-extractor.js` that cleans international degree and university formats (India, US, UK, Canada, Germany, Singapore, Australia). Apply self-healing validation on profile load and save. (5) Zero-Hardcoding Global Multi-Domain Verification: Validate the pipeline across 5 diverse global personas (Healthcare, Finance, Cloud Engineering, Supply Chain, Civil Design) and international educational credentials to guarantee zero overfitting and universal multi-user scalability.
 
 **Plans:**
-- [ ] [Plan 81.1: Maximal Entity Span Suppression & Universal Noun/Verb Gating](.planning/phases/81/81-PLAN.md)
-- [ ] [Plan 81.2: Generalized Profile-Aware Competency Subsumption](.planning/phases/81/81-PLAN.md)
-- [ ] [Plan 81.3: Dynamic Profile-First Category Clustering & Sibling Reconciler](.planning/phases/81/81-PLAN.md)
-- [ ] [Plan 81.4: Universal Global Education Punctuation & Affiliation Normalization](.planning/phases/81/81-PLAN.md)
-- [ ] [Plan 81.5: Empirical Global Multi-Domain Verification Suite](.planning/phases/81/81-PLAN.md)
+- [x] [Plan 81.1: Maximal Entity Span Suppression & Universal Noun/Verb Gating](.planning/phases/81/81-PLAN.md)
+- [x] [Plan 81.2: Generalized Profile-Aware Competency Subsumption](.planning/phases/81/81-PLAN.md)
+- [x] [Plan 81.3: Dynamic Profile-First Category Clustering & Sibling Reconciler](.planning/phases/81/81-PLAN.md)
+- [x] [Plan 81.4: Universal Global Education Punctuation & Affiliation Normalization](.planning/phases/81/81-PLAN.md)
+- [x] [Plan 81.5: Empirical Global Multi-Domain Verification Suite](.planning/phases/81/81-PLAN.md)
 ---
 
 

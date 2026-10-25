@@ -8,7 +8,8 @@ const router = express.Router();
 const path = require('path');
 const fs = require('fs');
 const { getDataDir, readJsonFile } = require('../../scripts/core/common-utils');
-const { inferSubskillCategory, atomizeExperienceBullets } = require('../../scripts/engine/tailor-engine');
+const { inferSubskillCategory, atomizeExperienceBullets, resolveNearestCategory } = require('../../scripts/engine/tailor-engine');
+const { cleanInstitutionAndDegree } = require('../../scripts/engine/resume-to-profile');
 
 const dataDir = getDataDir();
 const profilesDir = path.join(dataDir, 'profiles');
@@ -48,6 +49,15 @@ function getMasterProfile() {
     profileData.experience.forEach(exp => {
       if (exp && exp.bullets) {
         exp.bullets = atomizeExperienceBullets(exp.bullets);
+      }
+    });
+  }
+
+  if (profileData && Array.isArray(profileData.education)) {
+    profileData.education.forEach(edu => {
+      if (edu && typeof edu === 'object') {
+        if (edu.institution) edu.institution = cleanInstitutionAndDegree(edu.institution);
+        if (edu.degree) edu.degree = cleanInstitutionAndDegree(edu.degree);
       }
     });
   }
@@ -148,9 +158,19 @@ router.post('/confirmed-additions', (req, res) => {
       const name = String(targetSkill.name).trim();
       const existing = store.confirmed_skills.find(s => (s.name || s).toLowerCase() === name.toLowerCase());
       const rawCategory = targetSkill.category;
+      let availableCategories = [];
+      try {
+        const mp = getMasterProfile();
+        if (Array.isArray(mp.skills_categorized)) {
+          availableCategories = mp.skills_categorized.map(c => c.category || c.name).filter(Boolean);
+        } else if (mp.skills && typeof mp.skills === 'object' && !Array.isArray(mp.skills)) {
+          availableCategories = Object.keys(mp.skills);
+        }
+      } catch (_) {}
+
       const cleanCategory = (!rawCategory || rawCategory === 'Confirmed Additions' || rawCategory === 'Confirmed Competencies')
-        ? inferSubskillCategory(name)
-        : rawCategory;
+        ? inferSubskillCategory(name, availableCategories)
+        : resolveNearestCategory(rawCategory, availableCategories);
 
       if (!existing) {
         store.confirmed_skills.push({

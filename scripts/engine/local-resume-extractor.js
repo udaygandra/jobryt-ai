@@ -24,7 +24,7 @@ try {
   mammoth = require('mammoth');
 } catch (_) {}
 
-const { calculateYearsOfExperience, cleanDocxAndMarkdownArtifacts } = require('./resume-to-profile');
+const { calculateYearsOfExperience, cleanDocxAndMarkdownArtifacts, cleanInstitutionAndDegree } = require('./resume-to-profile');
 
 /**
  * Universal text hygiene normalizer:
@@ -949,8 +949,8 @@ function extractResumeLocallyFromText(rawText) {
         curEdu.institution = '';
       }
       educationList.push({
-        degree: curEdu.degree.trim(),
-        institution: curEdu.institution.trim(),
+        degree: cleanInstitutionAndDegree(curEdu.degree),
+        institution: cleanInstitutionAndDegree(curEdu.institution),
         dates: curEdu.dates.trim(),
         year: curEdu.dates.trim()
       });

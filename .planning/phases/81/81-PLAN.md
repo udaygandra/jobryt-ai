@@ -34,16 +34,16 @@ Establish a production-grade, domain-agnostic engine that scales to job seekers 
 ## Tasks
 
 ### Plan 81.1: Maximal Entity Span Suppression & Universal Noun/Verb Gating (`scripts/engine/requirement-extractor.js`, `scripts/engine/term-matcher.js`, `scripts/engine/jd-analyzer.js`)
-- [ ] **Maximal Entity Span Suppression Across All Domains:**
+- [x] **Maximal Entity Span Suppression Across All Domains:**
   - In `extractSkillCandidatesFromLines` (`requirement-extractor.js`), identify multi-word domain and technical entities first.
   - When a multi-word compound candidate (e.g. `Intensive Care Unit`, `Financial Statement Analysis`, `Continuous Integration`, `Supply Chain Optimization`, `Spring Boot`, `Search Engine Optimization`, `AutoCAD Civil 3D`, `Power Query`, `AWS Glue`) is recognized in a line, mark the exact character span of that entity.
   - Suppress any individual constituent tokens that overlap with the multi-word entity's span (e.g., prevent isolated `Care`, `Unit`, `Statement`, `Integration`, `Chain`, `Boot`, `Engine`, `Design`, `Query`, `Glue` from being extracted).
-- [ ] **Domain-Agnostic Structural Noun & Action Verb Gating:**
+- [x] **Domain-Agnostic Structural Noun & Action Verb Gating:**
   - Expand `ISOLATED_CATEGORY_NOUNS` and `REQUIREMENT_STOPWORDS` with generic structural nouns and operational verbs (`query`, `queries`, `database`, `databases`, `table`, `tables`, `transformation`, `transformations`, `development`, `optimization`, `management`, `analysis`, `delivery`, `system`, `systems`, `records`, `operations`, `care`, `strategy`, `design`, `infrastructure`, `support`, `flow`, `unit`, `chain`, `reporting`, `ledger`).
   - Upgrade `isLegitimateCompetency` in `term-matcher.js`: Standalone 1-word occurrences of these grammatical nouns or action verbs return `false` unless part of a verified 2+ word domain competency (e.g. `Critical Care Nursing` is allowed; isolated `Care` is rejected; `Financial Statement Analysis` is allowed; isolated `Statement` is rejected; `System Architecture` is allowed; isolated `System` is rejected).
 
 ### Plan 81.2: Generalized Multi-Industry Competency Subsumption (`scripts/engine/requirement-extractor.js`)
-- [ ] **Universal Hierarchical & Compound Subsumption Engine:**
+- [x] **Universal Hierarchical & Compound Subsumption Engine:**
   - In `classifyRequirementsIntoBuckets`, enhance the subsumption check to handle all professional sectors:
     - **Compound Subsumption:** If `reqTerm` is a sub-phrase or constituent token of an existing skill (with whole-word boundary matching):
       - Healthcare: `Intensive Care` inside `Pediatric Intensive Care Unit (PICU) Nursing` -> satisfied.
@@ -56,10 +56,10 @@ Establish a production-grade, domain-agnostic engine that scales to job seekers 
   - Ensure the HITL tailoring modal and gap analysis never present candidates with requirements already satisfied by broader, compound, or synonymous profile competencies.
 
 ### Plan 81.3: Dynamic Profile-First Category Clustering & Sibling Reconciler (`scripts/engine/tailor-engine.js` & `src/routes/profile.js`)
-- [ ] **Profile-First Category Routing in `src/routes/profile.js` and `tailor-engine.js`:**
+- [x] **Profile-First Category Routing in `src/routes/profile.js` and `tailor-engine.js`:**
   - In `POST /confirmed-additions` (`src/routes/profile.js`), extract existing category names from the candidate's active master profile (`skills_categorized.map(c => c.category)`) and pass them into `inferSubskillCategory(skillName, existingCategories)`.
   - In `inferSubskillCategory`: Calculate semantic token overlap and Jaccard similarity against the candidate's existing category titles and existing category items. If similarity matches an existing category, route the skill into that existing category instead of minting a divergent category name.
-- [ ] **Dynamic Sibling Category Merging in `reconcileSkillsWithMasterProfile`:**
+- [x] **Dynamic Sibling Category Merging in `reconcileSkillsWithMasterProfile`:**
   - Rather than hardcoding category strings, implement dynamic lemma/stem clustering for categories across any domain:
     - Healthcare: `Clinical Nursing & Patient Care` + `Clinical Care & Inpatient Services` -> merges into one unified category.
     - Finance: `Financial Reporting & Compliance` + `Corporate Accounting & Financial Statements` -> merges into one unified category.
@@ -69,7 +69,7 @@ Establish a production-grade, domain-agnostic engine that scales to job seekers 
   - Deduplicate items within categories with case-insensitive and stemmed uniqueness.
 
 ### Plan 81.4: Universal Global Education Punctuation & Affiliation Normalization (`scripts/engine/resume-to-profile.js`, `local-resume-extractor.js`, `data/profiles/`)
-- [ ] **Deterministic Global Education & Institution Normalizer (`cleanInstitutionAndDegree`):**
+- [x] **Deterministic Global Education & Institution Normalizer (`cleanInstitutionAndDegree`):**
   - Implement a universal normalization pipeline in `resume-to-profile.js` and `local-resume-extractor.js`:
     - **Bracket & Parenthesis Hygiene:** Strip errant commas and whitespace right after opening brackets `\(\s*[,;\-\s]+` -> `(` and right before closing brackets `[,;\-\s]+\s*\)` -> `)`. Remove empty brackets `\(\s*\)`.
     - **Errant Pre-Keyword Comma Repair:** When a comma separates a proper name and an institutional designator due to OCR/LLM formatting (`([A-Za-z0-9]+),\s+(Institute|University|College|Academy|Polytechnic|Conservatory|School|Faculty|Hospital|Center)\b`), remove the errant comma (`$1 $2`) while preserving valid geographic commas (`University of Toronto, Toronto, ON`).
@@ -81,12 +81,12 @@ Establish a production-grade, domain-agnostic engine that scales to job seekers 
       - Canada: `University of Toronto (Faculty of Applied Science & Engineering), Toronto, ON`, `McGill University, Montreal, QC`
       - Germany/Europe: `Technical University of Munich (TUM), Munich, Germany`, `ETH Zurich, Zurich, Switzerland`
       - Asia-Pacific/Australia: `National University of Singapore (NUS), Singapore`, `University of Melbourne, Melbourne, Australia`
-- [ ] **Automated Self-Healing on Profile Hydration:**
+- [x] **Automated Self-Healing on Profile Hydration:**
   - Automatically run `cleanInstitutionAndDegree` whenever profiles are loaded or saved in `profile.js` and `tailor-engine.js`, self-healing any legacy formatting artifacts.
   - Sanitize active `master-profile.json` education and prune any rogue single-word sub-tokens from `confirmed-additions.json`.
 
 ### Plan 81.5: Empirical Multi-Domain & Multi-Country Verification Suite (`tests/test-phase81-global-hygiene-and-subsumption.test.js`)
-- [ ] **Comprehensive Multi-Domain & Multi-Country Verification:**
+- [x] **Comprehensive Multi-Domain & Multi-Country Verification:**
   - **Persona 1: Healthcare / Clinical Nurse:**
     - JD requirements: `Intensive Care Unit (ICU)`, `Electronic Health Records (EHR)`, `Patient Triage & Care Delivery`.
     - Compound suppression: `Intensive Care Unit` extracted as unit; isolated `Care` and `Unit` 100% suppressed.

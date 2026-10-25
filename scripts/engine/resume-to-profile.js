@@ -87,6 +87,41 @@ function cleanDocxAndMarkdownArtifacts(str) {
     .trim();
 }
 
+/**
+ * Universal global educational institution and credential normalizer:
+ * Sanitizes OCR and parsing artifacts (errant pre-keyword commas, broken parenthesis punctuation,
+ * trailing delimiters) across international degree and collegiate affiliations worldwide.
+ */
+function cleanInstitutionAndDegree(str) {
+  if (!str || typeof str !== 'string') return '';
+  let cleaned = cleanDocxAndMarkdownArtifacts(str)
+    // 1. Clean balanced/internal parentheses: strip commas/semicolons/dashes right after ( and right before )
+    .replace(/\(\s*[,;–\-—]+\s*/g, '(')
+    .replace(/\s*[,;–\-—]+\s*\)/g, ')')
+    // 2. Remove empty parentheses e.g. "()" or "( )"
+    .replace(/\(\s*\)/g, '')
+    // 3. Fix OCR/LLM errant comma right before institutional keywords across all languages/countries:
+    // e.g. "Kakatiya, Institute" -> "Kakatiya Institute", "Imperial, College" -> "Imperial College", "Technical, University" -> "Technical University"
+    .replace(/\b([A-Za-z0-9&]+),\s+(Institute|University|College|Academy|Polytechnic|Conservatory|School|Faculty|Hospital|Center)\b/gi, '$1 $2')
+    // 4. Collapse double or multiple commas/whitespace
+    .replace(/,\s*,+/g, ', ')
+    .replace(/,\s*\(/g, ' (')
+    // 5. Strip leading/trailing delimiters, periods, dashes, commas, open brackets
+    .replace(/^[\s,;–\-—(]+/, '')
+    .replace(/[\s,;–\-—.)]+$/, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+  // If there's an unclosed opening paren like "Bachelor of Technology (", close it or clean it
+  const openCount = (cleaned.match(/\(/g) || []).length;
+  const closeCount = (cleaned.match(/\)/g) || []).length;
+  if (openCount > closeCount) {
+    cleaned = cleaned.replace(/\s*\([^)]*$/, '').trim();
+  }
+
+  return cleaned;
+}
+
 const MONTH_MAP = {
   jan: 1, january: 1,
   feb: 2, february: 2,
@@ -741,8 +776,8 @@ function normalizeProfileFields(parsedProfile) {
         }
       }
 
-      degree = cleanDocxAndMarkdownArtifacts(degree).replace(/[(\s–—-]+$/, '').trim();
-      institution = cleanDocxAndMarkdownArtifacts(institution).replace(/^[(\s–—-]+/, '').replace(/[)\s–—-]+$/, '').trim();
+      degree = cleanInstitutionAndDegree(degree);
+      institution = cleanInstitutionAndDegree(institution);
 
       return {
         degree,
@@ -1154,5 +1189,6 @@ module.exports = {
   filterSkillsByPrimaryProfession,
   extractProfessionKeywords,
   isSkillRelevant,
-  extractDocxText
+  extractDocxText,
+  cleanInstitutionAndDegree
 };
