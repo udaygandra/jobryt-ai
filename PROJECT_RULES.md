@@ -20,6 +20,17 @@
 
 ---
 
+## Global Multi-Country & Multi-Domain Invariant (20+ Countries)
+
+> **MANDATORY INVARIANT FOR ALL AGENTS, PLANS, & CODE GENERATION:**
+> JobRyt AI is built to serve candidates across **20+ countries** worldwide and across **all industries & professions** (Healthcare, Finance, Engineering, Cloud, Operations, Sales/Marketing, Legal, Education).
+>
+> 1. **Zero Local Hardcoding:** Never hardcode defaults to a single city, country, or timezone (e.g., no hardcoding Toronto, New York, or Bangalore). Inferences must be derived dynamically from candidate settings or system environment.
+> 2. **No Narrow/Bespoke Regexes or Word Lists:** Never hardcode single school names, candidate names, or 1-off category mappings. All parsing, extraction, category clustering, and subsumption must be root-cause, algorithmic, and universally scalable.
+> 3. **Universal Multi-Domain Verification:** Plans and tests must represent diverse cross-industry personas (Healthcare, Finance, Cloud Engineering, Supply Chain, Civil Design) and international credentials rather than a single job family.
+
+---
+
 ## Proof Requirements
 
 Every change requires verification evidence:
