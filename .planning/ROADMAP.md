@@ -865,4 +865,16 @@ updated: 2026-10-08T17:36:00Z
 - [x] [Plan 79.4: 20+ Diverse Jobs Matrix & CareerOps Intelligence Regression Suite](.planning/phases/79/79-PLAN.md)
 ---
 
+### Phase 80: Tailored Resume Format Polish, Atomic Bullet Segmentation, Responsibility Competency Weaving & Clean Skill Categorization
+**Status:** ⏳ In Progress
+**Plan:** [80-PLAN.md](.planning/phases/80/80-PLAN.md)
+**Objective:** (1) Atomic Bullet Normalization & Segmentation: Eliminate single-bullet paragraph walls in Professional Experience by decomposing dense multi-sentence text into crisp, high-impact individual bullet points (3-6 per role) starting with strong action verbs. (2) Context-Aware Responsibility Competency Weaving: When a candidate confirms a competency via the tailoring modal (e.g. INDEX, DAX, Power Query, Financial Planning), intelligently and naturally integrate it into the semantically best-fitting experience responsibility bullet (e.g. modeling, reporting, querying, or planning) without fabricating metrics. (3) Elimination of "Key Focus:" and "Confirmed Additions:": Completely eradicate artificial labels "Key Focus:" and "Confirmed Additions:" / "Confirmed Competencies" from PDF, DOCX, and preview outputs, dynamically routing all confirmed and unmapped skills into their appropriate professional subskill categories (Excel & Reporting, BI & Visualization, SQL & Databases, etc.). (4) Universal Multi-Role & Multi-Market Parity: Ensure all segmentation, routing, and styling rules operate reliably across all job types with 100% Truth-Lock compliance.
+
+**Plans:**
+- [ ] [Plan 80.1: Atomic Bullet Segmentation & Paragraph Normalization](.planning/phases/80/80-PLAN.md)
+- [ ] [Plan 80.2: Universal Subskill Classification & Elimination of "Key Focus:" / "Confirmed Additions:"](.planning/phases/80/80-PLAN.md)
+- [ ] [Plan 80.3: Context-Aware Responsibility Competency Integration & Multi-Domain Parity Verification](.planning/phases/80/80-PLAN.md)
+---
+
+
 
