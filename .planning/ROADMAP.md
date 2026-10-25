@@ -841,14 +841,13 @@ updated: 2026-10-08T17:36:00Z
 - [x] [Plan 77.4: Verification with Real Snappay Job Bank Posting & Full Regression](.planning/phases/77/77-PLAN.md)
 ---
 
-### Phase 78: CareerOps Intelligence Integration: Work-Auth Gating, Ghost Job Telemetry & Targeted Outreach Generator
+### Phase 78: Full-Depth JD Ingestion, Target-Role-Aligned Requirement Extraction & Human-in-the-Loop Confirmation
 **Status:** ⏳ In Progress
 **Plan:** [78-PLAN.md](.planning/phases/78/78-PLAN.md)
-**Objective:** Integrate standout candidate-first capabilities from career-ops-hq/career-ops: (1) Work-Authorization & Citizenship Restriction detector flagging non-sponsorship/clearance barriers before candidates apply. (2) Ghost Job & Stale Repost diagnostic identifying evergreen/reposted listings. (3) 3-Tier Targeted Outreach Message Drafter producing <=300 character LinkedIn connection requests tuned to Hiring Managers, Recruiters, and Team Peers, plus formal Application Email drafter. (4) UI badges and Outreach tab in the Tailoring Modal.
+**Objective:** (1) Implement full-depth JD fetching via public ATS APIs (Workday, Greenhouse, Lever, Ashby, Workable, SmartRecruiters) and Schema.org JSON-LD to eliminate truncated 2-sentence teaser snippets. (2) Replace noisy n-grams with target-role-aligned requirement extraction (`existing`, `supportedByResume`, `hardGap`), discarding conversational filler. (3) Upgrade the Tailoring Modal to provide a clean Human-in-the-Loop confirmation UI with 1-click addition of experience-evidenced skills, preserving JobRyt's zero-fabrication Truth-Lock validator.
 
 **Plans:**
-- [ ] [Plan 78.1: Work-Authorization & Citizenship Restriction Detector](.planning/phases/78/78-PLAN.md)
-- [ ] [Plan 78.2: Ghost Job & Stagnant Repost Telemetry](.planning/phases/78/78-PLAN.md)
-- [ ] [Plan 78.3: 3-Tier Targeted Outreach Message Drafter](.planning/phases/78/78-PLAN.md)
-- [ ] [Plan 78.4: UI Badges, Outreach Panel & Market-Wide Verification](.planning/phases/78/78-PLAN.md)
+- [ ] [Plan 78.1: Full-Depth Universal JD Fetcher](.planning/phases/78/78-PLAN.md)
+- [ ] [Plan 78.2: Target-Role-Aligned Requirement Extractor](.planning/phases/78/78-PLAN.md)
+- [ ] [Plan 78.3: Clean Human-in-the-Loop Confirmation UI & Zero-Fabrication Grounding](.planning/phases/78/78-PLAN.md)
 ---

@@ -1,72 +1,52 @@
-# Phase 78: CareerOps Intelligence & Next-Gen Tailoring Architecture
+# Phase 78: Full-Depth JD Ingestion, Target-Role-Aligned Requirement Extraction & Human-in-the-Loop Confirmation
 
-## Overview & Reverse-Engineered Methodology
-Through reverse-engineering of `career-ops-hq/career-ops` and utilizing REA methodologies, this phase upgrades JobRyt AI's tailoring engine, cover letter generation, and candidate screening from basic keyword insertion to a structured, 4-pillar intelligence system:
-
-1. **3-Way Skill Classification (`existing` / `supportedByResume` / `gap`)**:
-   - Instead of a binary match/missing list, classify requirements into:
-     - `existing`: Directly declared in the candidate's skills.
-     - `supportedByResume`: Mentioned or proven in experience bullets but missing from skills list (safe to promote with 1 click into skills or highlighted keywords).
-     - `gap`: Completely absent from candidate history (requires honest handling, confirmation, or interview preparation).
-2. **Interactive 4-Angle Cover Letter Engine**:
-   - Replaces generic cover letter templates with CareerOps's structured framework:
-     - **The Hook / Company Angle**: Company mission & current challenges mined from the JD.
-     - **Problems I Will Solve**: Pairs 2-3 verified candidate achievements with the JD's specific stated problems.
-     - **Gap Resolution**: Honestly positions notice periods, relocation/work-authorization, or domain transitions without hallucinating unearned credentials.
-     - **Call to Action**: High-confidence closing.
-   - Outputs matching styled PDF, Word (.docx), and plain text.
-3. **Pre-Flight Knock-Out & Work-Auth Scanner**:
-   - Detects disqualifiers before tailoring: citizenship restrictions, no-sponsorship clauses, mandatory security clearances, strict degree floors, and fixed-term contract disclosures.
-4. **Canonical Title-Drift Guard**:
-   - Ensures job titles for previous positions remain 100% locked to the candidate's verified profile and never inflate during tailoring, while allowing the resume headline/target role to adapt.
-5. **Targeted Outreach Generator (`contacto`)**:
-   - Generates ≤300 character LinkedIn connection requests tailored to Hiring Managers, Recruiters, and Team Peers, plus formal Application Email drafts.
+## Context & Objectives
+1. **The Truncated JD Problem**: Job board scans (aggregators, RSS, scrapers) often return only a 2-3 sentence teaser snippet (e.g. 200–300 characters). Because previous logic treated anything over 250 characters as "complete", the tailoring engine only had a generic fragment (e.g. *"Join our team in Toronto. We are looking for a Data Analyst to provide advice and assist users"*), causing the AI to extract vague conversational non-skills like `"provide advice"` and `"assist users"`.
+   - **Solution from CareerOps**: Implement full-depth JD fetching via public ATS APIs (Workday CXS, Greenhouse, Lever, Ashby, Workable, SmartRecruiters), Schema.org / JSON-LD `<script type="application/ld+json">` `JobPosting` extraction for company career portals, and clean DOM fallback with HTML entity decoding and bullet normalization.
+2. **The Vague Gap List Problem**: The confirmation list shown to candidates in the modal is currently noisy, unstructured n-grams that do not reflect the specific role or the candidate's target role preference.
+   - **Solution from CareerOps (`jd-skill-gap.mjs`)**: Isolate extraction strictly to authentic requirement sections (`Qualifications`, `Requirements`, `What you'll bring`, `Must-have`). Filter and score against the candidate's `target_titles` and domain preference. Classify requirements into three distinct, meaningful buckets:
+     - `existing`: Already in the candidate's skills list.
+     - `supportedByResume`: Demonstrated in the candidate's experience prose (1-click promotion).
+     - `hardGap`: Truly missing technical/domain qualifications.
+3. **Zero Fabrication & Human Approval**:
+   - JobRyt AI's existing Truth-Lock validator, 2-page PDF/DOCX dual-engine, and in-memory caching are **already better** than CareerOps and will be strictly preserved.
+   - Overhaul the modal confirmation prompt to present clean, role-specific tools with clear candidate approval before any skill or responsibility bullet is integrated.
 
 ---
 
 ## Execution Plans
 
-### Plan 78.1: 3-Way Requirement Classifier & Title-Drift Guard (`scripts/engine/jd-skill-gap.js` & `scripts/engine/title-guard.js`)
-- [ ] Implement `classifyJdSkills(jdRequirements, candidateProfile)`:
-  - Classify each JD requirement into:
-    - `existing`: Present in candidate's skills taxonomy.
-    - `supportedByResume`: Present in experience bullets / projects / certifications, enabling 1-click promotion to tailored skills.
-    - `gap`: Truly unmentioned in candidate's background.
-- [ ] Implement `assertCanonicalTitles(tailoredExperience, profileExperience)`:
-  - Verify that each historical position's company and title match the master profile verbatim.
-  - Flag any accidental title inflation (e.g. "Data Analyst" silently mutating to "Lead Systems Architect") while permitting headline adaptation.
+### Plan 78.1: Full-Depth Universal JD Fetcher (`scripts/engine/jd-fetcher.js`)
+- [ ] Implement `fetchFullJobDescription(jobUrl, existingSnippet)`:
+  - If `existingSnippet` is already full-depth (>= 500 characters and contains requirements structure), reuse it.
+  - Detect and call public ATS endpoints directly with zero browser overhead:
+    - Workday: `/wday/cxs/{tenant}/{site}/job/{path}` JSON extraction.
+    - Greenhouse: `boards-api.greenhouse.io/v1/boards/{board}/jobs/{id}`.
+    - Lever: `api.lever.co/v0/postings/{company}/{id}`.
+    - Ashby: `api.ashbyhq.com/posting-api/job-board/{board}/job/{id}`.
+    - Workable & SmartRecruiters public posting endpoints.
+  - For standard corporate portals: Fetch HTML and extract Schema.org JSON-LD (`<script type="application/ld+json">` `JobPosting.description`).
+  - Clean HTML fallback: double-decode entities, strip nav/headers/footers, preserve `<li>` bullets and paragraph breaks.
+- [ ] Integrate into `src/routes/jobs.js` (`enrichJobRecord`) and pipeline evaluation so every tailored job has the complete, authentic description.
 
-### Plan 78.2: Pre-Flight Knock-Out & Work-Auth Scanner (`scripts/engine/knockout-scanner.js`)
-- [ ] Implement `scanKnockoutCriteria(jdText, candidateProfile)`:
-  - Detect work-authorization restrictions:
-    - Citizenship demands (`must be a Canadian citizen / US citizen`, `citizenship or permanent residency required`).
-    - Security clearance requirements (`Secret`, `Top Secret`, `active clearance required`).
-    - Visa non-sponsorship (`no visa sponsorship available`, `unable to sponsor work visas`, `not eligible for sponsorship`).
-    - Contract restrictions (`W2 only`, `no C2C`).
-    - Fixed-term contract disclosures (`6-month contract`, `18-month term`, `temporary assignment`).
-- [ ] Return risk telemetry and knock-out warnings to pipeline and UI.
+### Plan 78.2: Target-Role-Aligned Requirement Extractor (`scripts/engine/requirement-extractor.js`)
+- [ ] Implement `extractRoleRequirements(jdText, profile, options)`:
+  - Isolate text to explicit requirement sections using `REQUIREMENT_HEADER_RE` (`Requirements`, `Qualifications`, `What You Bring`, `Must-Have`, `Who You Are`).
+  - Extract bullet-level requirements rather than sliding n-grams across marketing text.
+  - Role-relevance scoring: Filter extracted competencies against candidate's `target_titles`, `profession`, and target role preference. Discard generic filler (`provide advice`, `assist users`, `touch things`).
+  - Classify each requirement into 3 buckets:
+    - `existing`: Already declared in `profile.skills`.
+    - `supportedByResume`: Mentioned in experience bullets, projects, or certs (safe for 1-click addition).
+    - `hardGap`: Specific technical tool or domain qualification not present in candidate background.
+- [ ] Connect with `scripts/engine/term-matcher.js` and `scripts/engine/jd-analyzer.js`.
 
-### Plan 78.3: 4-Angle Cover Letter Generator & Document Styling (`scripts/engine/cover-letter-engine.js`)
-- [ ] Re-engineer cover letter drafting with the 4-Angle Architecture:
-  - **Angle 1 (Company & Problem Hook)**: Extracts company mission and operational priorities from the JD.
-  - **Angle 2 (Value & Problem Solution)**: Maps candidate's verified achievements to the JD's specific operational needs.
-  - **Angle 3 (Context & Transition)**: Integrates notice period, work authorization readiness, and confirmed competencies without fabrication.
-  - **Angle 4 (Closing)**: Professional, confident call to action.
-- [ ] Support styling parity with resume:
-  - Export clean plain text, styled HTML, and PDF/DOCX formats matching candidate's chosen resume typography and header branding.
-
-### Plan 78.4: Targeted Outreach Drafter & UI Integration (`scripts/engine/outreach-generator.js` & `public/app.js`)
-- [ ] Implement `generateOutreachMessages(jobRecord, profile)`:
-  - **Hiring Manager Note (≤300 chars)**: Problem hook + candidate quantified proof + conversational inquiry.
-  - **Recruiter Note (≤300 chars)**: Exact match criteria + core credentials + CV offer.
-  - **Peer / Referral Note (≤300 chars)**: Shared engineering craft/methodology connection.
-  - **Direct Email Draft**: Formatted Subject line, 3-paragraph pitch, and attachment checklist.
-- [ ] UI Updates:
-  - Add Work-Auth status pill (`🟢 Open`, `🟡 Clearance Required`, or `🔴 Citizens Only / No Sponsorship`) to job cards.
-  - In Tailor Modal, add an **Outreach & Networking** tab with 1-click copy for LinkedIn notes and emails with character counts.
-  - In Tailor Modal, add a **Supported Skills** section showing competencies found in resume prose ready for 1-click promotion.
-- [ ] Create automated test suite `tests/test-careerops-intelligence.test.js`:
-  - Test 3-way skill gap classification.
-  - Test title drift detection.
-  - Test knock-out criteria detection across global postings.
-  - Test 4-angle cover letter generation and ≤300 char LinkedIn outreach constraints.
+### Plan 78.3: Clean Human-in-the-Loop Confirmation UI & Zero-Fabrication Grounding
+- [ ] Update Tailoring Modal in `public/js/opportunities.js` & `public/index.html`:
+  - Replace the vague missing list with two clear, actionable panels:
+    - **"Evidenced in Your Experience" (`supportedByResume`)**: Displays skills demonstrated in work history with 1-click "Add to Skills" buttons.
+    - **"Role Gaps to Confirm" (`hardGap`)**: Displays specific required tools/technologies with checkbox confirmation to confirm candidate competency.
+  - Zero-Fabrication Invariant: Unconfirmed gaps are never injected into resume experience bullets. Confirmed skills are routed cleanly to canonical categories and grounded with zero invented metrics.
+- [ ] Verify test suite:
+  - Real-world test on Air Canada, Syntrace, Snappay, and 10 cross-domain personas.
+  - Assert 0 conversational noise (`provide advice`, `assist users` 100% eliminated).
+  - Assert full JD retrieval and clean 3-bucket classification.
