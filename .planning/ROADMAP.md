@@ -841,5 +841,14 @@ updated: 2026-10-08T17:36:00Z
 - [x] [Plan 77.4: Verification with Real Snappay Job Bank Posting & Full Regression](.planning/phases/77/77-PLAN.md)
 ---
 
+### Phase 78: CareerOps Intelligence Integration: Work-Auth Gating, Ghost Job Telemetry & Targeted Outreach Generator
+**Status:** ⏳ In Progress
+**Plan:** [78-PLAN.md](.planning/phases/78/78-PLAN.md)
+**Objective:** Integrate standout candidate-first capabilities from career-ops-hq/career-ops: (1) Work-Authorization & Citizenship Restriction detector flagging non-sponsorship/clearance barriers before candidates apply. (2) Ghost Job & Stale Repost diagnostic identifying evergreen/reposted listings. (3) 3-Tier Targeted Outreach Message Drafter producing <=300 character LinkedIn connection requests tuned to Hiring Managers, Recruiters, and Team Peers, plus formal Application Email drafter. (4) UI badges and Outreach tab in the Tailoring Modal.
 
-
+**Plans:**
+- [ ] [Plan 78.1: Work-Authorization & Citizenship Restriction Detector](.planning/phases/78/78-PLAN.md)
+- [ ] [Plan 78.2: Ghost Job & Stagnant Repost Telemetry](.planning/phases/78/78-PLAN.md)
+- [ ] [Plan 78.3: 3-Tier Targeted Outreach Message Drafter](.planning/phases/78/78-PLAN.md)
+- [ ] [Plan 78.4: UI Badges, Outreach Panel & Market-Wide Verification](.planning/phases/78/78-PLAN.md)
+---
