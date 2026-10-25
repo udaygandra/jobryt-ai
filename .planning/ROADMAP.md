@@ -891,5 +891,18 @@ updated: 2026-10-08T17:36:00Z
 - [x] [Plan 81.5: Empirical Global Multi-Domain Verification Suite](.planning/phases/81/81-PLAN.md)
 ---
 
+### Phase 82: Production-Grade Linguistic NLP Skill Extraction, Boilerplate Shielding, Contextual Competency Weaving & Autonomous Tailoring Validation
+**Status:** ⏳ Ready to Execute
+**Plan:** [82-PLAN.md](.planning/phases/82/82-PLAN.md)
+**Objective:** (1) Production-Grade Linguistic POS Skill Gating: Integrate the lightweight, local, zero-network NLP library `compromise` to accurately tag parts of speech. Automatically eliminate single-word adverbs (Technically), standalone adjectives (Effective), bare gerunds/verbs (Planning, Buying), conjunction fragments (Buying and, or 1 - 2 years), and numeric ranges (3-4) from ever being prompted as skill gaps or added to resume skills. (2) Universal Boilerplate, HR, EEO & AI-Disclosure Section Shielding: Isolate and exclude modern JD disclosure blocks (AI Use, Accommodations, Salary Transparency, Company Awards, EEO statements) from ATS scoring and gap analysis so non-requirement boilerplate never degrades ATS scores or populates gap lists. Enable extraction of authentic technical tools from Responsibilities (API, SFTP, SQL, Datorama, DoubleClick). (3) Context-Aware Competency Weaving & Profile Sanitization: Eradicate the rigid canned suffix `, leveraging ${skill} to enhance workflow efficiency and execution accuracy.`, replacing it with varied, domain-grounded natural integration. Purge corrupted noise words from profile stores. (4) Autonomous Browser Validation Across Jobs: Deploy browser subagent to test the real application at `http://localhost:3000`, clicking "Apply & Tailor PDF" on Starcom Canada and pending jobs, verifying pristine modal presentation, genuine skills, natural bullet syntax, and high ATS scores.
+
+**Plans:**
+- [ ] [Plan 82.1: Production-Grade Linguistic NLP Skill Gating via `compromise`](.planning/phases/82/82-PLAN.md)
+- [ ] [Plan 82.2: Modern Boilerplate, HR, EEO & AI-Disclosure Section Shielding](.planning/phases/82/82-PLAN.md)
+- [ ] [Plan 82.3: Context-Aware Competency Weaving & Clean Profile Routing](.planning/phases/82/82-PLAN.md)
+- [ ] [Plan 82.4: End-to-End Autonomous Browser Validation Across Jobs](.planning/phases/82/82-PLAN.md)
+---
+
+
 
 
