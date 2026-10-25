@@ -2059,21 +2059,39 @@ function showApplicationPrompt(appliedJob, opts = {}) {
   const tabGapBadge = document.getElementById('pkg-modal-tab-gap-badge');
 
   const modalTargetRole = (appliedJob && (appliedJob.target_role || (appliedJob.job_brief && (appliedJob.job_brief.cleanTitle || appliedJob.job_brief.title)) || appliedJob.title)) || '';
-  const rawUnmatched = Array.isArray(appliedJob.unmatched_requirements) ? appliedJob.unmatched_requirements : [];
-  const unmatched = rawUnmatched.map(item => extractCleanSkillString(item, modalTargetRole)).filter(Boolean);
+  const unmatchedCountEl = document.getElementById('pkg-modal-unmatched-count');
 
-  // Single Source of Truth: ensure skillsConfirm mirrors atsReport.adjacent or suggested_skills_to_confirm
-  const rawSkillsConfirm = Array.isArray(appliedJob.suggested_skills_to_confirm) && appliedJob.suggested_skills_to_confirm.length > 0
-    ? appliedJob.suggested_skills_to_confirm
-    : (atsReport && Array.isArray(atsReport.adjacent) ? atsReport.adjacent : []);
-  const skillsConfirm = rawSkillsConfirm.map(item => extractCleanSkillString(item, modalTargetRole)).filter(Boolean);
+  // 1. Evidenced in Your Experience (supportedByResume)
+  const rawSupported = Array.isArray(appliedJob.supported_by_resume) && appliedJob.supported_by_resume.length > 0
+    ? appliedJob.supported_by_resume
+    : (Array.isArray(appliedJob.suggested_skills_to_confirm) ? appliedJob.suggested_skills_to_confirm : []);
+
+  const supportedItems = rawSupported.map(item => {
+    if (typeof item === 'object' && item !== null) {
+      const term = extractCleanSkillString(item.term || item.canonical || item.name, modalTargetRole);
+      return term ? { term, evidence: item.evidence } : null;
+    }
+    const term = extractCleanSkillString(item, modalTargetRole);
+    return term ? { term, evidence: null } : null;
+  }).filter(Boolean);
+
+  // 2. Role Gaps to Confirm (hardGap)
+  const rawHardGaps = Array.isArray(appliedJob.hard_gaps) && appliedJob.hard_gaps.length > 0
+    ? appliedJob.hard_gaps
+    : (Array.isArray(appliedJob.unmatched_requirements) ? appliedJob.unmatched_requirements : []);
+
+  const hardGapItems = rawHardGaps.map(item => {
+    if (typeof item === 'object' && item !== null) {
+      return extractCleanSkillString(item.term || item.canonical || item.name, modalTargetRole);
+    }
+    return extractCleanSkillString(item, modalTargetRole);
+  }).filter(Boolean);
 
   const metricQuestions = Array.isArray(appliedJob.metric_questions) ? appliedJob.metric_questions : [];
-  const totalGaps = unmatched.length + skillsConfirm.length + metricQuestions.length;
+  const totalGaps = supportedItems.length + hardGapItems.length + metricQuestions.length;
 
-  if (skillsCountEl) {
-    skillsCountEl.textContent = `${skillsConfirm.length} keywords`;
-  }
+  if (skillsCountEl) skillsCountEl.textContent = `${supportedItems.length} evidenced`;
+  if (unmatchedCountEl) unmatchedCountEl.textContent = `${hardGapItems.length} gaps`;
 
   if (tabGapBadge) {
     if (totalGaps > 0) {
@@ -2084,20 +2102,49 @@ function showApplicationPrompt(appliedJob, opts = {}) {
     }
   }
 
-  if (unmatchedList && unmatchedBox) {
-    if (unmatched.length > 0) {
-      unmatchedBox.classList.remove('hidden');
-      unmatchedList.innerHTML = unmatched.map(itemLabel => {
+  // Render Evidenced in Experience (1-click promotion)
+  if (skillsList && skillsBox) {
+    if (supportedItems.length > 0) {
+      skillsBox.classList.remove('hidden');
+      skillsList.innerHTML = supportedItems.map(item => {
+        const itemLabel = item.term;
+        const evRole = item.evidence && item.evidence.roleTitle ? item.evidence.roleTitle : '';
+        const evText = item.evidence && item.evidence.bulletText ? item.evidence.bulletText : '';
         return `
-        <li class="flex items-center justify-between gap-2 p-2 rounded bg-amber-500/10 border border-amber-500/20 text-amber-200">
-          <div class="flex items-start gap-2 min-w-0">
-            <svg class="w-3.5 h-3.5 text-amber-400 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-            <span class="truncate">${escapeHtml(itemLabel)}</span>
+        <div class="flex items-center justify-between gap-3 p-2.5 rounded bg-sky-500/10 border border-sky-500/20 text-sky-200">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 font-semibold text-xs text-sky-200 font-mono">
+              <span>${escapeHtml(itemLabel)}</span>
+              ${evRole ? `<span class="px-1.5 py-0.2 rounded text-[10px] bg-sky-500/20 text-sky-300 font-sans font-normal">at ${escapeHtml(evRole)}</span>` : ''}
+            </div>
+            ${evText ? `<div class="text-[11px] text-[#9AA0A6] truncate mt-0.5 italic">"${escapeHtml(evText)}"</div>` : ''}
           </div>
           <button type="button" onclick="confirmModalSkill(this, '${escapeHtml(itemLabel)}', '${jobId}')"
-            class="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 font-sans cursor-pointer transition-colors shrink-0 whitespace-nowrap" title="Add skill and boost ATS score">
+            class="px-2.5 py-1 rounded text-[11px] bg-sky-500/25 hover:bg-sky-500/45 text-sky-200 font-semibold cursor-pointer transition-colors shrink-0 whitespace-nowrap shadow-xs" title="1-click add to skills">
+            + Add to Skills
+          </button>
+        </div>
+      `;
+      }).join('');
+    } else {
+      skillsBox.classList.add('hidden');
+    }
+  }
+
+  // Render Role Gaps to Confirm
+  if (unmatchedList && unmatchedBox) {
+    if (hardGapItems.length > 0) {
+      unmatchedBox.classList.remove('hidden');
+      unmatchedList.innerHTML = hardGapItems.map((itemLabel, idx) => {
+        return `
+        <li class="flex items-center justify-between gap-2 p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-amber-200">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <input type="checkbox" id="gap-chk-${idx}" onchange="if(this.checked){ confirmModalSkill(this, '${escapeHtml(itemLabel)}', '${jobId}'); }"
+              class="rounded border-amber-500/40 text-amber-500 focus:ring-amber-400 cursor-pointer h-4 w-4 bg-[#14161A] shrink-0" />
+            <label for="gap-chk-${idx}" class="text-xs truncate cursor-pointer font-medium">${escapeHtml(itemLabel)}</label>
+          </div>
+          <button type="button" onclick="confirmModalSkill(this, '${escapeHtml(itemLabel)}', '${jobId}')"
+            class="px-2 py-0.5 rounded text-[10px] bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 font-semibold cursor-pointer transition-colors shrink-0 whitespace-nowrap">
             + Confirm &amp; Add
           </button>
         </li>
@@ -2113,25 +2160,6 @@ function showApplicationPrompt(appliedJob, opts = {}) {
           <span>✓ 100% Core Requirements Evidenced in Verified Profile (Zero-Fabrication Guard Active)</span>
         </li>
       `;
-    }
-  }
-
-  if (skillsList && skillsBox) {
-    if (skillsConfirm.length > 0) {
-      skillsBox.classList.remove('hidden');
-      skillsList.innerHTML = skillsConfirm.map(itemLabel => {
-        return `
-        <div class="flex items-center gap-2 px-2.5 py-1 rounded bg-[#1C2026] border border-sky-500/30 text-sky-200 text-xs font-mono">
-          <span>${escapeHtml(itemLabel)}</span>
-          <button type="button" onclick="confirmModalSkill(this, '${escapeHtml(itemLabel)}', '${jobId}')"
-            class="px-1.5 py-0.5 rounded text-[10px] bg-sky-500/20 hover:bg-sky-500/40 text-sky-300 font-sans cursor-pointer transition-colors">
-            + Confirm
-          </button>
-        </div>
-      `;
-      }).join('');
-    } else {
-      skillsBox.classList.add('hidden');
     }
   }
 

@@ -54,6 +54,7 @@ const GENERIC_FILLER_TERMS = new Set([
   'candidate', 'candidates', 'closely', 'work', 'working', 'collaborate', 'collaborating', 'tools',
   'creation', 'succeed', 'succeeding', 'need', 'needs', 'partner', 'partners', 'relevant', 'possible',
   'assist', 'assisting', 'help', 'helping', 'team', 'teams',
+  'provide advice', 'providing advice', 'assist users', 'assisting users', 'help users', 'touch things',
   'con', 'etc', 'quality technical', 'new features', 'features', 'feature',
   'improvements', 'improvement', 'performance improvements', 'issues', 'issue', 'debug issues',
   'understand business', 'business requirements', 'technical deliverables', 'deliverables',
@@ -73,7 +74,8 @@ const ACTION_VERBS = new Set([
   'participate', 'participating', 'facilitate', 'facilitating', 'foster', 'fostering',
   'oversee', 'overseeing', 'coordinate', 'coordinating', 'liaise', 'liaising',
   'establish', 'establishing', 'established', 'document', 'documenting', 'documented',
-  'use', 'using', 'used', 'define', 'defining', 'defined'
+  'use', 'using', 'used', 'define', 'defining', 'defined',
+  'provide', 'providing', 'provided', 'provides', 'advise', 'advising', 'advised', 'advises'
 ]);
 
 const SENIORITY_MODIFIERS = new Set([
@@ -92,7 +94,9 @@ const EVERYDAY_VOCABULARY_NOUNS = new Set([
   'life', 'lives', 'individual', 'individuals', 'person', 'persons', 'everyone', 'anyone',
   'someone', 'perspective', 'perspectives', 'mindset', 'impact', 'mission', 'vision',
   'colleagues', 'colleague', 'peers', 'peer', 'matter', 'matters', 'stuff', 'item', 'items',
-  'lot', 'lots', 'bit', 'bits', 'hospital', 'hospitals', 'shift', 'shifts', 'need', 'needs'
+  'lot', 'lots', 'bit', 'bits', 'hospital', 'hospitals', 'shift', 'shifts', 'need', 'needs',
+  'advice', 'user', 'users', 'inquiry', 'inquiries', 'request', 'requests', 'task', 'tasks',
+  'activity', 'activities', 'manner', 'basis', 'service', 'services'
 ]);
 
 const ROLE_TITLE_PATTERNS = new Set([

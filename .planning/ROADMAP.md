@@ -842,12 +842,13 @@ updated: 2026-10-08T17:36:00Z
 ---
 
 ### Phase 78: Full-Depth JD Ingestion, Target-Role-Aligned Requirement Extraction & Human-in-the-Loop Confirmation
-**Status:** ⏳ In Progress
+**Status:** ✅ Complete
 **Plan:** [78-PLAN.md](.planning/phases/78/78-PLAN.md)
 **Objective:** (1) Implement full-depth JD fetching via public ATS APIs (Workday, Greenhouse, Lever, Ashby, Workable, SmartRecruiters) and Schema.org JSON-LD to eliminate truncated 2-sentence teaser snippets. (2) Replace noisy n-grams with target-role-aligned requirement extraction (`existing`, `supportedByResume`, `hardGap`), discarding conversational filler. (3) Upgrade the Tailoring Modal to provide a clean Human-in-the-Loop confirmation UI with 1-click addition of experience-evidenced skills, preserving JobRyt's zero-fabrication Truth-Lock validator.
 
 **Plans:**
-- [ ] [Plan 78.1: Full-Depth Universal JD Fetcher](.planning/phases/78/78-PLAN.md)
-- [ ] [Plan 78.2: Target-Role-Aligned Requirement Extractor](.planning/phases/78/78-PLAN.md)
-- [ ] [Plan 78.3: Clean Human-in-the-Loop Confirmation UI & Zero-Fabrication Grounding](.planning/phases/78/78-PLAN.md)
+- [x] [Plan 78.1: Full-Depth Universal JD Fetcher](.planning/phases/78/78-PLAN.md)
+- [x] [Plan 78.2: Target-Role-Aligned Requirement Extractor](.planning/phases/78/78-PLAN.md)
+- [x] [Plan 78.3: Clean Human-in-the-Loop Confirmation UI & Zero-Fabrication Grounding](.planning/phases/78/78-PLAN.md)
 ---
+

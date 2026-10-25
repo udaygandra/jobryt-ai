@@ -26,6 +26,7 @@ const { analyzeJobDescription } = require('./jd-analyzer');
 const { matchKeyphrases, isLegitimateCompetency } = require('./term-matcher');
 const { selectEvidence } = require('./evidence-selector');
 const { computeAtsScore, deriveFitLevel } = require('./ats-scorer');
+const { extractRoleRequirements } = require('./requirement-extractor');
 
 const dataDir = getDataDir();
 
@@ -980,6 +981,8 @@ async function tailorJobApplication(jobArg, profileArg, customTone = 'Profession
         core_competencies: cachedCoreCompetencies,
         unmatched_requirements: cachedUnmatchedRequirements,
         suggested_skills_to_confirm: cachedSuggestedSkills,
+        supported_by_resume: cached.supported_by_resume || [],
+        hard_gaps: cached.hard_gaps || [],
         metric_questions: cachedMetricQuestions,
         tailored_experience: cached.tailored_experience || profile.experience || [],
         cover_letter: cachedCoverTxt,
@@ -1486,9 +1489,35 @@ ${candidateName}`;
   fitLevel = deriveFitLevel(atsReport.score, { missingMustHaves: atsReport.missing });
   assembledPackage.fit_level = fitLevel;
 
-  // Single Source of Truth: ensure suggested_skills_to_confirm and unmatched_requirements are 100% identical to atsReport
-  suggestedSkillsToConfirm = Array.from(new Set(atsReport.adjacent || []));
-  unmatchedRequirements = Array.from(new Set(atsReport.missing || []));
+  // Requirement-section isolated extraction with 3-bucket classification
+  const roleReqs = extractRoleRequirements(jd, profile, {
+    targetRole: tailoredRoleTitle || targetRole,
+    company,
+    confirmedAdditions
+  });
+
+  const supportedByResume = (roleReqs && roleReqs.supportedByResume) || [];
+  const hardGaps = (roleReqs && roleReqs.hardGap) || [];
+
+  if (supportedByResume.length > 0) {
+    suggestedSkillsToConfirm = Array.from(new Set([
+      ...supportedByResume.map(s => s.term),
+      ...(atsReport.adjacent || [])
+    ])).filter(t => isLegitimateCompetency(t, { targetRole: tailoredRoleTitle || targetRole, company }, profile));
+  } else {
+    suggestedSkillsToConfirm = Array.from(new Set(atsReport.adjacent || []))
+      .filter(t => isLegitimateCompetency(t, { targetRole: tailoredRoleTitle || targetRole, company }, profile));
+  }
+
+  if (hardGaps.length > 0) {
+    unmatchedRequirements = Array.from(new Set([
+      ...hardGaps.map(g => g.term),
+      ...(atsReport.missing || [])
+    ])).filter(t => isLegitimateCompetency(t, { targetRole: tailoredRoleTitle || targetRole, company }, profile));
+  } else {
+    unmatchedRequirements = Array.from(new Set(atsReport.missing || []))
+      .filter(t => isLegitimateCompetency(t, { targetRole: tailoredRoleTitle || targetRole, company }, profile));
+  }
 
   // ── Step 3: Generate the PDF & Word (.docx) Resumes ────────────────────────
   let pdfFilename = null;
@@ -1564,6 +1593,8 @@ ${candidateName}`;
     core_competencies: coreCompetencies,
     unmatched_requirements: unmatchedRequirements,
     suggested_skills_to_confirm: suggestedSkillsToConfirm,
+    supported_by_resume: supportedByResume,
+    hard_gaps: hardGaps,
     metric_questions: metricQuestions,
     categorized_skills: categorizedSkills,
     tailored_experience: tailoredExperience,
@@ -1617,6 +1648,8 @@ ${candidateName}`;
     core_competencies: coreCompetencies,
     unmatched_requirements: unmatchedRequirements,
     suggested_skills_to_confirm: suggestedSkillsToConfirm,
+    supported_by_resume: supportedByResume,
+    hard_gaps: hardGaps,
     metric_questions: metricQuestions,
     tailored_experience: tailoredExperience,
     cover_letter: coverLetter,

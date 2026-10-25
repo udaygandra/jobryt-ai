@@ -9,6 +9,7 @@ const router = express.Router();
 const jobsDb = require('../../scripts/core/jobs-db');
 const { tailorJobApplication, getTailoredArtifactPaths } = require('../../scripts/engine/tailor-engine');
 const { fetchLinkedInJobDetails, fetchJobBankDetails } = require('../../scripts/engine/fetch-all-boards');
+const { fetchFullJobDescription } = require('../../scripts/engine/jd-fetcher');
 const { getMasterProfile } = require('./profile');
 
 // GET /api/jobs/pending
@@ -104,39 +105,23 @@ router.post('/apply', async (req, res) => {
 });
 
 /**
- * Enriches truncated or stubbed job descriptions strictly from the job's authentic source board.
- * NEVER cross-queries another job board or allows ID collision.
+ * Enriches truncated or stubbed job descriptions using the universal full-depth JD fetcher
+ * (ATS APIs for Workday/Greenhouse/Lever/Ashby/JobBank/LinkedIn, Schema.org JSON-LD, clean DOM).
  */
 async function enrichJobRecord(job) {
   if (!job) return;
   const curDesc = job.description || job.snippet || '';
-  if (curDesc.length >= 250) return;
-
   const url = job.job_url || job.redirect_url || job.url || '';
   if (!url) return;
 
   try {
-    // 1. LinkedIn jobs: only query LinkedIn guest API if the URL is authentically LinkedIn
-    if (/(?:linkedin\.com|licdn\.com)/i.test(url)) {
-      const numMatch = url.match(/-([0-9]{5,})/i) || url.match(/\/([0-9]{5,})/i);
-      if (numMatch && numMatch[1]) {
-        const fullDesc = await fetchLinkedInJobDetails(numMatch[1]);
-        if (fullDesc && fullDesc.length > 250) {
-          job.description = fullDesc;
-        }
-      }
+    const fullDesc = await fetchFullJobDescription(url, curDesc);
+    if (fullDesc && fullDesc.length > curDesc.length) {
+      job.description = fullDesc;
     }
-    // 2. Canada Job Bank: query Canada Job Bank posting parser
-    else if (/(?:jobbank\.gc\.ca)/i.test(url)) {
-      const numMatch = url.match(/jobposting\/([0-9]+)/i) || url.match(/\/([0-9]{5,})/i);
-      if (numMatch && numMatch[1]) {
-        const fullDesc = await fetchJobBankDetails(numMatch[1]);
-        if (fullDesc && fullDesc.length > 50) {
-          job.description = curDesc ? `${curDesc}\n\n${fullDesc}` : fullDesc;
-        }
-      }
-    }
-  } catch (_) {}
+  } catch (err) {
+    console.error(`[enrichJobRecord] Error fetching full JD for ${url}:`, err.message);
+  }
 }
 
 // POST /api/jobs/:id/refresh-details (Fetch & save full JD if previously truncated)
