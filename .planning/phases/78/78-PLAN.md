@@ -1,56 +1,72 @@
-# Phase 78: CareerOps Intelligence Integration: Work-Auth Gating, Ghost Job Telemetry & Targeted Outreach Generator
+# Phase 78: CareerOps Intelligence & Next-Gen Tailoring Architecture
 
-## Context & Inspiration from CareerOps (`career-ops-hq/career-ops`)
-Analyzing `career-ops-hq/career-ops` reveals key capabilities that make candidate workflows drastically more successful beyond pure resume tailoring:
-1. **Work-Auth & Citizenship Hard-Blocker Detection**: Catches explicit non-sponsorship clauses ("Must be US/Canadian citizen", "No visa sponsorship", "Security Clearance required", "W2 only / No C2C") and flags them before candidates waste time applying. Essential for JobRyt AI's 20-country global candidate base.
-2. **Ghost Job & Repost Telemetry**: Detects repeated cycles of identical listings across feeds and detects stagnant postings (>30-60 days or frequent repost cycles) to alert candidates of potential ghost jobs.
-3. **High-Conversion Contact Outreach (`contacto`)**: Auto-drafts 3-sentence, high-conversion connection messages for LinkedIn (strictly enforcing the ≤300 character limit) tailored specifically for three distinct personas:
-   - **Hiring Manager**: Problem hook from JD + Candidate quantified achievement + Low-friction inquiry.
-   - **Recruiter**: Match criteria + Core credentials/availability + CV offering CTA.
-   - **Team Peer**: Shared technical domain/engineering interest + Informal connection request.
-4. **Direct Application Email Generator**: Formulates structured subject lines and email pitch bodies for positions that require direct email submissions.
+## Overview & Reverse-Engineered Methodology
+Through reverse-engineering of `career-ops-hq/career-ops` and utilizing REA methodologies, this phase upgrades JobRyt AI's tailoring engine, cover letter generation, and candidate screening from basic keyword insertion to a structured, 4-pillar intelligence system:
+
+1. **3-Way Skill Classification (`existing` / `supportedByResume` / `gap`)**:
+   - Instead of a binary match/missing list, classify requirements into:
+     - `existing`: Directly declared in the candidate's skills.
+     - `supportedByResume`: Mentioned or proven in experience bullets but missing from skills list (safe to promote with 1 click into skills or highlighted keywords).
+     - `gap`: Completely absent from candidate history (requires honest handling, confirmation, or interview preparation).
+2. **Interactive 4-Angle Cover Letter Engine**:
+   - Replaces generic cover letter templates with CareerOps's structured framework:
+     - **The Hook / Company Angle**: Company mission & current challenges mined from the JD.
+     - **Problems I Will Solve**: Pairs 2-3 verified candidate achievements with the JD's specific stated problems.
+     - **Gap Resolution**: Honestly positions notice periods, relocation/work-authorization, or domain transitions without hallucinating unearned credentials.
+     - **Call to Action**: High-confidence closing.
+   - Outputs matching styled PDF, Word (.docx), and plain text.
+3. **Pre-Flight Knock-Out & Work-Auth Scanner**:
+   - Detects disqualifiers before tailoring: citizenship restrictions, no-sponsorship clauses, mandatory security clearances, strict degree floors, and fixed-term contract disclosures.
+4. **Canonical Title-Drift Guard**:
+   - Ensures job titles for previous positions remain 100% locked to the candidate's verified profile and never inflate during tailoring, while allowing the resume headline/target role to adapt.
+5. **Targeted Outreach Generator (`contacto`)**:
+   - Generates ≤300 character LinkedIn connection requests tailored to Hiring Managers, Recruiters, and Team Peers, plus formal Application Email drafts.
 
 ---
 
 ## Execution Plans
 
-### Plan 78.1: Work-Authorization & Citizenship Restriction Detector (`scripts/engine/work-auth-detector.js`)
-- [ ] Implement `detectWorkAuthRequirements(jdText, candidateProfile)`:
-  - Detect citizenship requirements (`must be a Canadian citizen / US citizen`, `citizenship or permanent residency required`, `active security clearance required`, `Secret / Top Secret clearance`).
-  - Detect sponsorship restrictions (`no visa sponsorship available`, `unable to sponsor work visas`, `not eligible for sponsorship`, `must be legally authorized without sponsorship`).
-  - Detect contract barriers (`no C2C`, `W2 only`).
-- [ ] Determine compatibility status:
-  - `RESTRICTED`: Role explicitly prohibits non-citizens or refuses sponsorship when candidate indicates visa/relocation interest.
-  - `REQUIRES_CLEARANCE`: Requires national security clearances.
-  - `OPEN_OR_UNSPECIFIED`: Standard open posting with no restrictive legal barriers mentioned.
-- [ ] Expose in `/api/pipeline/evaluate-custom` and job analyzer payloads.
+### Plan 78.1: 3-Way Requirement Classifier & Title-Drift Guard (`scripts/engine/jd-skill-gap.js` & `scripts/engine/title-guard.js`)
+- [ ] Implement `classifyJdSkills(jdRequirements, candidateProfile)`:
+  - Classify each JD requirement into:
+    - `existing`: Present in candidate's skills taxonomy.
+    - `supportedByResume`: Present in experience bullets / projects / certifications, enabling 1-click promotion to tailored skills.
+    - `gap`: Truly unmentioned in candidate's background.
+- [ ] Implement `assertCanonicalTitles(tailoredExperience, profileExperience)`:
+  - Verify that each historical position's company and title match the master profile verbatim.
+  - Flag any accidental title inflation (e.g. "Data Analyst" silently mutating to "Lead Systems Architect") while permitting headline adaptation.
 
-### Plan 78.2: Ghost Job & Stagnant Repost Telemetry (`scripts/engine/ghost-job-detector.js`)
-- [ ] Implement `detectGhostJobSignals(jobRecord, historicalJobs)`:
-  - Calculate posting age and flags postings older than 45 days.
-  - Cross-check company job history across SQLite / `jobs.json` to detect identical or near-identical titles at the same company posted repeatedly (repost cycle indicator).
-  - Score repost confidence level (`Active Opening`, `Frequent Repost / High Evergreen Risk`, `Stale Listing`).
-- [ ] Provide concise explanation tokens (e.g. `First seen 60+ days ago`, `Reposted 3+ times this quarter`) to inform candidate decisions.
+### Plan 78.2: Pre-Flight Knock-Out & Work-Auth Scanner (`scripts/engine/knockout-scanner.js`)
+- [ ] Implement `scanKnockoutCriteria(jdText, candidateProfile)`:
+  - Detect work-authorization restrictions:
+    - Citizenship demands (`must be a Canadian citizen / US citizen`, `citizenship or permanent residency required`).
+    - Security clearance requirements (`Secret`, `Top Secret`, `active clearance required`).
+    - Visa non-sponsorship (`no visa sponsorship available`, `unable to sponsor work visas`, `not eligible for sponsorship`).
+    - Contract restrictions (`W2 only`, `no C2C`).
+    - Fixed-term contract disclosures (`6-month contract`, `18-month term`, `temporary assignment`).
+- [ ] Return risk telemetry and knock-out warnings to pipeline and UI.
 
-### Plan 78.3: 3-Tier Targeted Outreach Message Drafter (`scripts/engine/outreach-generator.js`)
-- [ ] Implement `generateOutreachMessages(jobRecord, profile, options)`:
-  - **Hiring Manager Note (≤300 chars)**: Identifies team pain-point/stack from JD, anchors candidate's verified highest-impact metric, and adds a natural conversational CTA.
-  - **Recruiter Note (≤300 chars)**: Summarizes exact role alignment, verified core skills, and readiness to share materials.
-  - **Peer / Referral Note (≤300 chars)**: Focuses on shared craft/methodology without a direct job pitch.
-  - **Direct Email Draft**: Creates a clean `Subject: [Job Title] Application — [Candidate Name]` and a concise 3-paragraph email pitch with an attachment checklist.
-- [ ] Enforce strict character limits (`text.length <= 300` for LinkedIn connection requests) and zero metric fabrication (drawn strictly from candidate's verified profile).
-- [ ] Add API endpoint: `POST /api/jobs/:id/outreach` and `POST /api/jobs/custom-outreach`.
+### Plan 78.3: 4-Angle Cover Letter Generator & Document Styling (`scripts/engine/cover-letter-engine.js`)
+- [ ] Re-engineer cover letter drafting with the 4-Angle Architecture:
+  - **Angle 1 (Company & Problem Hook)**: Extracts company mission and operational priorities from the JD.
+  - **Angle 2 (Value & Problem Solution)**: Maps candidate's verified achievements to the JD's specific operational needs.
+  - **Angle 3 (Context & Transition)**: Integrates notice period, work authorization readiness, and confirmed competencies without fabrication.
+  - **Angle 4 (Closing)**: Professional, confident call to action.
+- [ ] Support styling parity with resume:
+  - Export clean plain text, styled HTML, and PDF/DOCX formats matching candidate's chosen resume typography and header branding.
 
-### Plan 78.4: UI Badges, Outreach Panel & Market-Wide Verification
-- [ ] Update Job Cards and Tailor Modal (`public/index.html` & `public/app.js`):
-  - Add visual status pill for Work-Auth (`🟢 Open`, `🟡 Clearance Required`, or `🔴 No Sponsorship`).
-  - Add Ghost Job indicator if high repost risk is detected (`⚠️ Possible Ghost Job / Stale`).
-  - In Tailor Modal, add an **Outreach & Networking** tab featuring:
-    - Persona toggle (Hiring Manager / Recruiter / Team Peer / Direct Email).
-    - Character counter (e.g. `245 / 300 chars - LinkedIn Ready`).
-    - One-click copy buttons with toast notifications.
+### Plan 78.4: Targeted Outreach Drafter & UI Integration (`scripts/engine/outreach-generator.js` & `public/app.js`)
+- [ ] Implement `generateOutreachMessages(jobRecord, profile)`:
+  - **Hiring Manager Note (≤300 chars)**: Problem hook + candidate quantified proof + conversational inquiry.
+  - **Recruiter Note (≤300 chars)**: Exact match criteria + core credentials + CV offer.
+  - **Peer / Referral Note (≤300 chars)**: Shared engineering craft/methodology connection.
+  - **Direct Email Draft**: Formatted Subject line, 3-paragraph pitch, and attachment checklist.
+- [ ] UI Updates:
+  - Add Work-Auth status pill (`🟢 Open`, `🟡 Clearance Required`, or `🔴 Citizens Only / No Sponsorship`) to job cards.
+  - In Tailor Modal, add an **Outreach & Networking** tab with 1-click copy for LinkedIn notes and emails with character counts.
+  - In Tailor Modal, add a **Supported Skills** section showing competencies found in resume prose ready for 1-click promotion.
 - [ ] Create automated test suite `tests/test-careerops-intelligence.test.js`:
-  - Verify work-auth blocker detection across US, Canadian, and European job samples.
-  - Verify character limits strictly ≤ 300 chars for LinkedIn notes.
-  - Verify zero fabrication of metrics or credentials.
-  - Verify ghost job repost detection logic.
+  - Test 3-way skill gap classification.
+  - Test title drift detection.
+  - Test knock-out criteria detection across global postings.
+  - Test 4-angle cover letter generation and ≤300 char LinkedIn outreach constraints.

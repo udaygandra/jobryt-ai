@@ -39,6 +39,7 @@ yarn-error.log*
 # Mac & OS specific
 .DS_Store
 Thumbs.db
+/tools/
 
 # IDE, agent, and scratch worktrees
 .kilo/
