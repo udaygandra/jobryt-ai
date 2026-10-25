@@ -4,7 +4,7 @@
 
 ## Current Position
 - **Milestone**: v1.2-Polish-and-Optimization
-- **Phase**: Phase 81: Sub-Token & Category Noise Elimination, Semantic Skill Deduplication, and Education Formatting Hygiene
+- **Phase**: Phase 81: Generalized Global Competency Extraction, Dynamic Category Clustering, Semantic Subsumption & Multi-Country Education Hygiene
 - **Task**: Phase 81 Plan Created (81-PLAN.md)
 - **Status**: Ready to Execute (/execute 81)
 
