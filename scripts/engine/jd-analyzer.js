@@ -96,14 +96,17 @@ const EVERYDAY_VOCABULARY_NOUNS = new Set([
   'colleagues', 'colleague', 'peers', 'peer', 'matter', 'matters', 'stuff', 'item', 'items',
   'lot', 'lots', 'bit', 'bits', 'hospital', 'hospitals', 'shift', 'shifts', 'need', 'needs',
   'advice', 'user', 'users', 'inquiry', 'inquiries', 'request', 'requests', 'task', 'tasks',
-  'activity', 'activities', 'manner', 'basis', 'service', 'services'
+  'activity', 'activities', 'manner', 'basis', 'service', 'services',
+  'requisition', 'results', 'result', 'initiative', 'initiatives', 'bugs', 'bug', 'language',
+  'problem', 'problems', 'culture', 'cultures', 'environment', 'infrastructure', 'architecture',
+  'design', 'responsiveness', 'expectation', 'expectations', 'approach', 'approaches', 'solution', 'solutions'
 ]);
 
 const ROLE_TITLE_PATTERNS = new Set([
   'analyst', 'developer', 'engineer', 'specialist', 'manager', 'lead',
   'architect', 'consultant', 'administrator', 'coordinator', 'scientist',
   'designer', 'director', 'recruiter', 'accountant', 'nurse', 'teacher',
-  'intern', 'associate', 'officer', 'technician', 'attorney', 'counsel'
+  'intern', 'associate', 'officer', 'technician', 'attorney', 'counsel', 'product owner'
 ]);
 
 function isTargetOrRoleTitle(term, targetTitle = '') {
@@ -147,7 +150,8 @@ const EVERYDAY_CONVERSATIONAL_VERBS = new Set([
   'show', 'showing', 'shows', 'showed', 'hear', 'hearing', 'hears', 'heard',
   'let', 'letting', 'lets', 'put', 'putting', 'puts', 'say', 'saying', 'says', 'said',
   'meet', 'meeting', 'meets', 'met', 'run', 'running', 'runs', 'ran', 'set', 'setting',
-  'love', 'loving', 'loves', 'loved'
+  'love', 'loving', 'loves', 'loved', 'devise', 'devising', 'devised', 'expect', 'expecting',
+  'expected', 'commit', 'committed', 'committing'
 ]);
 
 const ISOLATED_CATEGORY_NOUNS = new Set([
@@ -160,7 +164,9 @@ const ISOLATED_CATEGORY_NOUNS = new Set([
   'program', 'programs', 'information', 'resource', 'resources', 'practice',
   'practices', 'model', 'models', 'method', 'methods', 'methodology', 'methodologies',
   'area', 'areas', 'level', 'levels', 'aspect', 'aspects', 'standard', 'standards',
-  'effort', 'efforts', 'skill', 'skills', 'competency', 'competencies'
+  'effort', 'efforts', 'skill', 'skills', 'competency', 'competencies',
+  'design', 'language', 'server', 'requisition', 'results', 'result', 'initiative',
+  'initiatives', 'bugs', 'bug', 'infrastructure', 'architecture', 'responsiveness', 'culture', 'finance'
 ]);
 
 const SOFT_BUZZWORDS = new Set([

@@ -852,3 +852,17 @@ updated: 2026-10-08T17:36:00Z
 - [x] [Plan 78.3: Clean Human-in-the-Loop Confirmation UI & Zero-Fabrication Grounding](.planning/phases/78/78-PLAN.md)
 ---
 
+### Phase 79: CareerOps-Grade Universal End-Link JD Retrieval, First-Response Efficiency, HTML Preservation & Pure Competency Extraction
+**Status:** ✅ Complete (Milestone v1.2)
+**Plan:** [79-PLAN.md](.planning/phases/79/79-PLAN.md)
+**Summary:** [79-SUMMARY.md](.planning/phases/79/79-SUMMARY.md)
+**Objective:** (1) First-Response Efficiency Gate: If initial board response contains rich, non-truncated JD (>= 800 chars, structured bullets), reuse immediately with 0 extra network calls. (2) CareerOps-Grade End-Link Resolution Ladder: When initial response is a teaser snippet (< 800 chars, truncated mid-word), unfurl aggregator tracking redirects (Adzuna, Indeed, etc.) to canonical employer URLs, then route through known zero-token ATS APIs (Workday CXS, Greenhouse, Lever, Ashby, SmartRecruiters, Workable, JobBank, LinkedIn, Schema.org JSON-LD, clean DOM) and persist the full JD in SQLite. (3) Structured HTML Preservation: Remove the 1,500-char truncation cap and single-space tag flattening in `node-logic.js`, converting markup to structured markdown up to 25,000 characters. (4) Pure Competency Extraction: Close section boundaries on all duties/culture headers, disconnect raw sliding n-grams (`atsReport.missing`) from modal gap lists, and eliminate generic conversational dictionary noise. (5) 20+ Diverse Jobs Matrix: Empirically verify across 20+ diverse real-world postings spanning tech, healthcare, finance, engineering, skilled trades, sales, and public sector.
+
+**Plans:**
+- [x] [Plan 79.1: CareerOps-Grade ATS Resolver & Deep End-Link Resolution Ladder](.planning/phases/79/79-PLAN.md)
+- [x] [Plan 79.2: Structured HTML Bullet Preservation & Truncation Removal](.planning/phases/79/79-PLAN.md)
+- [x] [Plan 79.3: Generalized Requirement Boundary Gating & Non-Skill Elimination](.planning/phases/79/79-PLAN.md)
+- [x] [Plan 79.4: 20+ Diverse Jobs Matrix & CareerOps Intelligence Regression Suite](.planning/phases/79/79-PLAN.md)
+---
+
+

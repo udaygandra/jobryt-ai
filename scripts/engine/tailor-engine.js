@@ -829,9 +829,21 @@ async function tailorJobApplication(jobArg, profileArg, customTone = 'Profession
   const targetRole = (jobArg && jobArg.targetRole) || job.title || job.tailored_title || (profile.target_titles && profile.target_titles[0]) || 'Target Role';
   const company = (jobArg && jobArg.company) || job.company || job.company_name || 'Target Company';
   const candidateProfession = (profile.target_titles && profile.target_titles[0]) || profile.profession || 'Professional';
+  let jd = job.description || '';
+  const jobUrl = job.job_url || job.redirect_url || job.apply_url || job.url || '';
+  if (jobUrl) {
+    try {
+      const { fetchFullJobDescription, isJobDescriptionSufficient } = require('./jd-fetcher');
+      if (!isJobDescriptionSufficient(jd)) {
+        const enriched = await fetchFullJobDescription(jobUrl, jd);
+        if (enriched && enriched.length > jd.length) {
+          jd = enriched;
+          job.description = enriched;
+        }
+      }
+    } catch (_) {}
+  }
   const candidateName = profile.name || 'Candidate';
-  const jd = job.description || '';
-
   const rawJobId = String(job.id || job.jobId || job.job_id || `${company}_${targetRole}`).trim();
   const safeJobId = rawJobId.replace(/[^a-zA-Z0-9_-]/g, '_');
   const artifacts = getTailoredArtifactPaths(safeJobId);
@@ -1500,23 +1512,19 @@ ${candidateName}`;
   const hardGaps = (roleReqs && roleReqs.hardGap) || [];
 
   if (supportedByResume.length > 0) {
-    suggestedSkillsToConfirm = Array.from(new Set([
-      ...supportedByResume.map(s => s.term),
-      ...(atsReport.adjacent || [])
-    ])).filter(t => isLegitimateCompetency(t, { targetRole: tailoredRoleTitle || targetRole, company }, profile));
+    suggestedSkillsToConfirm = Array.from(new Set(
+      supportedByResume.map(s => s.term)
+    )).filter(t => isLegitimateCompetency(t, { targetRole: tailoredRoleTitle || targetRole, company }, profile));
   } else {
-    suggestedSkillsToConfirm = Array.from(new Set(atsReport.adjacent || []))
-      .filter(t => isLegitimateCompetency(t, { targetRole: tailoredRoleTitle || targetRole, company }, profile));
+    suggestedSkillsToConfirm = [];
   }
 
   if (hardGaps.length > 0) {
-    unmatchedRequirements = Array.from(new Set([
-      ...hardGaps.map(g => g.term),
-      ...(atsReport.missing || [])
-    ])).filter(t => isLegitimateCompetency(t, { targetRole: tailoredRoleTitle || targetRole, company }, profile));
+    unmatchedRequirements = Array.from(new Set(
+      hardGaps.map(g => g.term)
+    )).filter(t => isLegitimateCompetency(t, { targetRole: tailoredRoleTitle || targetRole, company }, profile));
   } else {
-    unmatchedRequirements = Array.from(new Set(atsReport.missing || []))
-      .filter(t => isLegitimateCompetency(t, { targetRole: tailoredRoleTitle || targetRole, company }, profile));
+    unmatchedRequirements = [];
   }
 
   // ── Step 3: Generate the PDF & Word (.docx) Resumes ────────────────────────

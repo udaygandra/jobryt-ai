@@ -35,7 +35,10 @@ const REQUIREMENT_HEADER_RE = new RegExp(
   '^#{0,6}\\s*\\u3010?\\s*(?:(?:' + [
     'required', 'requirements', 'qualifications', 'must[- ]have', 'preferred', 'nice[- ]to[- ]have',
     "what\\s+we(?:(?:'|’)?\\s*re|\\s+are)\\s+looking\\s+for",
-    "what\\s+you(?:(?:'|’)ll|\\s+will)?\\s+bring",
+    "what\\s+you(?:(?:'|’)ll|\\s+will)?\\s+bring(?:\\s+to\\s+succeed)?",
+    "what\\s+you(?:(?:'|’)ll|\\s+will)?\\s+need",
+    'preferred\\s+(?:and|&)\\s+good\\s+to\\s+have',
+    'good\\s+to\\s+have',
     'who\\s+you\\s+are',
     'about\\s+you',
     'your\\s+(?:background|experience|profile|qualifications)',
@@ -59,9 +62,13 @@ const NON_REQUIREMENT_HEADER_RE = new RegExp(
   '^#{0,6}\\s*\\u3010?\\s*(?:(?:' + [
     'you\\s+will(?!\\s+have)',
     'responsibilities', 'duties', 'what\\s+you(?:(?:\'|’)ll|\\s+will)?\\s+do',
+    'what\\s+(?:will\\s+we|do\\s+we|we)\\s+expect',
+    'the\\s+workplace', 'our\\s+workplace',
+    'the\\s+team', 'the\\s+role', 'team', 'role', 'location(?:s)?',
     'benefits?', 'perks?', 'benefits\\s+and\\s+perks', 'compensation', 'salary', 'pay\\s+range',
     'what\\s+we\\s+offer', 'why\\s+(?:join|work|this\\s+role)',
     'about\\s+(?:us|the\\s+company|the\\s+team|the\\s+role)',
+    'who\\s+we\\s+are',
     'how\\s+(?:and\\s+where\\s+)?we\\s+work',
     'equal\\s+opportunity', 'eeo', 'diversity', 'inclusion',
     'interview\\s+process', 'how\\s+to\\s+apply', 'to\\s+apply',
@@ -82,14 +89,17 @@ const REQUIREMENT_STOPWORDS = new Set([
   'must', 'able', 'ability', 'strong', 'excellent', 'proven', 'a', 'an', 'or', 'in', 'of', 'to', 'as', 'is', 'are',
   'bachelor', 'bachelors', 'master', 'masters', 'degree', 'diploma', 'certification', 'certificate',
   'experience', 'years', 'year', 'senior', 'junior', 'entry', 'level', 'minimum', 'preferred', 'required',
-  'candidates', 'candidate', 'applicants', 'applicant', 'ideal', 'successful',
+  'candidates', 'candidate', 'applicants', 'applicant', 'ideal', 'successful', 'responsible', 'committed', 'inclusive',
   'knowledge', 'understanding', 'familiarity', 'exposure', 'background',
   'skills', 'skill', 'communication', 'team', 'teams', 'work', 'working',
   'deep', 'interest', 'genuine', 'solid', 'comfortable', 'passion', 'passionate',
   'track', 'record', 'real', 'bonus', 'plus', 'hands', 'proficiency', 'fluency',
   'expertise', 'demonstrated', 'extensive', 'practical', 'good', 'great', 'clear',
   'provide', 'advice', 'assist', 'user', 'users', 'inquiry', 'inquiries',
-  'tools', 'tool', 'methods', 'methodology'
+  'tools', 'tool', 'methods', 'methodology', 'requisition', 'results', 'result',
+  'initiative', 'initiatives', 'bugs', 'bug', 'language', 'devise', 'expect', 'expectation',
+  'design', 'problems', 'problem', 'architecture', 'infrastructure', 'responsiveness', 'culture',
+  'registered', 'register', 'licensure', 'license'
 ]);
 
 function stripBoldMarkers(line) {
@@ -313,7 +323,13 @@ function classifyRequirementsIntoBuckets(candidates, profile = {}, options = {})
 /**
  * Main entry point: extracts role requirements from JD text and classifies into 3 buckets.
  */
-function extractRoleRequirements(jdText, profile = {}, options = {}) {
+function extractRoleRequirements(jdText, profileArg = {}, optionsArg = {}) {
+  let profile = profileArg || {};
+  let options = optionsArg || {};
+  if (profileArg && (profileArg.targetRole || profileArg.jobTitle || profileArg.company) && !profileArg.skills && !profileArg.experience) {
+    options = profileArg;
+    profile = optionsArg || {};
+  }
   const reqLines = isolateRequirementLines(jdText);
   const candidates = extractSkillCandidatesFromLines(reqLines, options, profile);
   const buckets = classifyRequirementsIntoBuckets(candidates, profile, options);

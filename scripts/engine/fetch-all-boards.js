@@ -471,9 +471,13 @@ async function fetchLinkedInJobDetails(numId) {
       const markupMatch = html.match(/class="show-more-less-html__markup[^"]*">([\s\S]*?)<\/div>/i)
         || html.match(/class="description__text[^"]*">([\s\S]*?)<\/div>/i)
         || html.match(/class="show-more-less-html[^"]*">([\s\S]*?)<\/section>/i)
-        || html.match(/class="decorated-job-posting__details[^"]*">([\s\S]*?)<\/section>/i);
       if (markupMatch && markupMatch[1].trim()) {
-        return markupMatch[1].trim();
+        try {
+          const { htmlToStructuredText } = require('./jd-fetcher');
+          return htmlToStructuredText(markupMatch[1].trim());
+        } catch (_) {
+          return markupMatch[1].trim();
+        }
       }
     } catch (_) {
       if (attempt < 2) await new Promise(r => setTimeout(r, 400));

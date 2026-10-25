@@ -118,6 +118,11 @@ async function enrichJobRecord(job) {
     const fullDesc = await fetchFullJobDescription(url, curDesc);
     if (fullDesc && fullDesc.length > curDesc.length) {
       job.description = fullDesc;
+      try {
+        if (job.id) {
+          jobsDb.savePendingJob(job);
+        }
+      } catch (_) {}
     }
   } catch (err) {
     console.error(`[enrichJobRecord] Error fetching full JD for ${url}:`, err.message);

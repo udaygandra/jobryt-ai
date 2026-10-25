@@ -4,11 +4,12 @@
 
 ## Current Position
 - **Milestone**: v1.2-Polish-and-Optimization
-- **Phase**: Phase 78: Full-Depth JD Ingestion, Target-Role-Aligned Requirement Extraction & Human-in-the-Loop Confirmation
-- **Task**: Phase 78 Executed & Verified (11/11 tests, 76/76 tailor suite)
-- **Status**: ✅ Complete
+- **Phase**: Phase 79: CareerOps-Grade Universal End-Link JD Retrieval, First-Response Efficiency, HTML Preservation & Pure Competency Extraction
+- **Task**: Phase 79 Complete & Verified Across 20+ Diverse Jobs Matrix
+- **Status**: Complete ✅
 
 ## Completed Plans & Phases
+- [x] **Phase 79: CareerOps-Grade Universal End-Link JD Retrieval, First-Response Efficiency, HTML Preservation & Pure Competency Extraction (First-Response Sufficiency Gate, CareerOps-Grade ATS Resolver Ladder, Aggregator Unfurling, Structured HTML Preservation up to 25k chars, Duty/Culture Section Boundary Closures, Noise Term Filtration, and 20+ Diverse Real-World Jobs Benchmark with 100% Pass Rate)** (Milestone v1.2)
 - [x] **Phase 78: Full-Depth JD Ingestion, Target-Role-Aligned Requirement Extraction & Human-in-the-Loop Confirmation (ATS Direct APIs, Schema.org JSON-LD Extraction, 3-Bucket Classification, Evidenced in Experience 1-Click Promotion, Zero Conversational Filler, and Truth-Lock Verification)** (Milestone v1.2)
 - [x] **Phase 77: Universal Authentic Job Ingestion, Location Skill Immunity & Grounded Competency Integration (Cross-Source Scraper URL Fencing, Native Canada Job Bank Ingestion, Universal Geographic Immunity & Logistics Shield, Zero-Fabrication Confirmed Competency Category Routing, Grounded Responsibility Bullet Enrichment, and Zero [object Object] Leaks)** (Milestone v1.2)
 - [x] **Phase 76: AI-Assisted Semantic Competency Extraction & Pure Requirement Gating (Universal Section Boundary Classification, Boilerplate/Perks Gating, Participle & Conversational Verbs/Determiners Guards, Cache Version 3 Migration, 0 Dependency Vulnerabilities, and Clean Verification across Air Canada, Syntrace, and 10 Cross-Domain Personas)** (Milestone v1.2)

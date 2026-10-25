@@ -185,13 +185,111 @@ function resolveAshbyApi(rawUrl) {
 }
 
 /**
+ * Resolves SmartRecruiters Public Posting API endpoint.
+ */
+function resolveSmartRecruitersApi(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.hostname.includes('smartrecruiters.com')) {
+      const parts = parsed.pathname.split('/').filter(Boolean);
+      if (parts.length >= 2) {
+        return `https://api.smartrecruiters.com/v1/companies/${parts[0]}/postings/${parts[1]}`;
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
+/**
+ * Resolves Workable Public API endpoint.
+ */
+function resolveWorkableApi(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.hostname.includes('workable.com')) {
+      const match = parsed.pathname.match(/\/([^/]+)\/j\/([A-Za-z0-9]+)/i);
+      if (match) {
+        return `https://apply.workable.com/api/v3/accounts/${match[1]}/jobs/${match[2]}`;
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
+/**
+ * CareerOps-Grade ATS Resolver: maps a URL to its canonical ATS vendor and API endpoint.
+ */
+function resolveAtsApi(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  const url = rawUrl.trim();
+
+  const workdayUrl = resolveWorkdayCxs(url);
+  if (workdayUrl) return { ats: 'workday', apiUrl: workdayUrl };
+
+  const ghUrl = resolveGreenhouseApi(url);
+  if (ghUrl) return { ats: 'greenhouse', apiUrl: ghUrl };
+
+  const leverUrl = resolveLeverApi(url);
+  if (leverUrl) return { ats: 'lever', apiUrl: leverUrl };
+
+  const ashbyUrl = resolveAshbyApi(url);
+  if (ashbyUrl) return { ats: 'ashby', apiUrl: ashbyUrl };
+
+  const srUrl = resolveSmartRecruitersApi(url);
+  if (srUrl) return { ats: 'smartrecruiters', apiUrl: srUrl };
+
+  const workableUrl = resolveWorkableApi(url);
+  if (workableUrl) return { ats: 'workable', apiUrl: workableUrl };
+
+  if (/(?:jobbank\.gc\.ca)/i.test(url)) return { ats: 'jobbank', apiUrl: url };
+  if (/(?:linkedin\.com|licdn\.com)/i.test(url)) return { ats: 'linkedin', apiUrl: url };
+
+  return null;
+}
+
+/**
+ * Unfurls redirect and tracking links (e.g. Adzuna, Indeed, bit.ly) to the canonical target URL.
+ */
+async function unfurlUrl(rawUrl, timeoutMs = 8000) {
+  if (!rawUrl || typeof rawUrl !== 'string') return rawUrl;
+  try {
+    const res = await fetch(rawUrl, {
+      method: 'GET',
+      headers: { 'User-Agent': USER_AGENT },
+      redirect: 'follow',
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+    return res.url || rawUrl;
+  } catch (_) {
+    return rawUrl;
+  }
+}
+
+/**
+ * Checks if an existing job description is already complete, rich, and non-truncated.
+ * Returns true if text is >= 800 characters, does not end in mid-sentence truncation markers,
+ * and contains structured requirements or bullet lines.
+ */
+function isJobDescriptionSufficient(desc) {
+  if (!desc || typeof desc !== 'string') return false;
+  const trimmed = desc.trim();
+  if (trimmed.length < 800) return false;
+  // If text ends with an ellipsis or mid-word truncation marker, it is not sufficient
+  if (/\.{3,}$|[…\u2026]$/.test(trimmed)) return false;
+  // Must contain structured bullet breaks or standard section markers
+  return /(?:\n[-*•] |\n\d{1,2}[.)] |(?:requirements|qualifications|responsibilities|experience|skills|what you'll bring|what you will bring|must have|who you are))/i.test(trimmed);
+}
+
+/**
  * Fetches full job description using native HTTPS / fetch with timeout.
+ * Reuses sufficient initial descriptions immediately (0 network overhead),
+ * and resolves end-links via CareerOps ATS routing for thin or truncated snippets.
  */
 async function fetchFullJobDescription(jobUrl, existingSnippet = '') {
   const currentSnippet = String(existingSnippet || '').trim();
 
-  // If existing text is already rich (>= 500 chars and has bullet or requirement markers), reuse it
-  if (currentSnippet.length >= 500 && /(?:requirements|qualifications|responsibilities|experience|skills|what you'll bring|\n- |\n\* )/i.test(currentSnippet)) {
+  // First-Response Gate: If existing text is already rich and non-truncated, reuse it immediately (0 network calls)
+  if (isJobDescriptionSufficient(currentSnippet)) {
     return currentSnippet;
   }
 
@@ -199,38 +297,49 @@ async function fetchFullJobDescription(jobUrl, existingSnippet = '') {
     return currentSnippet;
   }
 
-  const url = jobUrl.trim();
+  let url = jobUrl.trim();
 
-  // 1. Canada Job Bank check
-  if (/(?:jobbank\.gc\.ca)/i.test(url)) {
+  // 0. Aggregator redirect unfurling
+  if (/(?:adzuna\.[a-z.]+\/land|indeed\.[a-z.]+\/rc\/clk|indeed\.[a-z.]+\/viewjob|ziprecruiter\.[a-z.]+\/clk|bit\.ly|t\.co|lnkd\.in)/i.test(url)) {
     try {
-      const numMatch = url.match(/jobposting\/([0-9]+)/i) || url.match(/\/([0-9]{5,})/i);
-      const jbResult = await fetchJobBankDetails(numMatch ? numMatch[1] : url);
-      if (jbResult && jbResult.length > currentSnippet.length) {
-        return jbResult;
+      const unfurled = await unfurlUrl(url);
+      if (unfurled && unfurled !== url) {
+        url = unfurled;
       }
     } catch (_) {}
   }
 
-  // 2. LinkedIn Guest API check
-  if (/(?:linkedin\.com|licdn\.com)/i.test(url)) {
+  // 1. Direct Public ATS APIs & Board Endpoints
+  const atsInfo = resolveAtsApi(url);
+
+  // A. Canada Job Bank check
+  if (atsInfo && atsInfo.ats === 'jobbank') {
+    try {
+      const numMatch = url.match(/jobposting\/([0-9]+)/i) || url.match(/\/([0-9]{5,})/i);
+      const jbResult = await fetchJobBankDetails(numMatch ? numMatch[1] : url);
+      if (jbResult && jbResult.length > currentSnippet.length) {
+        return htmlToStructuredText(jbResult);
+      }
+    } catch (_) {}
+  }
+
+  // B. LinkedIn Guest API check
+  if (atsInfo && atsInfo.ats === 'linkedin') {
     try {
       const numMatch = url.match(/-([0-9]{5,})/i) || url.match(/\/([0-9]{5,})/i);
       if (numMatch && numMatch[1]) {
         const fullDesc = await fetchLinkedInJobDetails(numMatch[1]);
         if (fullDesc && fullDesc.length > currentSnippet.length) {
-          return fullDesc;
+          return htmlToStructuredText(fullDesc);
         }
       }
     } catch (_) {}
   }
 
-  // 2. Direct Public ATS APIs
-  // A. Workday CXS
-  const workdayUrl = resolveWorkdayCxs(url);
-  if (workdayUrl) {
+  // C. Workday CXS
+  if (atsInfo && atsInfo.ats === 'workday') {
     try {
-      const res = await fetch(workdayUrl, {
+      const res = await fetch(atsInfo.apiUrl, {
         headers: { 'User-Agent': USER_AGENT, 'Accept': 'application/json' },
         signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS)
       });
@@ -246,11 +355,10 @@ async function fetchFullJobDescription(jobUrl, existingSnippet = '') {
     } catch (_) {}
   }
 
-  // B. Greenhouse API
-  const ghUrl = resolveGreenhouseApi(url);
-  if (ghUrl) {
+  // D. Greenhouse API
+  if (atsInfo && atsInfo.ats === 'greenhouse') {
     try {
-      const res = await fetch(ghUrl, {
+      const res = await fetch(atsInfo.apiUrl, {
         headers: { 'User-Agent': USER_AGENT, 'Accept': 'application/json' },
         signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS)
       });
@@ -265,11 +373,10 @@ async function fetchFullJobDescription(jobUrl, existingSnippet = '') {
     } catch (_) {}
   }
 
-  // C. Lever API
-  const leverUrl = resolveLeverApi(url);
-  if (leverUrl) {
+  // E. Lever API
+  if (atsInfo && atsInfo.ats === 'lever') {
     try {
-      const res = await fetch(leverUrl, {
+      const res = await fetch(atsInfo.apiUrl, {
         headers: { 'User-Agent': USER_AGENT, 'Accept': 'application/json' },
         signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS)
       });
@@ -290,11 +397,10 @@ async function fetchFullJobDescription(jobUrl, existingSnippet = '') {
     } catch (_) {}
   }
 
-  // D. Ashby API
-  const ashbyUrl = resolveAshbyApi(url);
-  if (ashbyUrl) {
+  // F. Ashby API
+  if (atsInfo && atsInfo.ats === 'ashby') {
     try {
-      const res = await fetch(ashbyUrl, {
+      const res = await fetch(atsInfo.apiUrl, {
         headers: { 'User-Agent': USER_AGENT, 'Accept': 'application/json' },
         signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS)
       });
@@ -309,7 +415,49 @@ async function fetchFullJobDescription(jobUrl, existingSnippet = '') {
     } catch (_) {}
   }
 
-  // 3. General Web Page: Schema.org JSON-LD and clean DOM extraction
+  // G. SmartRecruiters API
+  if (atsInfo && atsInfo.ats === 'smartrecruiters') {
+    try {
+      const res = await fetch(atsInfo.apiUrl, {
+        headers: { 'User-Agent': USER_AGENT, 'Accept': 'application/json' },
+        signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS)
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const sections = (data.jobAd && data.jobAd.sections) || {};
+        let body = '';
+        if (sections.jobDescription && sections.jobDescription.text) body += sections.jobDescription.text + '\n';
+        if (sections.qualifications && sections.qualifications.text) body += '\n### Qualifications\n' + sections.qualifications.text + '\n';
+        if (sections.additionalInformation && sections.additionalInformation.text) body += sections.additionalInformation.text;
+        if (body && body.length > 200) {
+          const formatted = htmlToStructuredText(body);
+          if (formatted.length > currentSnippet.length) return formatted;
+        }
+      }
+    } catch (_) {}
+  }
+
+  // H. Workable API
+  if (atsInfo && atsInfo.ats === 'workable') {
+    try {
+      const res = await fetch(atsInfo.apiUrl, {
+        headers: { 'User-Agent': USER_AGENT, 'Accept': 'application/json' },
+        signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS)
+      });
+      if (res.ok) {
+        const data = await res.json();
+        let body = (data.description || '') + '\n';
+        if (data.requirements) body += '\n### Requirements\n' + data.requirements + '\n';
+        if (data.benefits) body += '\n### Benefits\n' + data.benefits;
+        if (body && body.length > 200) {
+          const formatted = htmlToStructuredText(body);
+          if (formatted.length > currentSnippet.length) return formatted;
+        }
+      }
+    } catch (_) {}
+  }
+
+  // 2. General Web Page: Schema.org JSON-LD and clean DOM extraction
   try {
     const pageRes = await fetch(url, {
       headers: { 'User-Agent': USER_AGENT, 'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' },
@@ -345,11 +493,16 @@ async function fetchFullJobDescription(jobUrl, existingSnippet = '') {
 
 module.exports = {
   fetchFullJobDescription,
+  isJobDescriptionSufficient,
+  unfurlUrl,
+  resolveAtsApi,
   decodeHtmlEntities,
   htmlToStructuredText,
   extractJsonLdJobPosting,
   resolveWorkdayCxs,
   resolveGreenhouseApi,
   resolveLeverApi,
-  resolveAshbyApi
+  resolveAshbyApi,
+  resolveSmartRecruitersApi,
+  resolveWorkableApi
 };

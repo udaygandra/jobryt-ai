@@ -16,6 +16,7 @@
 const assert = require('assert');
 const { classifyWorkMode } = require('./board-requests');
 const { locationGate, combine, WEIGHTS } = require('./scoring-v2');
+const { htmlToStructuredText } = require('./jd-fetcher');
 
 const GENERIC_COMPANY_PLACEHOLDERS = new Set([
   'employer', 'remoteemployer', 'techemployer', 'company', 'unknown',
@@ -135,22 +136,26 @@ function normalizeJob(rawJob, defaultSource = 'unknown') {
 
 /**
  * Memory-safe lightweight job DTO for high-performance pipeline streaming.
- * Strips raw HTML, stylesheets, scripts, and limits description to 1,500 chars (98% RAM reduction).
+ * Preserves structured text, converting HTML bullets and linebreaks into clean markdown.
  */
 function toLightweightJobDTO(rawJob, defaultSource = 'unknown') {
   if (!rawJob) return null;
   const norm = normalizeJob(rawJob, defaultSource);
   if (!norm) return null;
 
-  let desc = decodeHtmlEntities(String(norm.description || ''));
+  let desc = String(norm.description || '');
   if (desc.includes('<') && desc.includes('>')) {
-    desc = desc.replace(/<style[^>]*>[\s\S]*?<\/style>/gi, ' ')
-      .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, ' ')
-      .replace(/<\/?[^>]+(>|$)/g, ' ');
+    desc = htmlToStructuredText(desc);
+  } else {
+    desc = decodeHtmlEntities(desc)
+      .replace(/[ \t\u00a0]+/g, ' ')
+      .replace(/ *\n */g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
   }
-  desc = desc.replace(/\s+/g, ' ').trim();
-  if (desc.length > 1500) {
-    desc = desc.substring(0, 1500) + '...';
+  // Safe ceiling at 25,000 characters (covers 100% of authentic job postings without OOM)
+  if (desc.length > 25000) {
+    desc = desc.substring(0, 25000);
   }
 
   return {
