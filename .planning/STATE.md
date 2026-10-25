@@ -1,12 +1,12 @@
 # Project State
 
-> Updated by /execute on 2026-10-25
+> Updated by /plan on 2026-10-25
 
 ## Current Position
 - **Milestone**: v1.2-Polish-and-Optimization
-- **Phase**: Phase 80: Tailored Resume Format Polish, Atomic Bullet Segmentation, Responsibility Competency Weaving & Clean Skill Categorization (Completed)
-- **Task**: All plans executed, tested, and verified
-- **Status**: ✅ Phase 80 Verified & Complete
+- **Phase**: Phase 81: Sub-Token & Category Noise Elimination, Semantic Skill Deduplication, and Education Formatting Hygiene
+- **Task**: Phase 81 Plan Created (81-PLAN.md)
+- **Status**: Ready to Execute (/execute 81)
 
 ## Completed Plans & Phases
 - [x] **Phase 80: Tailored Resume Format Polish, Atomic Bullet Segmentation, Responsibility Competency Weaving & Clean Skill Categorization (Atomic Bullet Splitter, Universal Subskill Category Routing, Zero "Key Focus:" or "Confirmed Additions:" artifacts, Context-Aware Responsibility Weaving with Whole-Word Matching, and Multi-Domain Regression Suite passing 76/76 tests)** (Milestone v1.2)

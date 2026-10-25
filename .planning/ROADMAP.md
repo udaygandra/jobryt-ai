@@ -877,5 +877,18 @@ updated: 2026-10-08T17:36:00Z
 - [x] [Plan 80.3: Context-Aware Responsibility Competency Integration & Multi-Domain Parity Verification](.planning/phases/80/80-PLAN.md)
 ---
 
+### Phase 81: Sub-Token & Category Noise Elimination, Semantic Skill Deduplication, and Education Formatting Hygiene
+**Status:** ⏳ In Progress
+**Plan:** [81-PLAN.md](.planning/phases/81/81-PLAN.md)
+**Objective:** (1) Generic Sub-Token & Isolated Noun Gating: Expand `ISOLATED_CATEGORY_NOUNS`, `REQUIREMENT_STOPWORDS`, and `isLegitimateCompetency` to prevent isolated database, transformation, and programming category words (`query`, `queries`, `database`, `databases`, `table`, `tables`, `transformation`, `transformations`, `development`, `optimization`) from ever being extracted or prompted as standalone skills. (2) Constituent Sub-Token & Super-String Suppression: When a JD or requirement line contains a compound technical tool (e.g. `Power Query`, `AWS Glue`, `Amazon Redshift`), ensure individual generic tokens (e.g. `Query`, `Server`, `Glue`) are suppressed and never extracted as isolated skill gaps. (3) Profile-Aware Subsumption & Gating: When classifying requirements in `requirement-extractor.js`, check if a candidate's existing skills already subsume or encompass the requirement (e.g. candidate with `Power Query` and `SQL / Query Optimization` already satisfies `Query`). Never flag subsumed terms as "missing" or "evidenced in experience". (4) Dynamic Category Consolidation & Duplicate Sibling Elimination: Prevent sibling category collisions (e.g. `SQL & Databases` vs `SQL & Querying`). Ensure `inferSubskillCategory` and `src/routes/profile.js` always resolve against the candidate's existing master profile categories. Reconcile synonymous category names (`SQL & Databases` -> `SQL & Querying`, `Excel & Advanced Reporting` -> `Excel & Reporting`) so confirmed skills merge into established categories without spawning redundant duplicate rows. (5) Education Parsing Punctuation & Institution Hygiene: Upgrade `cleanInstitutionName` in `resume-to-profile.js` to eliminate errant commas in university and degree strings (e.g. `Kakatiya, Institute` -> `Kakatiya Institute`, `(, Kakatiya, University)` -> `(Kakatiya University)`, trailing periods). Sanitize active profile `master-profile.json` and prune rogue `Query` entry from `confirmed-additions.json`.
+
+**Plans:**
+- [ ] [Plan 81.1: Generic Sub-Token Elimination & Constituent Word Suppression](.planning/phases/81/81-PLAN.md)
+- [ ] [Plan 81.2: Profile-Aware Competency Subsumption & Redundancy Guard](.planning/phases/81/81-PLAN.md)
+- [ ] [Plan 81.3: Category Reconciliation & Duplicate Sibling Merging](.planning/phases/81/81-PLAN.md)
+- [ ] [Plan 81.4: Education Parsing Punctuation Hygiene & Profile State Sanitization](.planning/phases/81/81-PLAN.md)
+- [ ] [Plan 81.5: Empirical Verification & Regression Testing](.planning/phases/81/81-PLAN.md)
+---
+
 
 
