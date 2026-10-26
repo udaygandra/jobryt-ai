@@ -99,7 +99,10 @@ const EVERYDAY_VOCABULARY_NOUNS = new Set([
   'activity', 'activities', 'manner', 'basis', 'service', 'services',
   'requisition', 'results', 'result', 'initiative', 'initiatives', 'bugs', 'bug', 'language',
   'problem', 'problems', 'culture', 'cultures', 'environment', 'infrastructure', 'architecture',
-  'design', 'responsiveness', 'expectation', 'expectations', 'approach', 'approaches', 'solution', 'solutions'
+  'design', 'responsiveness', 'expectation', 'expectations', 'approach', 'approaches', 'solution', 'solutions',
+  'information', 'accommodations', 'accommodation', 'transparency', 'attribution', 'description',
+  'instructions', 'instruction', 'overview', 'summary', 'process', 'processes', 'submission', 'submissions',
+  'details', 'notice', 'notices', 'disclaimer', 'disclaimers', 'equity', 'regulations', 'regulation', 'policy', 'policies'
 ]);
 
 const ROLE_TITLE_PATTERNS = new Set([
@@ -169,7 +172,7 @@ const ISOLATED_CATEGORY_NOUNS = new Set([
   'initiatives', 'bugs', 'bug', 'infrastructure', 'architecture', 'responsiveness', 'culture', 'finance',
   'query', 'queries', 'querying', 'database', 'databases', 'table', 'tables', 'transformation', 'transformations',
   'development', 'optimization', 'management', 'analysis', 'delivery', 'records', 'care', 'support', 'flow',
-  'unit', 'chain', 'reporting', 'ledger', 'triage', 'treatment', 'coordination', 'workflow', 'drafting', 'inspection',
+  'unit', 'chain', 'reporting', 'ledger', 'treatment', 'coordination', 'workflow', 'drafting', 'inspection',
   'modeling', 'reconciliation', 'statement', 'statements'
 ]);
 
@@ -197,14 +200,15 @@ const CONNECTOR_WORDS = new Set([
 // Header category patterns
 const SECTION_HEADERS = {
   boilerplate: [
-    /^(?:about (?:the job|the role|us|our company|the company|the team|[a-z0-9\s&'-]+)|who we are|what we do|company overview|our mission|our vision|our culture|our story|why (?:join|work with) us|life at [a-z0-9\s&'-]+)\b/i,
+    /^(?:about (?:the job|the role|us|our company|the company|the team|[a-z0-9\s&'-]+)|who we are|what we do|company overview|our mission|our vision|our culture|our story|why (?:join|work with) us|why\s+[a-z0-9\s&'-]+|life at [a-z0-9\s&'-]+)\b/i,
     /^(?:what you (?:get|will get)|what we offer|perks|benefits|compensation|salary (?:range|and benefits)|our benefits|total rewards|employee perks|rewards|health benefits|financial benefits|other benefits)\b/i,
     /^(?:equal (?:opportunity|employment)|eeo|affirmative action|diversity (?:&|and) inclusion|legal (?:notice|disclaimer)|privacy notice|accommodations?|conditions of employment|linguistic requirements|working conditions|employment equity|notice|security and safety|work conditions(?: and physical capabilities)?)\b/i,
-    /^(?:how to apply|application (?:process|instructions)|to apply|apply now|how to join|submissions?|interview process)\b/i,
-    /^(?:job details|work location|terms of employment|work setting|schedule|hours|work schedule|source|overview)\b/i
+    /^(?:how to apply|application (?:process|instructions)|to apply|apply now|how to join|submissions?|interview process|how we (?:hire|work|interview))\b/i,
+    /^(?:job details|work location|terms of employment|work setting|schedule|hours|work schedule|source|overview)\b/i,
+    /^(?:additional (?:information|details|notes)|other information|salary transparency(?:\s+matters)?|pay transparency|compensation transparency|ai use(?:\b|we)|use of ai|artificial intelligence(?:\s*\(ai\))?|automated decision[- ]making|great places to work|media agency of the year|awards?(?:\s+and\s+recognition)?|company credentials|credentials|work your world)\b/i
   ],
   required: [
-    /^(?:.*?\b(?:qualifications|requirements)|what you(?:'ll)? need|what you bring|must[- ]haves?|skills required|who you are|essential (?:skills|criteria|requirements)|minimum qualifications|experience and specialization|computer and technology knowledge)\b/i
+    /^(?:.*?\b(?:qualifications|requirements)|what you(?:'ll)? need|what you bring|what we(?:'re| are|\s*re)? looking for|what we seek|what we want|must[- ]haves?|skills required|who you are|essential (?:skills|criteria|requirements)|minimum qualifications|experience and specialization|computer and technology knowledge)\b/i
   ],
   preferred: [
     /^(?:preferred (?:qualifications|skills|experience)|nice[- ]to[- ]haves?|bonus (?:points|skills|qualifications)|desired (?:skills|experience)|pluses?|additional qualifications|assets?)\b/i
@@ -228,6 +232,7 @@ function cleanFormatting(raw) {
     .replace(/<[^>]+>/g, ' ') // Strip remaining inline HTML tags
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1') // Strip markdown links [text](url) -> text
     .replace(/[*_#`~>]/g, ' ') // Strip markdown syntax characters
+    .replace(/(Salary Transparency|AI Use|Additional Information|Accommodations|Work Your World|Great Places to Work)/gi, '\n$1\n') // Normalize glued boilerplate headers
     .replace(/\r\n/g, '\n')
     .replace(/\r/g, '\n')
     .replace(/[ \t]+/g, ' ')
@@ -267,7 +272,7 @@ function segmentJobDescription(text) {
     // Check if line looks like a header (short line, ending with colon, uppercase, or standalone title)
     const isHeaderLine = (
       trimmed.length <= 65 &&
-      (trimmed.endsWith(':') || /^[A-Z0-9\s/&,-]+$/.test(trimmed) || /^[A-Z][a-zA-Z0-9\s/&,-]{2,40}$/.test(trimmed))
+      (trimmed.endsWith(':') || /^[A-Z0-9\s/&,'’\-]+$/.test(trimmed) || /^[A-Z][a-zA-Z0-9\s/&,'’\-]{2,50}$/.test(trimmed))
     );
 
     if (isHeaderLine) {
@@ -324,24 +329,30 @@ function detectLanguageSupport(text) {
  */
 function learnAcronymPairs(text) {
   const acronyms = {};
-  // Pattern 1: Expansion (ACRONYM)
-  const pattern1 = /\b([A-Z][A-Za-z0-9&/-]+(?:\s+[A-Za-z0-9&/-]+){1,5})\s*\(([A-Z0-9]{2,8})\)/g;
+  // Pattern 1: Expansion (ACRONYM) - strictly on same line
+  const pattern1 = /\b([A-Z][A-Za-z0-9&/-]+(?:[^\S\r\n]+[A-Za-z0-9&/-]+){1,5})\s*\(([A-Z0-9]{2,8})\)/g;
   let match;
   while ((match = pattern1.exec(text)) !== null) {
     let expansion = match[1].trim();
     const abbr = match[2].trim();
     if (abbr.length >= 2 && !ENGLISH_STOPWORDS.has(abbr.toLowerCase())) {
-      // If leading word is an adjective like 'Current', 'Active', 'Demonstrated', strip it to match exact acronym words
-      const words = expansion.split(/\s+/);
-      if (words.length > abbr.length && ['Current', 'Active', 'Demonstrated', 'Strong', 'Working', 'Hands-on', 'Prior'].includes(words[0])) {
-        expansion = words.slice(1).join(' ');
+      const words = expansion.split(/[^\S\r\n]+/);
+      // If words exceed acronym length, align to the trailing words matching acronym initials
+      if (words.length > abbr.length) {
+        const trailing = words.slice(-abbr.length);
+        const initials = trailing.map(w => w[0].toUpperCase()).join('');
+        if (initials === abbr.toUpperCase()) {
+          expansion = trailing.join(' ');
+        } else if (['Current', 'Active', 'Demonstrated', 'Strong', 'Working', 'Hands-on', 'Prior', 'Use'].includes(words[0])) {
+          expansion = words.slice(1).join(' ');
+        }
       }
       acronyms[abbr] = expansion;
     }
   }
 
-  // Pattern 2: ACRONYM (Expansion)
-  const pattern2 = /\b([A-Z0-9]{2,8})\s*\(([A-Z][A-Za-z0-9&/-]+(?:\s+[A-Za-z0-9&/-]+){1,5})\)/g;
+  // Pattern 2: ACRONYM (Expansion) - strictly on same line
+  const pattern2 = /\b([A-Z0-9]{2,8})\s*\(([A-Z][A-Za-z0-9&/-]+(?:[^\S\r\n]+[A-Za-z0-9&/-]+){1,5})\)/g;
   while ((match = pattern2.exec(text)) !== null) {
     const abbr = match[1].trim();
     const expansion = match[2].trim();
@@ -648,9 +659,18 @@ function analyzeJobDescription(arg1 = '', arg2 = '') {
     }
   }
 
+  let validator = null;
+  try {
+    const tm = require('./term-matcher');
+    validator = tm.isLegitimateCompetency;
+  } catch (_) {}
+
   // 7. Aggregate frequencies and compute saturating TF * weight
   const termMap = new Map();
   for (const c of candidatePool) {
+    if (validator && !validator(c.term, { targetRole: cleanTitleInput }, {})) {
+      continue;
+    }
     const key = c.canonical;
     if (!termMap.has(key)) {
       termMap.set(key, {

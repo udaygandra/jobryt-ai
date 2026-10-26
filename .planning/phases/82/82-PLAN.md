@@ -107,9 +107,9 @@ Completely eradicate random English vocabulary words, adverbs (e.g. `Technically
 </task>
 
 ## Success Criteria
-- [ ] Zero adverbs, bare adjectives, conjunction fragments, or bare verbs extracted as skills.
-- [ ] Zero HR, EEO, or AI boilerplate clauses present in ATS gap lists.
-- [ ] Confirmed skills are woven naturally into experience bullets with zero robotic template suffixes.
-- [ ] Starcom Canada JD yields clean technical tools (`Datorama`, `API`, `SFTP`, `SQL`, `DoubleClick`, `Google Analytics`, `Adobe Omniture`) and healthy ATS score.
-- [ ] Browser testing confirms flawless "Apply & Tailor PDF" flow without noise words.
-- [ ] All 76+ tailor tests + new Phase 82 test suite pass with 100% Truth-Lock compliance.
+- [x] Zero adverbs, bare adjectives, conjunction fragments, or bare verbs extracted as skills.
+- [x] Zero HR, EEO, or AI boilerplate clauses present in ATS gap lists.
+- [x] Confirmed skills are woven naturally into experience bullets with zero robotic template suffixes.
+- [x] Starcom Canada JD yields clean technical tools (`Datorama`, `API`, `SFTP`, `SQL`, `DoubleClick`, `Google Analytics`, `Adobe Omniture`) and healthy ATS score.
+- [x] Browser testing confirms flawless "Apply & Tailor PDF" flow without noise words.
+- [x] All 76+ tailor tests + new Phase 82 test suite pass with 100% Truth-Lock compliance.

@@ -24,6 +24,8 @@ const {
 const {
   canonicalStem,
   normalizeTerm,
+  cleanFormatting,
+  segmentJobDescription,
   ACTION_VERBS,
   EVERYDAY_VOCABULARY_NOUNS,
   SENIORITY_MODIFIERS,
@@ -74,7 +76,12 @@ const NON_REQUIREMENT_HEADER_RE = new RegExp(
     'how\\s+(?:and\\s+where\\s+)?we\\s+work',
     'equal\\s+opportunity', 'eeo', 'diversity', 'inclusion',
     'interview\\s+process', 'how\\s+to\\s+apply', 'to\\s+apply',
-    'our\\s+(?:stack|process|values|mission|culture)'
+    'our\\s+(?:stack|process|values|mission|culture)',
+    'additional\\s+(?:information|details|notes)',
+    'ai\\s+use|use\\s+of\\s+ai|artificial\\s+intelligence',
+    'salary\\s+transparency|pay\\s+transparency|compensation\\s+transparency',
+    'accommodations?(?:\\s+are\\s+available)?',
+    'great\\s+places\\s+to\\s+work', 'media\\s+agency\\s+of\\s+the\\s+year', 'work\\s+your\\s+world'
   ].join('|') + ')\\b).*$',
   'im'
 );
@@ -184,10 +191,17 @@ function extractSkillCandidatesFromLines(lines, options = {}, profile = {}) {
   const targetRole = options.targetRole || options.jobTitle || '';
 
   for (const line of lines) {
-    // 1. Look for comma/semicolon/slash separated tokens in the line
-    const segments = line.split(/[,;/•|]\s*/);
+    const cleanLine = line
+      .replace(/\band\/or\b/gi, ' and ')
+      .replace(/\beither\/or\b/gi, ' or ')
+      .replace(/\bsuch as\b/gi, ',')
+      .replace(/\bproprietary\s+[A-Z][A-Za-z0-9\s]+?\s+(?:platforms?|systems?|tools?|software|models?|dashboards?|databases?)\b/gi, '');
+
+    // 1. Look for comma/semicolon/slash/and/or separated tokens in the line
+    const segments = cleanLine.split(/[,;•|]\s*|\s+\/\s+|\s+(?:and\/or|either\/or|\/|or)\s+/);
     for (const seg of segments) {
-      const trimmed = seg.replace(/^[•\-–—*#.,:;()&/+\\]+|[•\-–—*#.,:;()&/+\\]+$/g, '').trim();
+      let trimmed = seg.replace(/^[•\-–—*#.,:;()&/+\\]+|[•\-–—*#.,:;()&/+\\]+$/g, '').trim();
+      trimmed = trimmed.replace(/\s+(?:and|or|etc\.?)$/i, '').trim();
       if (!trimmed || trimmed.length < 2 || trimmed.length > 40) continue;
 
       if (isLegitimateCompetency(trimmed, { ...options, targetRole }, profile)) {
@@ -196,9 +210,9 @@ function extractSkillCandidatesFromLines(lines, options = {}, profile = {}) {
     }
 
     // 2. Extract multi-word compound technical/domain phrases (e.g. "Spring Boot", "Intensive Care Unit", "Power Query", "Financial Statement Analysis")
-    const COMPOUND_PHRASE_RE = /\b([A-Z][A-Za-z0-9+#]*(?:\s+[A-Z][A-Za-z0-9+#]*){1,3})\b/g;
+    const COMPOUND_PHRASE_RE = /\b([A-Z][A-Za-z0-9+#]*(?:[^\S\r\n]+[A-Z][A-Za-z0-9+#]*){1,3})\b/g;
     let cm;
-    while ((cm = COMPOUND_PHRASE_RE.exec(line)) !== null) {
+    while ((cm = COMPOUND_PHRASE_RE.exec(cleanLine)) !== null) {
       const phrase = cm[1].trim();
       if (phrase.length > 3 && isLegitimateCompetency(phrase, { ...options, targetRole }, profile)) {
         extracted.add(phrase);
@@ -208,7 +222,7 @@ function extractSkillCandidatesFromLines(lines, options = {}, profile = {}) {
     // 3. Extract uppercase technical tokens (e.g. Python, AWS, Docker, GraphQL, CI/CD, SQL)
     let m;
     SKILL_TOKEN_RE.lastIndex = 0;
-    while ((m = SKILL_TOKEN_RE.exec(line)) !== null) {
+    while ((m = SKILL_TOKEN_RE.exec(cleanLine)) !== null) {
       const tok = m[1].trim();
       if (tok.length > 1 && !REQUIREMENT_STOPWORDS.has(tok.toLowerCase())) {
         if (isLegitimateCompetency(tok, { ...options, targetRole }, profile)) {
@@ -424,12 +438,59 @@ function extractRoleRequirements(jdText, profileArg = {}, optionsArg = {}) {
     options = profileArg;
     profile = optionsArg || {};
   }
-  const reqLines = isolateRequirementLines(jdText);
-  const candidates = extractSkillCandidatesFromLines(reqLines, options, profile);
+  const rawJd = String(jdText || '');
+  const cleanedJd = cleanFormatting(rawJd);
+  const { sections } = segmentJobDescription(cleanedJd);
+
+  // Combine substantive lines: required, preferred, responsibilities
+  const substantiveLines = [
+    ...(sections.required || []),
+    ...(sections.preferred || []),
+    ...(sections.responsibilities || [])
+  ];
+  const scanLines = substantiveLines.length > 0 ? substantiveLines : (sections.other?.length > 0 ? sections.other : isolateRequirementLines(rawJd));
+
+  let candidates = extractSkillCandidatesFromLines(scanLines, options, profile);
+
+  // Also discover genuine technical tools/platforms mentioned across substantive lines
+  const scanText = scanLines.join('\n')
+    .replace(/\bproprietary\s+[A-Z][A-Za-z0-9\s]+?\s+(?:platforms?|systems?|tools?|software|models?|dashboards?|databases?)\b/gi, '');
+  const allAcronyms = (scanText.match(/\b([A-Z0-9#+]{2,6})\b/g) || []);
+  for (const ac of allAcronyms) {
+    if (isLegitimateCompetency(ac, options, profile) && !candidates.some(c => c.toLowerCase() === ac.toLowerCase())) {
+      candidates.push(ac);
+    }
+  }
+
+  // Proper-noun technical tools (strictly on single lines with horizontal whitespace)
+  const properMatches = (scanText.match(/\b([A-Z][a-z0-9+#]+(?:[^\S\r\n]+[A-Z][a-z0-9+#]+)?)\b/g) || []);
+  for (const pm of properMatches) {
+    const trimmed = pm.trim();
+    if (trimmed.length >= 3 && isLegitimateCompetency(trimmed, options, profile) && !candidates.some(c => c.toLowerCase() === trimmed.toLowerCase())) {
+      candidates.push(trimmed);
+    }
+  }
+
+  // Universal Sub-Token and Super-String Suppression:
+  // If 'Adobe Media Optimizer' is present, suppress 'Adobe Media' and 'Adobe'.
+  // If 'Google Analytics' is present, suppress 'Google' and 'Analytics'.
+  candidates = candidates.filter(cand => {
+    const candLower = cand.toLowerCase();
+    return !candidates.some(other => {
+      const otherLower = other.toLowerCase();
+      if (otherLower === candLower) return false;
+      if (otherLower.length <= candLower.length) return false;
+      const words = otherLower.split(/\s+/);
+      const candWords = candLower.split(/\s+/);
+      if (candWords.length === 1) return words.includes(candLower);
+      return otherLower.includes(candLower);
+    });
+  });
+
   const buckets = classifyRequirementsIntoBuckets(candidates, profile, options);
 
   return {
-    requirementLinesCount: reqLines.length,
+    requirementLinesCount: scanLines.length,
     rawCandidatesCount: candidates.length,
     existing: buckets.existing,
     supportedByResume: buckets.supportedByResume,

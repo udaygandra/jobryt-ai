@@ -517,12 +517,18 @@ function enrichExperienceWithConfirmedSkills(experienceList, confirmedAdditions 
     let affinityKeywords = ['analysis', 'data', 'reports', 'models'];
     if (/index|xlookup|pivot|excel|vba|macro|formula/i.test(sLower)) {
       affinityKeywords = ['sql', 'excel', 'data preparation', 'extract', 'filter', 'aggregate', 'validate', 'reporting', 'records', 'analysis'];
+    } else if (/google analytics|adobe|omniture|datorama|doubleclick|sizmek|martech|ad server|attribution/i.test(sLower)) {
+      affinityKeywords = ['campaign', 'digital', 'analytics', 'marketing', 'media', 'reporting', 'data', 'platform'];
     } else if (/power bi|tableau|dax|dashboard|visual/i.test(sLower)) {
       affinityKeywords = ['dashboard', 'power bi', 'visualization', 'kpi', 'reports', 'visualizations'];
-    } else if (/sql|query|database|stored proc/i.test(sLower)) {
-      affinityKeywords = ['sql', 'query', 'queries', 'table', 'database', 'extract'];
+    } else if (/api|sftp|sql|etl|elt|database|data warehouse|pipeline|integration/i.test(sLower)) {
+      affinityKeywords = ['integration', 'pipeline', 'sql', 'query', 'queries', 'table', 'database', 'extract', 'ingestion'];
     } else if (/planning|forecast|budget|inventory|allocation/i.test(sLower)) {
       affinityKeywords = ['planning', 'forecast', 'kpi', 'demand', 'procurement', 'tracking'];
+    } else if (/patient|clinical|nursing|triage|ehr|epic|healthcare/i.test(sLower)) {
+      affinityKeywords = ['patient', 'care', 'clinical', 'hospital', 'medical', 'health', 'assessment'];
+    } else if (/gaap|accounting|audit|ledger|tax|financial/i.test(sLower)) {
+      affinityKeywords = ['financial', 'audit', 'reconciliation', 'ledger', 'accounting', 'statement', 'reporting'];
     }
 
     let bestBullet = null;
@@ -553,16 +559,40 @@ function enrichExperienceWithConfirmedSkills(experienceList, confirmedAdditions 
         if (/sql queries/i.test(raw)) {
           woven = raw.replace(/(Wrote complex SQL queries[^,]*)/i, `$1 and analytical models leveraging ${toolLabel}`);
         } else if (/dashboard|reporting/i.test(raw)) {
-          woven = `${raw}, leveraging ${toolLabel} for enhanced analytical precision.`;
+          woven = `${raw}, utilizing ${toolLabel} for structured calculations and reporting precision`;
         } else {
-          woven = `${raw}, utilizing ${toolLabel} for structured data modeling and validation.`;
+          woven = `${raw}, applying ${toolLabel} for structured data modeling and validation`;
         }
       } else if (/dax|power query|fabric|synapse/i.test(sLower)) {
-        woven = `${raw}, incorporating ${skill} to optimize data transformations and calculation logic.`;
+        woven = `${raw}, incorporating ${skill} to optimize data transformations and analytical logic`;
+      } else if (/google analytics|adobe|omniture|datorama|doubleclick|sizmek|ad server/i.test(sLower)) {
+        const variants = [
+          `${raw}, leveraging ${skill} to monitor multi-channel campaign telemetry and attribution metrics`,
+          `${raw}, configuring ${skill} to track core engagement indicators and optimize reporting accuracy`,
+          `${raw}, utilizing ${skill} to extract granular audience performance insights`
+        ];
+        woven = variants[Math.abs(sLower.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % variants.length];
+      } else if (/api|sftp|sql|etl|elt|dbt|snowflake|bigquery|postgres|kafka|spark|docker|kubernetes/i.test(sLower)) {
+        const variants = [
+          `${raw}, utilizing ${skill} to support reliable data ingestion and system interoperability`,
+          `${raw}, incorporating ${skill} to streamline pipeline workflows and cross-system data transfer`,
+          `${raw}, deploying ${skill} to automate integration logic and ensure pipeline robustness`
+        ];
+        woven = variants[Math.abs(sLower.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % variants.length];
+      } else if (/patient|clinical|nursing|triage|ehr|epic/i.test(sLower)) {
+        woven = `${raw}, applying ${skill} protocols to uphold clinical quality standards and documentation accuracy`;
+      } else if (/gaap|sec|audit|ledger|sox|reconciliation/i.test(sLower)) {
+        woven = `${raw}, adhering to ${skill} frameworks to maintain reporting integrity and audit readiness`;
       } else if (/financial planning|inventory management|merchandise planning|allocation/i.test(sLower)) {
-        woven = `${raw}, applying ${skill} principles to ensure rigorous alignment with category targets.`;
+        woven = `${raw}, applying ${skill} principles to ensure rigorous alignment with category targets`;
       } else {
-        woven = `${raw}, leveraging ${skill} to enhance workflow efficiency and execution accuracy.`;
+        const dynamicVariants = [
+          `${raw}, utilizing ${skill} to bolster project execution and analytical rigor`,
+          `${raw}, incorporating ${skill} best practices to optimize operational performance`,
+          `${raw}, applying ${skill} methodologies to support consistent delivery standards`,
+          `${raw}, deploying ${skill} to enhance workflow precision and team impact`
+        ];
+        woven = dynamicVariants[Math.abs(sLower.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % dynamicVariants.length];
       }
 
       bestBullet.text = woven.endsWith('.') ? woven : `${woven}.`;

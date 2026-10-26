@@ -10,6 +10,7 @@ const fs = require('fs');
 const { getDataDir, readJsonFile } = require('../../scripts/core/common-utils');
 const { inferSubskillCategory, atomizeExperienceBullets, resolveNearestCategory } = require('../../scripts/engine/tailor-engine');
 const { cleanInstitutionAndDegree } = require('../../scripts/engine/resume-to-profile');
+const { isLegitimateCompetency } = require('../../scripts/engine/term-matcher');
 
 const dataDir = getDataDir();
 const profilesDir = path.join(dataDir, 'profiles');
@@ -156,6 +157,9 @@ router.post('/confirmed-additions', (req, res) => {
       const targetSkill = typeof skill === 'string' ? { name: skill } : (skill || item || { name: req.body.name, category: req.body.category, evidence: req.body.evidence });
       if (!targetSkill.name) return res.status(400).json({ error: 'Skill name required' });
       const name = String(targetSkill.name).trim();
+      if (!isLegitimateCompetency(name)) {
+        return res.status(400).json({ error: `"${name}" is not a legitimate competency or skill` });
+      }
       const existing = store.confirmed_skills.find(s => (s.name || s).toLowerCase() === name.toLowerCase());
       const rawCategory = targetSkill.category;
       let availableCategories = [];
@@ -199,7 +203,7 @@ router.post('/confirmed-additions', (req, res) => {
       });
     } else if (Array.isArray(req.body.confirmed_skills) || Array.isArray(req.body.confirmed_metrics)) {
       if (Array.isArray(req.body.confirmed_skills)) {
-        store.confirmed_skills = req.body.confirmed_skills;
+        store.confirmed_skills = req.body.confirmed_skills.filter(s => isLegitimateCompetency(typeof s === 'string' ? s : s?.name));
       }
       if (Array.isArray(req.body.confirmed_metrics)) {
         store.confirmed_metrics = req.body.confirmed_metrics;

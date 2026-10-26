@@ -82,6 +82,14 @@ function isRoleTitle(term, options = {}, profile = {}) {
   return false;
 }
 
+const nlp = require('compromise');
+
+const LINGUISTIC_TECH_EXCEPTIONS = new Set([
+  'react', 'agile', 'git', 'spark', 'spring', 'node', 'flutter', 'go', 'rust',
+  'dax', 'sas', 'r', 'c', 'bash', 'sql', 'api', 'sftp', 'etl', 'elt', 'datorama',
+  'power', 'power bi', 'linux', 'unix', 'vue', 'angular', 'scrum', 'kanban', 'jira', 'confluence'
+]);
+
 /**
  * Validates whether a term represents a genuine competency, technical tool,
  * domain skill, or qualification rather than an everyday English word,
@@ -98,33 +106,129 @@ function isLegitimateCompetency(term, options = {}, profile = {}) {
   // 2. Check if it's a seniority modifier
   if (SENIORITY_MODIFIERS && SENIORITY_MODIFIERS.has(lower)) return false;
 
-  // 3. Check if it's an everyday English vocabulary noun or conversational verb
+  // 3. Pure numbers, cardinal values, or numerical ranges (e.g. 3-4, 1-2, 100)
+  if (/^\d+(?:[–—\-]\d+)?\+?$/.test(lower) || /^\d+\s*[-–—]\s*\d+$/.test(lower)) {
+    return false;
+  }
+
+  // 4. Check if it's an everyday English vocabulary noun or conversational verb
   if ((EVERYDAY_VOCABULARY_NOUNS && EVERYDAY_VOCABULARY_NOUNS.has(lower)) ||
       (EVERYDAY_CONVERSATIONAL_VERBS && EVERYDAY_CONVERSATIONAL_VERBS.has(lower))) {
     return false;
   }
 
-  // 4. Check if it's an isolated category noun
+  // 5. Check if it's an isolated category noun
   if (ISOLATED_CATEGORY_NOUNS && ISOLATED_CATEGORY_NOUNS.has(lower)) return false;
 
-  // 5. Check if it's generic filler or soft buzzword
+  // 6. Check if it's generic filler or soft buzzword
   if ((GENERIC_FILLER_TERMS && GENERIC_FILLER_TERMS.has(lower)) ||
       (SOFT_BUZZWORDS && SOFT_BUZZWORDS.has(lower))) {
     return false;
   }
 
-  // 6. Action verb check
+  // 7. Action verb check
   if (ACTION_VERBS && ACTION_VERBS.has(lower)) return false;
 
-  // 7. Check if term matches employer company name or company brand token
+  // 8. Check if term matches employer company name or company brand token
   const companyName = (options.company || '').toLowerCase().trim();
   if (companyName && companyName.length >= 3) {
     if (lower === companyName || lower.includes(companyName) || companyName.includes(lower)) {
       return false;
     }
+    const compWords = companyName.split(/\s+/).filter(w => w.length >= 4 && !['canada', 'americas', 'global', 'north', 'south', 'east', 'west', 'inc', 'llc', 'corp', 'ltd', 'group', 'media'].includes(w));
+    if (compWords.some(w => lower === w || lower.split(/\s+/).includes(w))) {
+      return false;
+    }
   }
 
-  // 8. Universal participle, past-tense verb, and conversational fragment guard
+  // 9. Linguistic Part-of-Speech Validation (via local compromise NLP)
+  const clean = term.trim().replace(/^["'‘“]+|["'’”]+$/g, '');
+  const words = clean.split(/\s+/);
+
+  // If candidate profile already has this skill verified, honor it
+  if (profile && Array.isArray(profile.skills) && profile.skills.some(s => s.toLowerCase() === lower)) {
+    return true;
+  }
+
+  if (words.length > 1) {
+    const doc = nlp(clean);
+    const terms = doc.json()[0]?.terms || [];
+    if (!terms.length) return false;
+
+    // Check boundary tags: cannot start or end with Conjunction, Preposition, Determiner, Pronoun, or Adverb
+    const firstTags = terms[0].tags;
+    const lastTags = terms[terms.length - 1].tags;
+    if (firstTags.includes('Conjunction') || firstTags.includes('Preposition') || firstTags.includes('Determiner') || firstTags.includes('Pronoun') || firstTags.includes('Adverb')) return false;
+    if (lastTags.includes('Conjunction') || lastTags.includes('Preposition') || lastTags.includes('Determiner') || lastTags.includes('Pronoun')) return false;
+
+    // Multi-word phrase cannot start with a verb, past participle, or gerund (unless in tech exceptions like Spring Boot)
+    const firstWordLower = words[0].toLowerCase();
+    if (!LINGUISTIC_TECH_EXCEPTIONS.has(firstWordLower)) {
+      const canBeNoun = firstTags.includes('Noun') || (terms[0].switch && terms[0].switch.includes('Noun'));
+      if (firstTags.includes('Participle') || firstTags.includes('PastTense') ||
+          (firstTags.includes('Verb') && !canBeNoun) ||
+          (firstTags.includes('Gerund') && !canBeNoun)) {
+        return false;
+      }
+    }
+
+    // Check if phrase is an organization entity (e.g. Publicis Media, Omnicom Group) rather than a competency
+    const lastWordLower = words[words.length - 1].toLowerCase();
+    const orgSuffixes = new Set(['media', 'group', 'network', 'holdings', 'capital', 'partners', 'agency', 'consulting', 'ventures', 'enterprises', 'firm', 'company', 'corporation']);
+    if (orgSuffixes.has(lastWordLower) && terms.some(t => t.tags.includes('Organization')) && !LINGUISTIC_TECH_EXCEPTIONS.has(lower)) {
+      return false;
+    }
+
+    // Discard phrases ending with generic qualifiers or everyday vocabulary nouns
+    if (['skills', 'skill', 'abilities', 'ability', 'qualifications', 'qualification', 'knowledge', 'experience', 'background'].includes(lastWordLower)) {
+      const nonLast = words.slice(0, -1);
+      const nonLastDoc = nlp(nonLast.join(' '));
+      const nonLastTerms = nonLastDoc.json()[0]?.terms || [];
+      const hasSubstantiveNoun = nonLastTerms.some(t => t.tags.includes('Noun') || t.tags.includes('Acronym') || t.tags.includes('ProperNoun'));
+      if (!hasSubstantiveNoun) return false;
+    }
+
+    // Reject phrases whose final head word is an everyday structural/filler noun (e.g. Additional Information, Important Details)
+    if (!LINGUISTIC_TECH_EXCEPTIONS.has(lower) && EVERYDAY_VOCABULARY_NOUNS && EVERYDAY_VOCABULARY_NOUNS.has(lastWordLower)) {
+      return false;
+    }
+
+    // Must have at least one Noun, Acronym, or ProperNoun across the phrase
+    const hasNoun = terms.some(t => t.tags.includes('Noun') || t.tags.includes('Acronym') || t.tags.includes('ProperNoun'));
+    if (!hasNoun) return false;
+
+    // Reject clause-like phrases with conversational verbs
+    if (terms.some(t => ['replace', 'believe', 'expect', 'matters', 'matter', 'support', 'assist', 'attracts', 'reflects', 'offers', 'offer', 'reviewing', 'analyzing', 'building'].includes(t.normal))) {
+      return false;
+    }
+  } else {
+    // Single-word token validation
+    if (!LINGUISTIC_TECH_EXCEPTIONS.has(lower) && !(/^[A-Z0-9#+]{2,6}$/.test(clean) && !['AND', 'FOR', 'THE', 'YOU', 'ARE', 'OUR'].includes(clean))) {
+      const lowerDoc = nlp(lower);
+      const lowerTerms = lowerDoc.json()[0]?.terms || [];
+      if (lowerTerms.length) {
+        const tags = lowerTerms[0].tags;
+
+        // Reject adverbs (e.g. Technically, Directly, Effectively, Seamlessly)
+        if (tags.includes('Adverb') || lower.endsWith('ly')) return false;
+
+        // Reject connectors, prepositions, determiners, pronouns, modals, values
+        if (tags.includes('Conjunction') || tags.includes('Preposition') ||
+            tags.includes('Determiner') || tags.includes('Pronoun') ||
+            tags.includes('Modal') || tags.includes('Value')) {
+          return false;
+        }
+
+        // Reject bare verbs and gerunds (e.g. Planning, Buying, Create, Learn, Translate, Provide, Cope)
+        if (tags.includes('Gerund') || tags.includes('Verb')) return false;
+
+        // Reject standalone adjectives without noun usage (e.g. Effective, Strong, Capable)
+        if (tags.includes('Adjective') && !tags.includes('Noun')) return false;
+      }
+    }
+  }
+
+  // 10. Universal participle, past-tense verb, and conversational fragment guard
   const CONVERSATIONAL_PRONOUNS_DETERMINERS = new Set([
     'our', 'your', 'their', 'my', 'his', 'her', 'its', 'we', 'you', 'they', 'every',
     'someone', 'anyone', 'everyone', 'nobody', 'another', 'other', 'others', 'top', 'new'
@@ -142,10 +246,10 @@ function isLegitimateCompetency(term, options = {}, profile = {}) {
   }
 
   // Check multi-word phrases for conversational leading/trailing words
-  const words = lower.split(/\s+/);
-  if (words.length >= 2) {
-    const firstWord = words[0];
-    const lastWord = words[words.length - 1];
+  const lowerWords = lower.split(/\s+/);
+  if (lowerWords.length >= 2) {
+    const firstWord = lowerWords[0];
+    const lastWord = lowerWords[lowerWords.length - 1];
 
     if (CONVERSATIONAL_PRONOUNS_DETERMINERS.has(firstWord) || CONVERSATIONAL_PRONOUNS_DETERMINERS.has(lastWord)) {
       return false;
@@ -160,7 +264,7 @@ function isLegitimateCompetency(term, options = {}, profile = {}) {
       return false;
     }
 
-    if (words.every(w =>
+    if (lowerWords.every(w =>
       (EVERYDAY_VOCABULARY_NOUNS && EVERYDAY_VOCABULARY_NOUNS.has(w)) ||
       (EVERYDAY_CONVERSATIONAL_VERBS && EVERYDAY_CONVERSATIONAL_VERBS.has(w)) ||
       (GENERIC_FILLER_TERMS && GENERIC_FILLER_TERMS.has(w)) ||
