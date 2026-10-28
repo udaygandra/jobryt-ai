@@ -22,9 +22,9 @@ const crypto = require('crypto');
 let mammoth = null;
 try {
   mammoth = require('mammoth');
-} catch (_) {}
+} catch (_) { }
 
-const { calculateYearsOfExperience, cleanDocxAndMarkdownArtifacts, cleanInstitutionAndDegree } = require('./resume-to-profile');
+const { calculateYearsOfExperience, cleanDocxAndMarkdownArtifacts } = require('./resume-to-profile');
 
 /**
  * Universal text hygiene normalizer:
@@ -393,7 +393,7 @@ function extractResumeLocallyFromText(rawText) {
   if (phoneMatch) profile.contact.phone = phoneMatch[0].trim();
 
   const linkedinMatch = cleanText.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/([a-zA-Z0-9_\-]+)(?:\/|[?\s]|$)/i) ||
-                        cleanText.match(/(?:linkedin\s*[:\/]\s*(?:https?:\/\/linkedin\.com\/in\/)?)([a-zA-Z0-9_\-]+)(?:\b|$)/i);
+    cleanText.match(/(?:linkedin\s*[:\/]\s*(?:https?:\/\/linkedin\.com\/in\/)?)([a-zA-Z0-9_\-]+)(?:\b|$)/i);
   if (linkedinMatch) {
     const handle = linkedinMatch[1].trim();
     if (!handle.match(/^(?:Learning|Recruiter|Sales|Premium|Profile|Company)$/i)) {
@@ -402,7 +402,7 @@ function extractResumeLocallyFromText(rawText) {
   }
 
   const githubMatch = cleanText.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/([a-zA-Z0-9_\-]+)(?:\/|[?\s]|$)/i) ||
-                      cleanText.match(/(?:github\s*[:\/]\s*(?:https?:\/\/github\.com\/)?)([a-zA-Z0-9_\-]+)(?:\b|$)/i);
+    cleanText.match(/(?:github\s*[:\/]\s*(?:https?:\/\/github\.com\/)?)([a-zA-Z0-9_\-]+)(?:\b|$)/i);
   if (githubMatch) {
     const handle = githubMatch[1].trim();
     if (!handle.match(/^(?:Actions|Repositories|Workflow|Enterprise|Desktop|Profile)$/i)) {
@@ -438,12 +438,12 @@ function extractResumeLocallyFromText(rawText) {
   for (let i = 0; i < Math.min(6, rawLines.length); i++) {
     const line = rawLines[i];
     if (line.length >= 2 && line.length < 45 &&
-        !line.includes('@') &&
-        !line.includes('http') &&
-        !line.includes('/') &&
-        !line.includes('|') &&
-        !line.match(/\d{3}/) &&
-        !line.match(/^(?:resume|curriculum|cv|summary|objective|profile)/i)) {
+      !line.includes('@') &&
+      !line.includes('http') &&
+      !line.includes('/') &&
+      !line.includes('|') &&
+      !line.match(/\d{3}/) &&
+      !line.match(/^(?:resume|curriculum|cv|summary|objective|profile)/i)) {
       profile.name = line.replace(/^(?:Name:\s*|[#\s]+)/i, '').trim();
       break;
     }
@@ -453,12 +453,12 @@ function extractResumeLocallyFromText(rawText) {
   for (let i = 0; i < Math.min(6, rawLines.length); i++) {
     const line = rawLines[i];
     if (line !== profile.name &&
-        line.length > 2 && line.length < 50 &&
-        !line.includes('@') &&
-        !line.includes('|') &&
-        !line.includes('+') &&
-        !line.match(/^(?:resume|curriculum|cv|summary|objective|profile|contact)/i) &&
-        line.match(/\b(?:Analyst|Engineer|Developer|Architect|Scientist|Specialist|Manager|Consultant|Administrator|Designer)\b/i)) {
+      line.length > 2 && line.length < 50 &&
+      !line.includes('@') &&
+      !line.includes('|') &&
+      !line.includes('+') &&
+      !line.match(/^(?:resume|curriculum|cv|summary|objective|profile|contact)/i) &&
+      line.match(/\b(?:Analyst|Engineer|Developer|Architect|Scientist|Specialist|Manager|Consultant|Administrator|Designer)\b/i)) {
       const foundTitle = line.replace(/^[#\s]+/, '').trim();
       if (!profile.target_titles.includes(foundTitle)) {
         profile.target_titles.push(foundTitle);
@@ -926,7 +926,7 @@ function extractResumeLocallyFromText(rawText) {
   function extractDateFromEduLine(line) {
     if (!line) return { dateStr: '', remaining: '' };
     const rangeMatch = line.match(DATE_RANGE_REGEX) ||
-                       line.match(/\b(?:19|20)\d\d\s*(?:–|—|-|\bto\b)\s*(?:Present|Current|(?:19|20)\d\d)\b/i);
+      line.match(/\b(?:19|20)\d\d\s*(?:–|—|-|\bto\b)\s*(?:Present|Current|(?:19|20)\d\d)\b/i);
     if (rangeMatch) {
       const dateStr = rangeMatch[0].trim();
       const remaining = line.replace(rangeMatch[0], '').replace(/[()•·\-,|]+$/, '').replace(/^[()•·\-,|]+/, '').trim();
@@ -949,8 +949,8 @@ function extractResumeLocallyFromText(rawText) {
         curEdu.institution = '';
       }
       educationList.push({
-        degree: cleanInstitutionAndDegree(curEdu.degree),
-        institution: cleanInstitutionAndDegree(curEdu.institution),
+        degree: curEdu.degree.trim(),
+        institution: curEdu.institution.trim(),
         dates: curEdu.dates.trim(),
         year: curEdu.dates.trim()
       });
@@ -1078,7 +1078,7 @@ function extractResumeLocallyFromText(rawText) {
         profile.contact.country_code = detected;
         profile.country_code = detected;
       }
-    } catch (_) {}
+    } catch (_) { }
   }
 
   // Filter skills by primary profession (from header/first target_title)

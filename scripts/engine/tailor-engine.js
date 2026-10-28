@@ -205,21 +205,6 @@ function computeTfIdfAtsScore(jobDescription = '', resumeText = '') {
  * are fully restored if omitted or stripped by an LLM response.
  */
 function reconcileSkillsWithMasterProfile(categorizedSkills = {}, profile = {}, confirmedAdditions = []) {
-  if (arguments.length === 2 && Array.isArray(arguments[1]) && categorizedSkills && (categorizedSkills.skills_categorized || categorizedSkills.skills)) {
-    confirmedAdditions = profile;
-    profile = categorizedSkills;
-    categorizedSkills = {};
-  } else if (Array.isArray(categorizedSkills)) {
-    const asObj = {};
-    for (const cat of categorizedSkills) {
-      if (cat && typeof cat === 'object') {
-        const cName = cat.category || cat.name || 'Core Skills';
-        asObj[cName] = cat.items || cat.skills || [];
-      }
-    }
-    categorizedSkills = asObj;
-  }
-
   const result = {};
   if (categorizedSkills && typeof categorizedSkills === 'object' && !Array.isArray(categorizedSkills)) {
     for (const [k, v] of Object.entries(categorizedSkills)) {
@@ -287,11 +272,9 @@ function reconcileSkillsWithMasterProfile(categorizedSkills = {}, profile = {}, 
       if (!sName || !isLegitimateCompetency(sName, {}, profile)) continue;
 
       let targetCat = ca.category;
-      const availableCats = Object.keys(result).filter(c => c !== 'Confirmed Additions' && c !== 'Confirmed Competencies');
       if (!targetCat || targetCat === 'Confirmed Competencies' || targetCat === 'Confirmed Additions') {
+        const availableCats = Object.keys(result).filter(c => c !== 'Confirmed Additions' && c !== 'Confirmed Competencies');
         targetCat = inferSubskillCategory(sName, availableCats);
-      } else {
-        targetCat = resolveNearestCategory(targetCat, availableCats);
       }
 
       if (!result[targetCat]) result[targetCat] = [];
@@ -305,52 +288,7 @@ function reconcileSkillsWithMasterProfile(categorizedSkills = {}, profile = {}, 
   delete result['Confirmed Additions'];
   delete result['Confirmed Competencies'];
 
-  // Dynamic Sibling Category Consolidation:
-  // Reconcile categories that share core semantic stems into a unified category
-  const consolidated = {};
-  const catKeys = Object.keys(result).filter(c => c !== 'Confirmed Additions' && c !== 'Confirmed Competencies');
-  for (const cat of catKeys) {
-    const target = resolveNearestCategory(cat, Object.keys(consolidated));
-    if (!consolidated[target]) {
-      consolidated[target] = [];
-    }
-    for (const item of (result[cat] || [])) {
-      const itemName = typeof item === 'string' ? item : (item && item.name ? item.name : String(item));
-      if (!consolidated[target].some(x => {
-        const xName = typeof x === 'string' ? x : (x && x.name ? x.name : String(x));
-        return xName.toLowerCase() === itemName.toLowerCase();
-      })) {
-        consolidated[target].push(item);
-      }
-    }
-  }
-
-  return consolidated;
-}
-
-/**
- * Dynamic Semantic Category Resolver:
- * Matches incoming category strings against available profile categories using token & lemma overlap.
- * Prevents sibling category duplicates (e.g. 'SQL & Databases' vs 'SQL & Querying',
- * 'Clinical Nursing & Patient Care' vs 'Clinical Care & Inpatient Services') without hardcoded string mappings.
- */
-function resolveNearestCategory(category, availableCategories = []) {
-  if (!category || typeof category !== 'string' || !Array.isArray(availableCategories) || !availableCategories.length) {
-    return category;
-  }
-  const cleanAvail = availableCategories.filter(c => c && c !== 'Confirmed Additions' && c !== 'Confirmed Competencies');
-  const exact = cleanAvail.find(c => c.toLowerCase().trim() === category.toLowerCase().trim());
-  if (exact) return exact;
-
-  const catTokens = category.toLowerCase().split(/[\s&/,-]+/).filter(w => w.length > 2 && !['and', 'the', 'for', 'with', 'services', 'management'].includes(w));
-  for (const avail of cleanAvail) {
-    const availTokens = avail.toLowerCase().split(/[\s&/,-]+/).filter(w => w.length > 2 && !['and', 'the', 'for', 'with', 'services', 'management'].includes(w));
-    const shared = catTokens.filter(t => availTokens.some(at => at.startsWith(t) || t.startsWith(at)));
-    if (shared.length > 0 && (shared.length / Math.min(catTokens.length, availTokens.length)) >= 0.25) {
-      return avail;
-    }
-  }
-  return category;
+  return result;
 }
 
 /**
@@ -395,26 +333,6 @@ function inferSubskillCategory(skillName, availableCategories = []) {
   // 8. Tools, Collaboration & Methodology
   if (/\b(?:agile|scrum|jira|confluence|git|github|ci\/cd|office|automate)\b/i.test(sLower)) {
     return validAvail.find(c => /tools|workflow|collaboration/i.test(c)) || 'Tools & Workflow';
-  }
-  // 9. Healthcare & Clinical Medicine
-  if (/\b(?:nursing|clinical|patient care|icu|picu|ehr|emr|epic|cerner|triage|treatment|vital|cardiac|acls|bls|hipaa|medical|healthcare)\b/i.test(sLower)) {
-    return validAvail.find(c => /clinical|nursing|patient|health|medical/i.test(c)) || 'Clinical & Healthcare Competencies';
-  }
-  // 10. Accounting, Audit & Financial Reporting
-  if (/\b(?:gaap|ifrs|general ledger|ledger|journal|reconciliation|audit|auditing|tax|sec|financial reporting|cpa|sox|dcf|balance sheet)\b/i.test(sLower)) {
-    return validAvail.find(c => /accounting|finance|reporting|audit/i.test(c)) || 'Accounting & Financial Reporting';
-  }
-  // 11. Marketing, Sales & Growth
-  if (/\b(?:marketing|seo|sem|cro|crm|salesforce|hubspot|lead generation|campaign|content|social media|branding|growth)\b/i.test(sLower)) {
-    return validAvail.find(c => /marketing|sales|growth|crm/i.test(c)) || 'Marketing & Growth';
-  }
-  // 12. Engineering, CAD & Structural Modeling
-  if (/\b(?:cad|autocad|solidworks|catia|bim|revit|fea|ansys|structural|civil|mechanical|drafting|gis)\b/i.test(sLower)) {
-    return validAvail.find(c => /engineering|design|cad|modeling/i.test(c)) || 'Engineering & Design';
-  }
-  // 13. Operations, Logistics & Supply Chain
-  if (/\b(?:six sigma|lean|procurement|supply chain|logistics|inventory|warehouse operations|erp|sap|apics|kaizen)\b/i.test(sLower)) {
-    return validAvail.find(c => /operations|supply chain|logistics|management/i.test(c)) || 'Operations & Supply Chain';
   }
 
   return validAvail[0] || 'Technical & Domain Competencies';
@@ -517,18 +435,12 @@ function enrichExperienceWithConfirmedSkills(experienceList, confirmedAdditions 
     let affinityKeywords = ['analysis', 'data', 'reports', 'models'];
     if (/index|xlookup|pivot|excel|vba|macro|formula/i.test(sLower)) {
       affinityKeywords = ['sql', 'excel', 'data preparation', 'extract', 'filter', 'aggregate', 'validate', 'reporting', 'records', 'analysis'];
-    } else if (/google analytics|adobe|omniture|datorama|doubleclick|sizmek|martech|ad server|attribution/i.test(sLower)) {
-      affinityKeywords = ['campaign', 'digital', 'analytics', 'marketing', 'media', 'reporting', 'data', 'platform'];
     } else if (/power bi|tableau|dax|dashboard|visual/i.test(sLower)) {
       affinityKeywords = ['dashboard', 'power bi', 'visualization', 'kpi', 'reports', 'visualizations'];
-    } else if (/api|sftp|sql|etl|elt|database|data warehouse|pipeline|integration/i.test(sLower)) {
-      affinityKeywords = ['integration', 'pipeline', 'sql', 'query', 'queries', 'table', 'database', 'extract', 'ingestion'];
+    } else if (/sql|query|database|stored proc/i.test(sLower)) {
+      affinityKeywords = ['sql', 'query', 'queries', 'table', 'database', 'extract'];
     } else if (/planning|forecast|budget|inventory|allocation/i.test(sLower)) {
       affinityKeywords = ['planning', 'forecast', 'kpi', 'demand', 'procurement', 'tracking'];
-    } else if (/patient|clinical|nursing|triage|ehr|epic|healthcare/i.test(sLower)) {
-      affinityKeywords = ['patient', 'care', 'clinical', 'hospital', 'medical', 'health', 'assessment'];
-    } else if (/gaap|accounting|audit|ledger|tax|financial/i.test(sLower)) {
-      affinityKeywords = ['financial', 'audit', 'reconciliation', 'ledger', 'accounting', 'statement', 'reporting'];
     }
 
     let bestBullet = null;
@@ -559,40 +471,20 @@ function enrichExperienceWithConfirmedSkills(experienceList, confirmedAdditions 
         if (/sql queries/i.test(raw)) {
           woven = raw.replace(/(Wrote complex SQL queries[^,]*)/i, `$1 and analytical models leveraging ${toolLabel}`);
         } else if (/dashboard|reporting/i.test(raw)) {
-          woven = `${raw}, utilizing ${toolLabel} for structured calculations and reporting precision`;
+          woven = `${raw}, leveraging ${toolLabel} for enhanced analytical precision.`;
         } else {
-          woven = `${raw}, applying ${toolLabel} for structured data modeling and validation`;
+          woven = `${raw}, utilizing ${toolLabel} for structured data modeling and validation.`;
         }
       } else if (/dax|power query|fabric|synapse/i.test(sLower)) {
-        woven = `${raw}, incorporating ${skill} to optimize data transformations and analytical logic`;
-      } else if (/google analytics|adobe|omniture|datorama|doubleclick|sizmek|ad server/i.test(sLower)) {
-        const variants = [
-          `${raw}, leveraging ${skill} to monitor multi-channel campaign telemetry and attribution metrics`,
-          `${raw}, configuring ${skill} to track core engagement indicators and optimize reporting accuracy`,
-          `${raw}, utilizing ${skill} to extract granular audience performance insights`
-        ];
-        woven = variants[Math.abs(sLower.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % variants.length];
-      } else if (/api|sftp|sql|etl|elt|dbt|snowflake|bigquery|postgres|kafka|spark|docker|kubernetes/i.test(sLower)) {
-        const variants = [
-          `${raw}, utilizing ${skill} to support reliable data ingestion and system interoperability`,
-          `${raw}, incorporating ${skill} to streamline pipeline workflows and cross-system data transfer`,
-          `${raw}, deploying ${skill} to automate integration logic and ensure pipeline robustness`
-        ];
-        woven = variants[Math.abs(sLower.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % variants.length];
-      } else if (/patient|clinical|nursing|triage|ehr|epic/i.test(sLower)) {
-        woven = `${raw}, applying ${skill} protocols to uphold clinical quality standards and documentation accuracy`;
-      } else if (/gaap|sec|audit|ledger|sox|reconciliation/i.test(sLower)) {
-        woven = `${raw}, adhering to ${skill} frameworks to maintain reporting integrity and audit readiness`;
+        woven = `${raw}, incorporating ${skill} to optimize data transformations and calculation logic.`;
       } else if (/financial planning|inventory management|merchandise planning|allocation/i.test(sLower)) {
-        woven = `${raw}, applying ${skill} principles to ensure rigorous alignment with category targets`;
+        woven = `${raw}, applying ${skill} principles to ensure rigorous alignment with category targets.`;
+      } else if (/sftp|api|etl|pipeline|ingestion|extract/i.test(sLower) || /pipeline|ingest|data extraction/i.test(raw)) {
+        woven = `${raw}, configuring ${skill} to establish reliable automated data integration workflows.`;
+      } else if (/datorama|doubleclick|google analytics|adobe omniture|tableau|power bi|dashboard|reporting/i.test(sLower) || /dashboard|visual|report/i.test(raw)) {
+        woven = `${raw}, integrating ${skill} to surface key performance metrics and cross-channel intelligence.`;
       } else {
-        const dynamicVariants = [
-          `${raw}, utilizing ${skill} to bolster project execution and analytical rigor`,
-          `${raw}, incorporating ${skill} best practices to optimize operational performance`,
-          `${raw}, applying ${skill} methodologies to support consistent delivery standards`,
-          `${raw}, deploying ${skill} to enhance workflow precision and team impact`
-        ];
-        woven = dynamicVariants[Math.abs(sLower.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % dynamicVariants.length];
+        woven = `${raw}, utilizing ${skill} to streamline execution workflows and enhance data quality.`;
       }
 
       bestBullet.text = woven.endsWith('.') ? woven : `${woven}.`;
@@ -779,29 +671,29 @@ function buildIntelligentTailoredExperience(rawExperience = [], jdText = '', tar
 
       // Subset: Data wrangling / cleaning
       if ((searchCorpus.includes('data wrangling') || searchCorpus.includes('data cleaning')) &&
-          (bLower.includes('pandas') || bLower.includes('python')) &&
-          !bLower.includes('data wrangling')) {
+        (bLower.includes('pandas') || bLower.includes('python')) &&
+        !bLower.includes('data wrangling')) {
         bullet = bullet.replace(/using Python \(Pandas/i, 'using Python for data wrangling (Pandas');
       }
 
       // Subset: Event streaming / message queues
       if ((searchCorpus.includes('event streaming') || searchCorpus.includes('message queue')) &&
-          bLower.includes('pub/sub') &&
-          !bLower.includes('event streaming')) {
+        bLower.includes('pub/sub') &&
+        !bLower.includes('event streaming')) {
         bullet = bullet.replace(/via GCP Pub\/Sub/i, 'via GCP Pub/Sub (event streaming message queues)');
       }
 
       // Subset: Dimensional modeling
       if (searchCorpus.includes('dimensional modeling') &&
-          bLower.includes('star schema') &&
-          !bLower.includes('dimensional modeling')) {
+        bLower.includes('star schema') &&
+        !bLower.includes('dimensional modeling')) {
         bullet = bullet.replace(/Designed a star schema/i, 'Designed dimensional models and star schemas');
       }
 
       // Subset: Healthcare / clinical analytics
       if ((searchCorpus.includes('healthcare') || searchCorpus.includes('clinical') || searchCorpus.includes('life sciences')) &&
-          bLower.includes('fertility clinic') &&
-          !bLower.includes('clinical healthcare')) {
+        bLower.includes('fertility clinic') &&
+        !bLower.includes('clinical healthcare')) {
         bullet = bullet.replace(/with a fertility clinic/i, 'with a fertility clinic on clinical healthcare data analytics');
       }
 
@@ -1097,7 +989,7 @@ async function tailorJobApplication(jobArg, profileArg, customTone = 'Profession
           job.description = enriched;
         }
       }
-    } catch (_) {}
+    } catch (_) { }
   }
   const candidateName = profile.name || 'Candidate';
   const rawJobId = String(job.id || job.jobId || job.job_id || `${company}_${targetRole}`).trim();
@@ -1113,7 +1005,7 @@ async function tailorJobApplication(jobArg, profileArg, customTone = 'Profession
         const confData = JSON.parse(fs.readFileSync(confPath, 'utf8'));
         confirmedAdditions = confData.confirmed_skills || [];
       }
-    } catch (_) {}
+    } catch (_) { }
   }
   confirmedAdditions = Array.isArray(confirmedAdditions) ? [...confirmedAdditions] : [];
   if (options.confirmedSkill) {
@@ -1126,7 +1018,7 @@ async function tailorJobApplication(jobArg, profileArg, customTone = 'Profession
   try {
     const pPath = path.join(__dirname, '..', '..', 'prompts', 'resume-tailoring.txt');
     if (fs.existsSync(pPath)) promptTemplateRaw = fs.readFileSync(pPath, 'utf8');
-  } catch (_) {}
+  } catch (_) { }
 
   const currentProvider = (options.provider || process.env.LLM_PROVIDER || 'gemini').toLowerCase().trim();
   const currentModel = (options.model || process.env.LLM_MODEL || 'gemini-3.8-flash').toLowerCase().trim();
@@ -1878,10 +1770,10 @@ ${candidateName}`;
   if (!isNeedsReview) {
     try {
       if (pdfPath && fs.existsSync(pdfPath)) fs.copyFileSync(pdfPath, artifacts.pdfPath);
-    } catch (_) {}
+    } catch (_) { }
     try {
       if (docxPath && fs.existsSync(docxPath)) fs.copyFileSync(docxPath, artifacts.docxPath);
-    } catch (_) {}
+    } catch (_) { }
     console.log(`[Tailor] 💾 Persisted tailored artifacts to: data/tailored/${safeJobId}/ (resume.json, cover_letter.txt, resume.pdf, resume.docx)`);
   } else {
     console.log(`[Tailor] 💾 Persisted needs_review package to: data/tailored/${safeJobId}/ (resume.json, cover_letter.txt)`);
@@ -1958,8 +1850,8 @@ module.exports = {
   buildFullDepthResumeDocx,
   normalizeAtsDateRange,
   atomizeExperienceBullets,
-  inferSubskillCategory,
-  resolveNearestCategory
+  inferSubskillCategory
 };
+
 
 

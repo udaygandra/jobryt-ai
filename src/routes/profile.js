@@ -8,9 +8,7 @@ const router = express.Router();
 const path = require('path');
 const fs = require('fs');
 const { getDataDir, readJsonFile } = require('../../scripts/core/common-utils');
-const { inferSubskillCategory, atomizeExperienceBullets, resolveNearestCategory } = require('../../scripts/engine/tailor-engine');
-const { cleanInstitutionAndDegree } = require('../../scripts/engine/resume-to-profile');
-const { isLegitimateCompetency } = require('../../scripts/engine/term-matcher');
+const { inferSubskillCategory, atomizeExperienceBullets } = require('../../scripts/engine/tailor-engine');
 
 const dataDir = getDataDir();
 const profilesDir = path.join(dataDir, 'profiles');
@@ -43,22 +41,13 @@ function getMasterProfile() {
       if (detected && detected !== 'GLOBAL') {
         profileData.country_code = detected;
       }
-    } catch (_) {}
+    } catch (_) { }
   }
 
   if (profileData && Array.isArray(profileData.experience)) {
     profileData.experience.forEach(exp => {
       if (exp && exp.bullets) {
         exp.bullets = atomizeExperienceBullets(exp.bullets);
-      }
-    });
-  }
-
-  if (profileData && Array.isArray(profileData.education)) {
-    profileData.education.forEach(edu => {
-      if (edu && typeof edu === 'object') {
-        if (edu.institution) edu.institution = cleanInstitutionAndDegree(edu.institution);
-        if (edu.degree) edu.degree = cleanInstitutionAndDegree(edu.degree);
       }
     });
   }
@@ -91,7 +80,7 @@ router.post('/', (req, res) => {
         if (detected && detected !== 'GLOBAL') {
           profileData.country_code = detected;
         }
-      } catch (_) {}
+      } catch (_) { }
     }
 
     const profilePath = path.join(profilesDir, 'master-profile.json');
@@ -99,7 +88,7 @@ router.post('/', (req, res) => {
 
     // Create backup of previous profile
     if (fs.existsSync(profilePath)) {
-      try { fs.copyFileSync(profilePath, backupPath); } catch (_) {}
+      try { fs.copyFileSync(profilePath, backupPath); } catch (_) { }
     }
 
     fs.writeFileSync(profilePath, JSON.stringify(profileData, null, 2), 'utf8');
@@ -121,7 +110,7 @@ function getConfirmedAdditionsStore() {
         confirmed_metrics: [],
         denied_additions: []
       });
-    } catch (_) {}
+    } catch (_) { }
   }
   return {
     candidate_id: 'master-profile',
@@ -157,9 +146,6 @@ router.post('/confirmed-additions', (req, res) => {
       const targetSkill = typeof skill === 'string' ? { name: skill } : (skill || item || { name: req.body.name, category: req.body.category, evidence: req.body.evidence });
       if (!targetSkill.name) return res.status(400).json({ error: 'Skill name required' });
       const name = String(targetSkill.name).trim();
-      if (!isLegitimateCompetency(name)) {
-        return res.status(400).json({ error: `"${name}" is not a legitimate competency or skill` });
-      }
       const existing = store.confirmed_skills.find(s => (s.name || s).toLowerCase() === name.toLowerCase());
       const rawCategory = targetSkill.category;
       let availableCategories = [];
@@ -170,11 +156,11 @@ router.post('/confirmed-additions', (req, res) => {
         } else if (mp.skills && typeof mp.skills === 'object' && !Array.isArray(mp.skills)) {
           availableCategories = Object.keys(mp.skills);
         }
-      } catch (_) {}
+      } catch (_) { }
 
       const cleanCategory = (!rawCategory || rawCategory === 'Confirmed Additions' || rawCategory === 'Confirmed Competencies')
         ? inferSubskillCategory(name, availableCategories)
-        : resolveNearestCategory(rawCategory, availableCategories);
+        : rawCategory;
 
       if (!existing) {
         store.confirmed_skills.push({
@@ -203,7 +189,7 @@ router.post('/confirmed-additions', (req, res) => {
       });
     } else if (Array.isArray(req.body.confirmed_skills) || Array.isArray(req.body.confirmed_metrics)) {
       if (Array.isArray(req.body.confirmed_skills)) {
-        store.confirmed_skills = req.body.confirmed_skills.filter(s => isLegitimateCompetency(typeof s === 'string' ? s : s?.name));
+        store.confirmed_skills = req.body.confirmed_skills;
       }
       if (Array.isArray(req.body.confirmed_metrics)) {
         store.confirmed_metrics = req.body.confirmed_metrics;
@@ -275,7 +261,7 @@ router.post('/upload-resume', async (req, res) => {
       } else if (headerBuf.length >= 4 && headerBuf.toString('ascii', 0, 4) === '%PDF') {
         ext = '.pdf';
       }
-    } catch (_) {}
+    } catch (_) { }
   }
   if (!ext) ext = fileText ? '.txt' : '.pdf';
 
@@ -297,7 +283,7 @@ router.post('/upload-resume', async (req, res) => {
       try {
         const { extractTextFromFile } = require('../../scripts/engine/local-resume-extractor');
         rawText = await extractTextFromFile(tempPath);
-      } catch (_) {}
+      } catch (_) { }
     }
 
     // Early validation on raw text
@@ -305,7 +291,7 @@ router.post('/upload-resume', async (req, res) => {
     const earlyValidation = validateResumeDocument(null, rawText, filename);
     if (!earlyValidation.isValid && earlyValidation.reason !== 'missing_work_experience' && earlyValidation.reason !== 'insufficient_resume_data') {
       if (fs.existsSync(tempPath)) {
-        try { fs.unlinkSync(tempPath); } catch (_) {}
+        try { fs.unlinkSync(tempPath); } catch (_) { }
       }
       return res.status(422).json({
         success: false,
@@ -365,13 +351,13 @@ router.post('/upload-resume', async (req, res) => {
           if (detected && detected !== 'GLOBAL') {
             parsed.country_code = detected;
           }
-        } catch (_) {}
+        } catch (_) { }
       }
     }
 
     // Clean up temporary file
     if (fs.existsSync(tempPath)) {
-      try { fs.unlinkSync(tempPath); } catch (_) {}
+      try { fs.unlinkSync(tempPath); } catch (_) { }
     }
 
     // 3. Strict Validation: Ensure valid CV/Resume with verifiable work experience
@@ -412,11 +398,11 @@ router.post('/upload-resume', async (req, res) => {
     });
   } catch (err) {
     if (fs.existsSync(tempPath)) {
-      try { fs.unlinkSync(tempPath); } catch (_) {}
+      try { fs.unlinkSync(tempPath); } catch (_) { }
     }
     console.error('Resume upload error:', err);
     res.status(500).json({ error: 'Failed to process resume: ' + err.message });
   }
 });
-
 module.exports = { router, getMasterProfile };
+

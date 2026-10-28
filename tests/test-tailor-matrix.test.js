@@ -95,7 +95,7 @@ test('Wave 6 Matrix - 10 Cross-Domain Personas pass Truth-Lock Validation with 1
       matchedKeyphrases: termMatches
     });
 
-    assert.ok(atsReport.score >= 48, `ATS score for ${pair.persona} should be >= 48 on matching JD, got ${atsReport.score}`);
+    assert.ok(atsReport.score >= 50, `ATS score for ${pair.persona} should be >= 50 on matching JD, got ${atsReport.score}`);
     assert.ok(atsReport.score_vs_ceiling >= 0.85, `score_vs_ceiling for ${pair.persona} should be >= 0.85, got ${atsReport.score_vs_ceiling}`);
     assert.ok(atsReport.matchable_ceiling >= atsReport.score, `Ceiling (${atsReport.matchable_ceiling}) should be >= score (${atsReport.score})`);
   }
