@@ -877,30 +877,43 @@ updated: 2026-10-08T17:36:00Z
 - [x] [Plan 80.3: Context-Aware Responsibility Competency Integration & Multi-Domain Parity Verification](.planning/phases/80/80-PLAN.md)
 ---
 
-### Phase 81: Generalized Global Competency Extraction, Dynamic Category Clustering, Semantic Subsumption & Multi-Country Education Hygiene
+### Phase 81: Sub-Token & Category Noise Elimination, Semantic Skill Deduplication, and Education Formatting Hygiene
 **Status:** ✅ Complete
 **Plan:** [81-PLAN.md](.planning/phases/81/81-PLAN.md)
 **Summary:** [81-SUMMARY.md](.planning/phases/81/81-SUMMARY.md)
-**Objective:** (1) Universal Maximal Entity Span Suppression & Noun/Verb Gating: When a multi-word compound tool, entity, or domain competency (e.g. Intensive Care Unit, Financial Statement Analysis, Continuous Integration, Supply Chain Optimization, Spring Boot, AutoCAD Civil 3D) appears in a JD, suppress constituent sub-tokens (Care, Unit, Statement, Integration, Chain, Boot, Engine, Design) from breaking out as standalone skills. Gate isolated English dictionary verbs and structural nouns (query, database, table, transformation, development, optimization, analysis, management, system, records, delivery, care, operations, strategy, design) so they never surface as isolated skill gaps unless qualified in multi-word competencies. (2) Universal Hierarchical & Compound Competency Subsumption: When classifying requirements in `requirement-extractor.js`, verify if a candidate's existing skills or confirmed competencies already subsume or encompass the requirement across diverse professions (Healthcare/Nursing, Finance/Accounting, Cloud/Software, Supply Chain/Operations, Civil/Mechanical Engineering). Subsumed competencies are treated as satisfied, never flagged as gaps or prompted in HITL modals. (3) Dynamic Profile-First Category Clustering & Sibling Merging: Discard hardcoded category mappings. When assigning or confirming skills, resolve them dynamically against the candidate's existing active categories via token/lemma Jaccard similarity and category content affinity. Automatically consolidate sibling categories that share core semantic stems (e.g. Clinical Nursing & Patient Care vs Clinical Care & Inpatient Services, Financial Reporting & Compliance vs Corporate Accounting & Financial Statements, Cloud Infrastructure & DevOps vs Cloud Services & Automation) into a single unified category, eliminating duplicate sibling rows for any resume worldwide. (4) Universal Global Education Punctuation & Affiliation Normalization: Build a deterministic parsing and sanitization pipeline in `resume-to-profile.js` and `local-resume-extractor.js` that cleans international degree and university formats (India, US, UK, Canada, Germany, Singapore, Australia). Apply self-healing validation on profile load and save. (5) Zero-Hardcoding Global Multi-Domain Verification: Validate the pipeline across 5 diverse global personas (Healthcare, Finance, Cloud Engineering, Supply Chain, Civil Design) and international educational credentials to guarantee zero overfitting and universal multi-user scalability.
+**Objective:** (1) Generic Sub-Token & Isolated Noun Gating: Expand `ISOLATED_CATEGORY_NOUNS`, `REQUIREMENT_STOPWORDS`, and `isLegitimateCompetency` to prevent isolated database, transformation, and programming category words from ever being extracted or prompted as standalone skills. (2) Constituent Sub-Token & Super-String Suppression: When a JD contains compound technical tools, suppress individual generic tokens. (3) Profile-Aware Subsumption & Gating: When classifying requirements, check if a candidate's existing skills already subsume or encompass the requirement. (4) Dynamic Category Consolidation & Duplicate Sibling Elimination. (5) Education Parsing Punctuation & Institution Hygiene.
 
 **Plans:**
-- [x] [Plan 81.1: Maximal Entity Span Suppression & Universal Noun/Verb Gating](.planning/phases/81/81-PLAN.md)
-- [x] [Plan 81.2: Generalized Profile-Aware Competency Subsumption](.planning/phases/81/81-PLAN.md)
-- [x] [Plan 81.3: Dynamic Profile-First Category Clustering & Sibling Reconciler](.planning/phases/81/81-PLAN.md)
-- [x] [Plan 81.4: Universal Global Education Punctuation & Affiliation Normalization](.planning/phases/81/81-PLAN.md)
-- [x] [Plan 81.5: Empirical Global Multi-Domain Verification Suite](.planning/phases/81/81-PLAN.md)
+- [x] [Plan 81.1: Generic Sub-Token Elimination & Constituent Word Suppression](.planning/phases/81/81-PLAN.md)
+- [x] [Plan 81.2: Profile-Aware Competency Subsumption & Redundancy Guard](.planning/phases/81/81-PLAN.md)
+- [x] [Plan 81.3: Category Reconciliation & Duplicate Sibling Merging](.planning/phases/81/81-PLAN.md)
+- [x] [Plan 81.4: Education Parsing Punctuation Hygiene & Profile State Sanitization](.planning/phases/81/81-PLAN.md)
+- [x] [Plan 81.5: Empirical Verification & Regression Testing](.planning/phases/81/81-PLAN.md)
 ---
 
-### Phase 82: Production-Grade Linguistic NLP Skill Extraction, Boilerplate Shielding, Contextual Competency Weaving & Autonomous Tailoring Validation
+### Phase 82: Production-Grade Linguistic NLP Skill Gating, Modern Boilerplate Shielding, Context-Aware Competency Weaving & Autonomous Validation
 **Status:** ⏳ Ready to Execute
 **Plan:** [82-PLAN.md](.planning/phases/82/82-PLAN.md)
-**Objective:** (1) Production-Grade Linguistic POS Skill Gating: Integrate the lightweight, local, zero-network NLP library `compromise` to accurately tag parts of speech. Automatically eliminate single-word adverbs (Technically), standalone adjectives (Effective), bare gerunds/verbs (Planning, Buying), conjunction fragments (Buying and, or 1 - 2 years), and numeric ranges (3-4) from ever being prompted as skill gaps or added to resume skills. (2) Universal Boilerplate, HR, EEO & AI-Disclosure Section Shielding: Isolate and exclude modern JD disclosure blocks (AI Use, Accommodations, Salary Transparency, Company Awards, EEO statements) from ATS scoring and gap analysis so non-requirement boilerplate never degrades ATS scores or populates gap lists. Enable extraction of authentic technical tools from Responsibilities (API, SFTP, SQL, Datorama, DoubleClick). (3) Context-Aware Competency Weaving & Profile Sanitization: Eradicate the rigid canned suffix `, leveraging ${skill} to enhance workflow efficiency and execution accuracy.`, replacing it with varied, domain-grounded natural integration. Purge corrupted noise words from profile stores. (4) Autonomous Browser Validation Across Jobs: Deploy browser subagent to test the real application at `http://localhost:3000`, clicking "Apply & Tailor PDF" on Starcom Canada and pending jobs, verifying pristine modal presentation, genuine skills, natural bullet syntax, and high ATS scores.
+**Objective:** (1) Production-Grade Linguistic POS Skill Gating: Integrate the lightweight, local, zero-network NLP library `compromise` to accurately tag parts of speech. Automatically eliminate single-word adverbs (Technically), standalone adjectives (Effective), bare gerunds/verbs (Planning, Buying), conjunction fragments (Buying and, or 1 - 2 years), and numeric ranges (3-4) from ever being prompted as skill gaps or added to resume skills. (2) Universal Boilerplate, HR, EEO & AI-Disclosure Section Shielding: Isolate and exclude modern JD disclosure blocks (AI Use, Accommodations, Salary Transparency, Company Awards, EEO statements) from ATS scoring and gap analysis. (3) Context-Aware Competency Weaving & Profile Sanitization. (4) Autonomous Browser Validation Across Jobs.
 
 **Plans:**
 - [ ] [Plan 82.1: Production-Grade Linguistic NLP Skill Gating via `compromise`](.planning/phases/82/82-PLAN.md)
 - [ ] [Plan 82.2: Modern Boilerplate, HR, EEO & AI-Disclosure Section Shielding](.planning/phases/82/82-PLAN.md)
 - [ ] [Plan 82.3: Context-Aware Competency Weaving & Clean Profile Routing](.planning/phases/82/82-PLAN.md)
 - [ ] [Plan 82.4: End-to-End Autonomous Browser Validation Across Jobs](.planning/phases/82/82-PLAN.md)
+---
+
+### Phase 83: Reverse-Engineered Intelligence Integration: Zero-Auth LinkedIn Guest Ingestion, Security Posting Guard, Factual Grounding Engine & PDF Text-Layer ATS Verifier
+**Status:** ⏳ Ready to Execute
+**Plan:** [83-PLAN.md](.planning/phases/83/83-PLAN.md)
+**Objective:** Reverse-engineer key architectural innovations from `ai-job-search` and integrate them into `jobryt-ai`: (1) Zero-Auth LinkedIn Guest Scraper: Free, unauthenticated global job search & full job description ingestion using LinkedIn's public `jobs-guest` endpoints, operating across any city/country without API fees. (2) Deterministic Security Posting Guard: Comprehensive HTML and character sanitization that strips hidden CSS styles, invisible Unicode, Unicode tag characters (ASCII smuggling), and flags prompt injection instruction lines. (3) Two-Agent Drafter-Reviewer & Factual Grounding Engine: Ground all tailored bullet points and competencies against the Candidate's Master Profile, eliminating random non-skill confirmation prompts and bridging genuine gaps honestly. (4) PDF Text-Layer ATS Verifier & Layout Geometry Inspector: Mechanically verify generated resume PDFs using embedded text extraction for contact literals, ASCII date ranges, and reading order integrity. (5) Universal Multi-Country & 0-Hardcoding Compliance across 20+ countries.
+
+**Plans:**
+- [ ] [Plan 83.1: Zero-Auth LinkedIn Guest API & Global Portal Scraper Engine](.planning/phases/83/83-PLAN.md)
+- [ ] [Plan 83.2: Deterministic Posting Guard & Anti-Injection Sanitizer](.planning/phases/83/83-PLAN.md)
+- [ ] [Plan 83.3: Two-Agent Drafter-Reviewer & Zero-Hallucination Factual Grounding Engine](.planning/phases/83/83-PLAN.md)
+- [ ] [Plan 83.4: PDF Text-Layer ATS Verifier & Layout Geometry Inspector](.planning/phases/83/83-PLAN.md)
+- [ ] [Plan 83.5: End-to-End Multi-Domain Regression Suite & Reverse-Engineering Audit](.planning/phases/83/83-PLAN.md)
 ---
 
 
