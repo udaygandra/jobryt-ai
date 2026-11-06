@@ -13,20 +13,17 @@
     "setup": "node scripts/admin/setup-wizard.js",
     "start:prod": "NODE_ENV=production node server.js",
     "reset": "node scripts/admin/reset-data.js",
-    "restart": "docker compose restart web",
+    "restart": "docker compose up -d --build web",
     "parse-resume": "node scripts/engine/resume-to-profile.js",
     "test-resume": "node scripts/engine/resume-to-profile.js --test",
     "promote-profile": "node scripts/engine/resume-to-profile.js --promote",
     "audit:security": "node scripts/admin/security-audit.js",
-    "test": "node tests/test-experience-calculator.js && node tests/test-llm-state.js && node tests/test-all-features-e2e.js && node tests/test-pdf-resume-parsing.js && node --test tests/test-phase42-streaming-relevance-autosave.test.js && npm run test:tailor",
+    "test": "node tests/test-experience-calculator.js && node tests/test-llm-state.js && node tests/test-all-features-e2e.js && node tests/test-pdf-resume-parsing.js && node --test tests/test-phase42-streaming-relevance-autosave.test.js && node --test tests/test-phase84-boost-skills-hygiene.test.js && node tests/test-phase87-gemini-multi-key-waterfall.test.js && node --test tests/test-phase92-careerops-tailoring-engine.test.js && node --test tests/test-phase93-run-scan-streaming.test.js",
     "test:boards": "node --test tests/test-all-jobboards.test.js",
     "test:llm": "node tests/test-multi-llm-providers.js",
     "test:e2e": "node tests/test-all-features-e2e.js",
-    "test:tailor": "node --test tests/test-cache-invalidation.test.js tests/test-deterministic-guards.test.js tests/test-tailor-repair-retry.test.js tests/test-document-generators.test.js tests/test-confirmed-additions.test.js tests/validate-tailored.test.js tests/test-prompt-injection-contract.test.js tests/test-jd-analyzer.test.js tests/test-term-matcher.test.js tests/test-evidence-selector.test.js tests/test-ats-scorer.test.js tests/test-validator-hardening.test.js tests/test-assembler.test.js tests/test-tailor-pipeline.test.js tests/test-document-roundtrip.test.js tests/test-tailor-matrix.test.js",
-    "test:tailor:matrix": "node --test tests/test-tailor-matrix.test.js",
-    "benchmark:tailor": "node scripts/admin/tailor-benchmark.js",
     "test:benchmark": "node tests/benchmark-25-roles.js",
-    "test:all": "node tests/test-experience-calculator.js && node tests/test-llm-state.js && node tests/test-all-features-e2e.js && node tests/test-pdf-resume-parsing.js && node --test tests/test-phase42-streaming-relevance-autosave.test.js && npm run test:tailor && node --test tests/test-all-jobboards.test.js"
+    "test:all": "npm test && node --test tests/test-all-jobboards.test.js && node --test tests/test-multi-country-resumes-matrix.test.js"
   },
   "repository": {
     "type": "git",

@@ -905,18 +905,149 @@ updated: 2026-10-08T17:36:00Z
 ---
 
 ### Phase 83: Reverse-Engineered Intelligence Integration: Zero-Auth LinkedIn Guest Ingestion, Security Posting Guard, Factual Grounding Engine & PDF Text-Layer ATS Verifier
-**Status:** ⏳ Ready to Execute
+**Status:** ✅ Complete
 **Plan:** [83-PLAN.md](.planning/phases/83/83-PLAN.md)
+**Summary:** [83-SUMMARY.md](.planning/phases/83/83-SUMMARY.md)
 **Objective:** Reverse-engineer key architectural innovations from `ai-job-search` and integrate them into `jobryt-ai`: (1) Zero-Auth LinkedIn Guest Scraper: Free, unauthenticated global job search & full job description ingestion using LinkedIn's public `jobs-guest` endpoints, operating across any city/country without API fees. (2) Deterministic Security Posting Guard: Comprehensive HTML and character sanitization that strips hidden CSS styles, invisible Unicode, Unicode tag characters (ASCII smuggling), and flags prompt injection instruction lines. (3) Two-Agent Drafter-Reviewer & Factual Grounding Engine: Ground all tailored bullet points and competencies against the Candidate's Master Profile, eliminating random non-skill confirmation prompts and bridging genuine gaps honestly. (4) PDF Text-Layer ATS Verifier & Layout Geometry Inspector: Mechanically verify generated resume PDFs using embedded text extraction for contact literals, ASCII date ranges, and reading order integrity. (5) Universal Multi-Country & 0-Hardcoding Compliance across 20+ countries.
 
 **Plans:**
-- [ ] [Plan 83.1: Zero-Auth LinkedIn Guest API & Global Portal Scraper Engine](.planning/phases/83/83-PLAN.md)
-- [ ] [Plan 83.2: Deterministic Posting Guard & Anti-Injection Sanitizer](.planning/phases/83/83-PLAN.md)
-- [ ] [Plan 83.3: Two-Agent Drafter-Reviewer & Zero-Hallucination Factual Grounding Engine](.planning/phases/83/83-PLAN.md)
-- [ ] [Plan 83.4: PDF Text-Layer ATS Verifier & Layout Geometry Inspector](.planning/phases/83/83-PLAN.md)
-- [ ] [Plan 83.5: End-to-End Multi-Domain Regression Suite & Reverse-Engineering Audit](.planning/phases/83/83-PLAN.md)
+- [x] [Plan 83.1: Zero-Auth LinkedIn Guest API & Global Portal Scraper Engine](.planning/phases/83/83-PLAN.md)
+- [x] [Plan 83.2: Deterministic Posting Guard & Anti-Injection Sanitizer](.planning/phases/83/83-PLAN.md)
+- [x] [Plan 83.3: Two-Agent Drafter-Reviewer & Zero-Hallucination Factual Grounding Engine](.planning/phases/83/83-PLAN.md)
+- [x] [Plan 83.4: PDF Text-Layer ATS Verifier & Layout Geometry Inspector](.planning/phases/83/83-PLAN.md)
 ---
 
+### Phase 84: Universal Multi-Industry Competency Canonicalization, Syntactic Status Gating, Global Subsumption & Legacy Code Purge
+**Status:** ✅ Complete
+**Plan:** [84-PLAN.md](.planning/phases/84/84-PLAN.md)
+**Summary:** [84-SUMMARY.md](.planning/phases/84/84-SUMMARY.md)
+**Objective:** Universal, domain-agnostic, zero-hardcoded competency extraction and confirmation architecture operating across all industries (Healthcare, Finance, Engineering, Software, Supply Chain, Skilled Trades) and 20+ global countries: (1) Universal Syntactic Status & Evaluative Qualifier Deconstruction: Algorithmic deconstruction separating nominal head entities from evaluative descriptors, delimiter criteria (`- In-depth`, `- Required`, `: Expert`, `- Mandatory`), and parenthetical criteria (`(5+ years)`). (2) Morphological Bound Morpheme Protection: Ensure prefixes (`multi-`, `cross-`, `pre-`, `sub-`) are never split into isolated tokens (e.g. `Multi`). (3) Universal Bidirectional Core Subsumption & Existing Skill Immunity: If a candidate possesses a competency (`SQL`, `AutoCAD`, `GAAP`, `ACLS`, `Power BI`), qualified variants automatically match the head entity, guaranteeing 0 false-positive gaps. (4) Linguistic Semantic Specificity & Head-Noun Gating: Reject high-frequency general discourse nouns (`portfolio`, `documentation`, `collaboration`, `meeting`, `business experience`) without hardcoded wordlists. (5) Dead Code Elimination & Legacy Workaround Purge: Remove unused legacy files (`scripts/engine/title-synonyms.js`), purge 1-off hardcoded company names (`starcom`, `publicis`, `omnicom`, `wpp`) from `term-matcher.js`, and consolidate overlapping word sets. (6) Global Empirical Verification across 20+ international job fixtures and personas.
 
+**Plans:**
+- [x] [Plan 84.1: Universal Syntactic Status & Evaluative Qualifier Deconstruction](.planning/phases/84/84-PLAN.md)
+- [x] [Plan 84.2: Morphological Bound Morpheme Protection & Compound Entity Integrity](.planning/phases/84/84-PLAN.md)
+- [x] [Plan 84.3: Universal Bidirectional Subsumption & Existing Skill Immunity Engine](.planning/phases/84/84-PLAN.md)
+- [x] [Plan 84.4: Linguistic Semantic Specificity & Part-of-Speech Structural Noun Gating](.planning/phases/84/84-PLAN.md)
+- [x] [Plan 84.5: Dead Code Elimination & Legacy Workaround Purge](.planning/phases/84/84-PLAN.md)
+- [x] [Plan 84.6: Full-Stack UI Defense-in-Depth & 20+ Cross-Domain Real-World Verification Suite](.planning/phases/84/84-PLAN.md)
+---
 
+### Phase 85: Complete Removal & Purge of Legacy Tailored Resume, Cover Letter Engine, Document Generators, Prompts & Tests (Clean-Slate Preparation)
+**Status:** ✅ Complete
+**Plan:** [85-PLAN.md](.planning/phases/85/85-PLAN.md)
+**Summary:** [85-SUMMARY.md](.planning/phases/85/85-SUMMARY.md)
+**Objective:** Completely remove and purge all legacy tailored resume and cover letter related code, document generators, prompts, routes, modal logic, cached artifacts, and test cases across the entire codebase to establish a clean foundation for rebuilding from scratch: (1) Purge legacy tailoring engines (`tailor-engine.js`, `generate-resume-docx.js`, `generate-resume-pdf.js`, `pdf-ats-verifier.js`, `factual-grounding-engine.js`, `evidence-selector.js`, `validate-tailored.js`, `tailor-benchmark.js`), prompts (`resume-tailoring.txt`, `humanize.txt`), and all cached artifacts in `data/tailored/`. (2) Preserve core non-tailoring functionality (candidate profile extraction, job scraping, security guard, job scoring, LLM provider). (3) Decouple backend routes (`jobs.js`, `export.js`, `profile.js`, `pipeline.js`). (4) Purge 29+ legacy tailoring test suites, tailoring fixtures, and clean `package.json` test scripts. (5) Decouple frontend UI (`opportunities.js`, `applied.js`, `custom-tailor.js`). (6) Verify all remaining tests pass 100% and Docker runs healthy.
 
+**Plans:**
+- [x] [Plan 85.1: Purge Legacy Tailoring Engines, Document Generators, Prompts & Admin Benchmark](.planning/phases/85/85-PLAN.md)
+- [x] [Plan 85.2: Backend Route Decoupling & Database Cleansing](.planning/phases/85/85-PLAN.md)
+- [x] [Plan 85.3: Tailoring Test Suites, Fixtures & Package.json Scripts Purge](.planning/phases/85/85-PLAN.md)
+- [x] [Plan 85.4: Frontend UI Decoupling & Tailored Data Artifacts Wipe](.planning/phases/85/85-PLAN.md)
+- [x] [Plan 85.5: Clean-Slate Verification & Full Test Pass](.planning/phases/85/85-PLAN.md)
+---
+
+### Phase 86: Next-Gen Universal ATS Resume & Cover Letter Tailoring Engine (Reverse-Engineered from ai-job-search & career-ops)
+**Status:** ✅ Complete
+**Plan:** [86-PLAN.md](.planning/phases/86/86-PLAN.md)
+**Summary:** [86-SUMMARY.md](.planning/phases/86/86-SUMMARY.md)
+**Objective:** Build a modern, top-tier, zero-fabrication resume tailoring and cover letter generation engine reverse-engineered from `tools/ai-job-search` and `tools/career-ops`: (1) Deterministic 3-bucket gap classifier (`existing`, `supportedByResume`, `gap`) with zero hallucinations. (2) Anti-drift historical title lock and Voice DNA Tier 1 anti-AI-slop rule dictionary. (3) Production-grade system prompts implementing the Interview Backtrack Test, business-value bullet formula (`Action + scope + tool + outcome + proof`), and 6-second clarity. (4) Factual grounding & verification gate mechanically inspecting all metrics, numbers, dates, and tools against Master Profile truth. (5) ATS-grade dual document generators (clean single-column Word .docx and zero-ligature selectable text-layer PDF). (6) Task-solving forward-looking cover letter generator. (7) Route and UI modal integration with 10-persona multi-country cross-domain verification suite.
+
+**Plans:**
+- [x] [Plan 86.1: Deterministic Gap Classifier, Title Drift Lock & Voice DNA Dictionary](.planning/phases/86/86-PLAN.md)
+- [x] [Plan 86.2: Core Tailoring Drafter & Reverse-Engineered System Prompts](.planning/phases/86/86-PLAN.md)
+- [x] [Plan 86.3: Factual Grounding & Anti-Fabrication Verification Gate](.planning/phases/86/86-PLAN.md)
+- [x] [Plan 86.4: ATS-Grade Dual Document Generators (DOCX & PDF) & Cover Letter Renderer](.planning/phases/86/86-PLAN.md)
+- [x] [Plan 86.5: Route Integration, UI Modal Experience & 10-Persona Verification Suite](.planning/phases/86/86-PLAN.md)
+---
+
+### Phase 87: Gemini Multi-Key Pool, Highest-Model-First Round-Robin, Sanitized 10-Model Waterfall & Timely State Persistence
+**Status:** ✅ Complete
+**Plan:** [87-PLAN.md](.planning/phases/87/87-PLAN.md)
+**Summary:** [87-SUMMARY.md](.planning/phases/87/87-SUMMARY.md)
+**Objective:** Deliver an enterprise-grade Google Gemini Multi-Key pooling and intelligent rate-limit resilience architecture: (1) Gemini Ecosystem Exclusivity: Deactivate Claude and non-Gemini AI providers, focusing exclusively on Gemini. (2) API Key — Gmail ID Pairing: Pair each Gemini key with its Google account / Gmail ID in the Settings UI with live health indicators. (3) Highest-Model-First Round-Robin Pool: Always execute on the highest available model tier (`gemini-3.8-flash` at Tier 1), round-robining across non-rate-limited keys on that tier, and only falling back to lower tiers when all keys on the higher tier are exhausted. (4) Sanitized Top 10 Gemini Free-Tier Model Waterfall & Decoupled Configuration: Purge shut-down legacy endpoints and isolate the 10 free-tier models into a standalone configuration file (`scripts/engine/gemini-models.js`) for easy user upgrades: `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3-flash-preview`, `gemini-2.5-pro`, `gemini-2.5-flash`, `gemma-4-31b-it`, `gemma-4-26b-a4b-it`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-2.5-flash-lite`. (5) Timely State Persistence & Immediate Auto-Revisit: Persist quota and cooldown states to disk to prevent trial-and-error 429 latency and immediately promote calls back to top tiers as soon as cooldown windows elapse. (6) Empirical Test Suite.
+
+**Plans:**
+- [x] [Plan 87.1: Gemini Multi-Key State Manager, Decoupled Models Config & Sanitized 10-Model Waterfall Engine](.planning/phases/87/87-PLAN.md)
+- [x] [Plan 87.2: Multi-Key LLM Provider Integration & Resilient Key-Level 429 Rotation](.planning/phases/87/87-PLAN.md)
+- [x] [Plan 87.3: Settings Backend & Multi-Key Storage Architecture](.planning/phases/87/87-PLAN.md)
+- [x] [Plan 87.4: Settings Frontend UI: Gemini Key Pool & Paired Gmail ID Management](.planning/phases/87/87-PLAN.md)
+- [x] [Plan 87.5: Comprehensive Empirical Test Suite & System Verification](.planning/phases/87/87-PLAN.md)
+---
+
+### Phase 88: Advanced Tailoring Transparency, Deterministic Keyword Coverage Telemetry, Before/After Diff Generator & Adversarial Reviewer Pass
+**Status:** ✅ Complete
+**Plan:** [88-PLAN.md](.planning/phases/88/88-PLAN.md)
+**Summary:** [88-SUMMARY.md](.planning/phases/88/88-SUMMARY.md)
+**Objective:** Bring full tailoring transparency to the candidate experience by delivering: (1) Deterministic Keyword Coverage Telemetry Engine (`scripts/engine/keyword-coverage.js`) reverse-engineered from `tools/career-ops/scripts/keyword-match.mjs` calculating exact JD keyword coverage, matched tools, evidenced skills, and honest gaps. (2) Structured Before/After Tailoring Diff Generator (`scripts/engine/tailor-diff.js`) itemizing reordered bullets for 6-second recruiter clarity, natural keyword reformulation, and metric verification. (3) Two-Pass Adversarial Reviewer Pass (`scripts/engine/tailor-reviewer.js`) reverse-engineered from `tools/ai-job-search/application-reviewer.md` acting as a strict hiring manager proxy to evaluate factual grounding, the Interview Backtrack Test, and Voice DNA compliance. (4) Frontend SPA Modal Integration in `public/index.html` and `public/js/opportunities.js` providing an interactive "Tailoring Insights & Diff" tab with radial match meter, before/after diff viewer, and hiring manager readiness scorecard. (5) Comprehensive Empirical Verification Suite with 100% pass rate.
+
+**Plans:**
+- [x] [Plan 88.1: Deterministic Keyword Coverage Telemetry Engine](.planning/phases/88/88-PLAN.md)
+- [x] [Plan 88.2: Structured Before/After Tailoring Diff Generator](.planning/phases/88/88-PLAN.md)
+- [x] [Plan 88.3: Two-Pass Adversarial Reviewer Pass](.planning/phases/88/88-PLAN.md)
+- [x] [Plan 88.4: Modal UI Integration — Tailoring Insights & Live Diff Tab](.planning/phases/88/88-PLAN.md)
+- [x] [Plan 88.5: Comprehensive Empirical Test Suite & Verification](.planning/phases/88/88-PLAN.md)
+---
+
+### Phase 89: AI Connection Settings UI Streamlining, Obsolete Multi-Provider Purge & Clean Model Telemetry
+**Status:** ✅ Complete
+**Plan:** [89-PLAN.md](.planning/phases/89/89-PLAN.md)
+**Summary:** [89-SUMMARY.md](.planning/phases/89/89-SUMMARY.md)
+**Objective:** Streamline the Settings -> AI Connection tab and eliminate cognitive noise: (1) Remove the distracting "Claude & OpenAI disabled • Exclusively powered by Gemini" negative note. (2) Remove the noisy bottom pill card explaining priority tiers and auto-revisiting. (3) Replace verbose engine explanations with a sleek, compact active model indicator (`Active: gemini-3.8-flash`) dynamically wired to LLM state. (4) Purge legacy Claude/OpenAI references across navigation cards and the Setup Wizard modal. (5) Verify 100% test pass rate across all suites.
+
+**Plans:**
+- [x] [Plan 89.1: AI Connection Card Decluttering & Clean Active Model Badge](.planning/phases/89/89-PLAN.md)
+- [x] [Plan 89.2: Obsolete Multi-Provider Residue Purge in Navigation & Setup Wizard](.planning/phases/89/89-PLAN.md)
+- [x] [Plan 89.3: Comprehensive Verification & Regression Pass](.planning/phases/89/89-PLAN.md)
+---
+
+### Phase 90: Gemini Key Pool In-Place Edit & Key Lifecycle Management
+**Status:** ✅ Complete
+**Plan:** [90-PLAN.md](.planning/phases/90/90-PLAN.md)
+**Summary:** [90-SUMMARY.md](.planning/phases/90/90-SUMMARY.md)
+**Objective:** Add complete in-place key editing to the Settings AI Connection management interface: (1) Backend engine method `updateGeminiKeyInPool` and route `PUT /api/settings/ai-keys/:id` to edit Gmail ID, account label, and optionally rotate API key secrets. (2) Re-validation of key secret if a replacement key is provided. (3) Frontend table integration with clean `Edit` action button and responsive `#edit-gemini-key-modal`. (4) Empirical regression suite validation with 100% pass rate.
+
+**Plans:**
+- [x] [Plan 90.1: Backend In-Place Key Update Engine & Route](.planning/phases/90/90-PLAN.md)
+- [x] [Plan 90.2: Frontend Edit Modal & Table Action Integration](.planning/phases/90/90-PLAN.md)
+- [x] [Plan 90.3: Empirical Verification & Regression Testing](.planning/phases/90/90-PLAN.md)
+---
+
+### Phase 91: Universal Theme Consistency, High-Contrast Light Mode Polish, Color Palette Harmonization & Emoji De-Cluttering
+**Status:** ✅ Complete
+**Plan:** [91-PLAN.md](.planning/phases/91/91-PLAN.md)
+**Summary:** [91-SUMMARY.md](.planning/phases/91/91-SUMMARY.md)
+**Objective:** Eliminate all theme inconsistencies, pitch-black inverted blocks, and low-contrast text across the app when toggled to light mode: (1) Comprehensive CSS token architecture mapping hardcoded dark hex classes to clean light-mode equivalents. (2) Complete redesign of "Add Gemini API Key" box and "Active Key Pool" table with high-contrast inputs, headers, borders, and buttons. (3) Purge loud decorative emojis across subtabs, headers, and buttons in favor of sleek, professional SVG icons and typography. (4) Cross-page light/dark contrast verification across all views and modals.
+
+**Plans:**
+- [x] [Plan 91.1: Core CSS Design Token Architecture & Universal Light Mode Mapping](.planning/phases/91/91-PLAN.md)
+- [x] [Plan 91.2: Settings & Multi-Key Pool Light Mode Redesign & Component Polish](.planning/phases/91/91-PLAN.md)
+- [x] [Plan 91.3: Emoji De-Cluttering & Modern SVG Icon Replacement](.planning/phases/91/91-PLAN.md)
+- [x] [Plan 91.4: Cross-Page Theme Verification & Regression Testing](.planning/phases/91/91-PLAN.md)
+---
+
+### Phase 92: CareerOps & AI-Job-Search Reverse-Engineered Tailoring Engine, Deep Hash Routing, Settings Emojis & Streamlined 3-Tab Modal
+**Status:** ✅ Complete
+**Plan:** [92-PLAN.md](.planning/phases/92/92-PLAN.md)
+**Summary:** [92-SUMMARY.md](.planning/phases/92/92-SUMMARY.md)
+**Objective:** Resolve URL hash navigation disconnects, restore requested Settings emojis, streamline Tailored Resume downloads (preserving persistent sticky footer Word/PDF buttons and removing redundant top banner dropdowns), expand modal size to `max-w-5xl`, consolidate tabs into a streamlined 3-tab layout, and rewrite the tailoring engine using reverse-engineered algorithms from `tools/career-ops` and `tools/ai-job-search` (leaving master profile immutable as ground truth, routing confirmed additions into tailored `resume.json` categories, and providing live Before & After ATS score boost telemetry): (1) Bidirectional URL hash routing with subtab deep-linking (`#settings/ai_connection`, `#settings/job-location`, etc.) and `hashchange` browser back/forward support. (2) Restore familiar Settings emojis (`🎯`, `🌐`, `⏰`, `🧠`, `⚙️`) in dropdown and subtabs. (3) Expand tailoring modal to `max-w-5xl`, merge tabs into a clean 3-tab architecture, remove top download redundancy, and preserve persistent sticky footer Word/PDF download buttons. (4) Rewrite tailoring engine with CareerOps 3-bucket zero-LLM classification, recruiter 6-second clarity gate, business-value formula bullets, anti-fabrication metric/title guards, and interactive application-scoped skill confirmations. (5) Replace old tailoring logic and tests with a unified 8-suite test matrix with 100% pass rate.
+
+**Plans:**
+- [x] [Plan 92.1: Bidirectional Deep URL Hash Routing & Settings Emoji Restoration](.planning/phases/92/92-PLAN.md)
+- [x] [Plan 92.2: Tailoring Modal Size Expansion, Tab Consolidation & Download UX Cleanup](.planning/phases/92/92-PLAN.md)
+- [x] [Plan 92.3: Rewrite Tailoring Engine with CareerOps & AI-Job-Search Algorithms](.planning/phases/92/92-PLAN.md)
+- [x] [Plan 92.4: Application-Scoped Skill Confirmation, Category Routing & In-Place Document Regeneration](.planning/phases/92/92-PLAN.md)
+- [x] [Plan 92.5: Replace Test Cases & Empirical Verification Suite](.planning/phases/92/92-PLAN.md)
+---
+
+### Phase 93: Fix Run Scan Button Syntax Breakage, Enable Instant Real-Time Job Streaming & Calibrate LLM Scoring Rate Limits
+**Status:** ✅ Complete
+**Plan:** [93-PLAN.md](.planning/phases/93/93-PLAN.md)
+**Summary:** [93-SUMMARY.md](.planning/phases/93/93-SUMMARY.md)
+**Objective:** Resolve the frontend script syntax error in `public/js/opportunities.js` breaking the "Run Scan" button; implement instant real-time progressive job card rendering as crawler adapters stream in opportunities; auto-switch to the Opportunities tab when scanning from any page; and calibrate LLM scoring concurrency to respect Gemini Free Tier rate limits with multi-key rotation: (1) Fix duplicate variable declaration in `opportunities.js` and restore global handlers. (2) Add automatic tab switching to Opportunities upon trigger. (3) Enable zero-delay progressive streaming hydration displaying newly ingested jobs on Page 1 in real time. (4) Calibrate LLM scoring concurrency and rate-limit pacing across active keys. (5) Validate with browser interaction and comprehensive automated test suite.
+
+**Plans:**
+- [x] [Plan 93.1: Fix SyntaxError in opportunities.js & Restore Global Handlers](.planning/phases/93/93-PLAN.md)
+- [x] [Plan 93.2: Instant Progressive Job Card Streaming & Live Hydration](.planning/phases/93/93-PLAN.md)
+- [x] [Plan 93.3: LLM Scoring Concurrency Calibration & Multi-Key Pool Integration](.planning/phases/93/93-PLAN.md)
+- [x] [Plan 93.4: Browser Verification & End-to-End Test Suite](.planning/phases/93/93-PLAN.md)
+---

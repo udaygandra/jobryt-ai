@@ -246,7 +246,7 @@ async function executePipelineScan(overrides = {}) {
 
   // Dynamic Host Resource Profiling for Auto-Scaling Concurrency
   const optimalProfile = getOptimalConcurrency();
-  const SCORING_CONCURRENCY = optimalProfile.scoringConcurrency || 8;
+  const SCORING_CONCURRENCY = Math.min(2, optimalProfile.scoringConcurrency || 2);
   const NETWORK_CONCURRENCY = optimalProfile.networkConcurrency || 16;
 
   // Real-time tracking structures for progressive streaming ingestion
@@ -421,7 +421,7 @@ async function executePipelineScan(overrides = {}) {
       const slice = unseenBatch.slice(i, i + SCORING_CONCURRENCY);
       const scoredSlice = await Promise.all(slice.map(async (job) => {
         let scoredItem = null;
-        if (!overrides.skipLLM && !signal.aborted && activeScanLLMFailures < 2) {
+        if (!overrides.skipLLM && !signal.aborted && activeScanLLMFailures < 8) {
           try {
             const prompt = buildDynamicScoringPrompt(
               { ...profile, locations: targetLocations, target_titles: targetTitles, country_scope: activeScope, commute_radius_km: settings.commute_radius_km },
@@ -429,7 +429,7 @@ async function executePipelineScan(overrides = {}) {
               job.description
             );
             const llmPromise = callLLMProvider({ prompt });
-            const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('LLM scoring timeout')), 3500));
+            const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('LLM scoring timeout')), 15000));
             const llmRes = await Promise.race([llmPromise, timeoutPromise]);
             if (llmRes && llmRes.success) {
               activeScanLLMFailures = 0;
@@ -439,13 +439,16 @@ async function executePipelineScan(overrides = {}) {
                 { ...profile, locations: targetLocations, target_titles: targetTitles, country_scope: activeScope },
                 settings
               ).json;
+              if (scoredItem && typeof scoredItem.score === 'number') {
+                addLog(`[AI Scoring] Scored "${job.title}" at ${job.company}: ${scoredItem.score}/100 match`, 'info');
+              }
             } else {
               activeScanLLMFailures++;
             }
           } catch (llmErr) {
             activeScanLLMFailures++;
-            if (activeScanLLMFailures >= 2) {
-              addLog(`LLM provider busy or rate-limited (${llmErr.message}). Instant heuristic scorer active.`, 'warn');
+            if (activeScanLLMFailures >= 8) {
+              addLog(`LLM provider busy or rate-limited (${llmErr.message}). Instant heuristic scorer active for remaining jobs.`, 'warn');
             }
           }
         }
@@ -510,6 +513,9 @@ async function executePipelineScan(overrides = {}) {
       currentScan.stats.rejectedCount = allRejectedJobs.length;
 
       await yieldEventLoop();
+      if (!overrides.skipLLM && i + SCORING_CONCURRENCY < unseenBatch.length) {
+        await new Promise(r => setTimeout(r, 300));
+      }
     }
 
     if (newlySeenIds.length > 0) jobsDb.markJobsSeen(newlySeenIds);
@@ -842,13 +848,9 @@ router.post('/evaluate-custom', async (req, res) => {
     }
 
     const gapPoints = [];
-    try {
-      const { resolveGuardedRoleTitle } = require('../../scripts/engine/tailor-engine');
-      const guardedTitle = resolveGuardedRoleTitle(trimmedTitle, profile);
-      if (guardedTitle !== trimmedTitle && /director|vp|chief/i.test(trimmedTitle)) {
-        gapPoints.push(`Seniority Scope Gap: Role asks for Executive/Director leadership; your verified profile reflects Senior Individual Contributor scope.`);
-      }
-    } catch (_) {}
+    if (/director|vp|chief/i.test(trimmedTitle) && !/director|vp|chief/i.test(profile.headline || '')) {
+      gapPoints.push(`Seniority Scope Gap: Role asks for Executive/Director leadership; your verified profile reflects Senior Individual Contributor scope.`);
+    }
 
     if (Array.isArray(scoredItem.missing_skills) && scoredItem.missing_skills.length > 0) {
       gapPoints.push(`Unverified tool/competency requirements: ${scoredItem.missing_skills.slice(0, 4).join(', ')}.`);

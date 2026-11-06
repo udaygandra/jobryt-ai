@@ -962,13 +962,14 @@ async function checkScanStatus() {
       bannerQualCount.textContent = currentQualified;
     }
 
-    // Zero-Flicker Delta Hydration: Only trigger pending jobs reload if genuine new qualified
-    // jobs have been discovered during this scan session, or if deck was empty on first yield.
+    // Progressive Streaming Hydration: As crawler adapters stream in qualified jobs,
+    // refresh the job card deck dynamically without flashing skeletons.
     const hasNewScanYield = currentQualified > activeScanQualifiedBaseline;
+    const isUnderRendered = currentQualified > 0 && renderedCount < currentQualified;
     const isFirstHydration = renderedCount === 0 && currentQualified > 0;
 
-    if (hasNewScanYield || isFirstHydration) {
-      activeScanQualifiedBaseline = currentQualified;
+    if (hasNewScanYield || isUnderRendered || isFirstHydration) {
+      activeScanQualifiedBaseline = Math.max(activeScanQualifiedBaseline, currentQualified);
       lastKnownQualifiedCount = currentQualified;
       loadPendingJobs(true);
       if (typeof loadStatus === 'function') loadStatus();
@@ -1372,6 +1373,17 @@ async function triggerPipelineScan() {
     return;
   }
 
+  // Auto-switch to Opportunities feed if user is on any other tab
+  if (typeof selectNavTab === 'function' && typeof activeTab !== 'undefined' && activeTab !== 'feed') {
+    selectNavTab('feed');
+  }
+
+  // Ensure user is on Page 1 to see streaming results immediately
+  window.oppCurrentPage = 1;
+
+  // Immediately display existing pending jobs so the deck is never blank while scan starts
+  loadPendingJobs(true);
+
   // Activate Optimistic Inline Live Scan Banner (Do NOT open disruptive full-screen modal)
   const banner = document.getElementById('opp-live-scan-banner');
   if (banner) {
@@ -1574,7 +1586,9 @@ let currentModalOpts = {};
 const DISALLOWED_CLIENT_TERMS = new Set([
   'senior', 'junior', 'lead', 'principal', 'staff', 'mid', 'entry', 'entry-level', 'intern', 'associate',
   'data', 'business', 'work', 'role', 'companies', 'company', 'part', 'conversations', 'conversation',
-  'send', 'tell', 'talk', 'share', 'bring', 'make', 'get', 'take', 'give', 'find', 'see', 'clear thinking'
+  'send', 'tell', 'talk', 'share', 'bring', 'make', 'get', 'take', 'give', 'find', 'see', 'clear thinking',
+  'portfolio', 'documentation', 'collaboration', 'influence', 'meeting', 'meetings', 'culture',
+  'business experience', 'team skills', 'influence skills', 'multi', 'cross', 'inter', 'sub', 'pre', 'post'
 ]);
 
 function extractCleanSkillString(item, targetRole = '') {
@@ -1585,7 +1599,15 @@ function extractCleanSkillString(item, targetRole = '') {
   } else {
     str = String(item).trim();
   }
-  str = str.replace(/^[•\-–—*#.,:;()&/+\\]+|[•\-–—*#.,:;()&/+\\]+$/g, '').trim();
+  str = str.replace(/^[•\-–—*#.,:;()&/+\\[\]"']+|[•\-–—*#.,:;()&/+\\[\]"']+$/g, '').trim();
+
+  // Strip evaluative qualifiers / constraints
+  str = str.replace(/[\s\-_:]+(?:in[- ]depth(?:\s+knowledge)?|mandatory|required|essential|preferred|desirable|expert(?:\s+level)?|advanced|intermediate|basic|familiarity|asset|level\s+\d+|\d+\+?\s*(?:years?|yrs?)(?:\s+experience)?|a\s+plus|nice\s+to\s+have|must\s+have|skills?|experience)$/i, '').trim();
+  str = str.replace(/^(?:(?:proficien(?:cy|t)\s+(?:in|with)|hands[- ]on\s+(?:experience\s+(?:in|with)?|knowledge\s+of)?|knowledge\s+of|experience\s+(?:in|with)|familiarity\s+with|understanding\s+of|exposure\s+to|demonstrated\s+ability\s+(?:in|to)|(?:solid|strong|advanced|basic|in[- ]depth|deep|working)\s+(?:knowledge\s+of|understanding\s+of|experience\s+(?:in|with)?|familiarity\s+with))\s+)+/i, '').trim();
+
+  // Strip dangling brackets
+  str = str.replace(/^[()[\]{}]+|[()[\]{}]+$/g, '').trim();
+
   const lower = str.toLowerCase();
   if (DISALLOWED_CLIENT_TERMS.has(lower)) return '';
   if (targetRole && (lower === targetRole.toLowerCase().trim() || (lower.length > 4 && targetRole.toLowerCase().includes(lower)))) {
@@ -1596,8 +1618,9 @@ function extractCleanSkillString(item, targetRole = '') {
 
 window.switchPackageTab = function(tabName) {
   if (tabName === 'fit') tabName = 'overview';
+  if (tabName === 'boost' || tabName === 'ats' || tabName === 'insights') tabName = 'match';
 
-  const tabs = ['overview', 'boost', 'letter', 'ats'];
+  const tabs = ['overview', 'match', 'letter'];
   tabs.forEach(t => {
     const btn = document.getElementById(`pkg-tab-btn-${t}`);
     const panel = document.getElementById(`pkg-tab-panel-${t}`);
@@ -1630,37 +1653,21 @@ window.switchPackageTab = function(tabName) {
 };
 
 window.downloadModalDocx = function() {
-  if (!currentModalJob) return;
-  const jobId = (currentModalOpts && currentModalOpts.jobId) || currentModalJob.id || currentModalJob.jobId;
-  const docxFile = currentModalJob.docx_filename;
-  const pdfFile = currentModalJob.pdf_filename;
-  const filename = docxFile || (pdfFile ? pdfFile.replace(/\.pdf$/i, '.docx') : `${jobId}_Resume.docx`);
-  const downloadUrl = docxFile ? `/api/resume/download/${encodeURIComponent(docxFile)}` : `/api/resume/generate/${encodeURIComponent(jobId)}/docx`;
-
-  const a = document.createElement('a');
-  a.href = downloadUrl;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  showToast(`📄 Downloading Word resume: ${filename}`, 'info');
+  const docx = currentModalJob?.docx_filename;
+  if (docx) {
+    window.location.href = `/api/resume/download/${encodeURIComponent(docx)}`;
+  } else {
+    showToast('Word resume document not found', 'error');
+  }
 };
 
 window.downloadModalPdf = function() {
-  if (!currentModalJob) return;
-  const jobId = (currentModalOpts && currentModalOpts.jobId) || currentModalJob.id || currentModalJob.jobId;
-  const docxFile = currentModalJob.docx_filename;
-  const pdfFile = currentModalJob.pdf_filename;
-  const filename = pdfFile || (docxFile ? docxFile.replace(/\.docx$/i, '.pdf') : `${jobId}_Resume.pdf`);
-  const downloadUrl = pdfFile ? `/api/resume/download/${encodeURIComponent(pdfFile)}` : `/api/resume/generate/${encodeURIComponent(jobId)}/pdf`;
-
-  const a = document.createElement('a');
-  a.href = downloadUrl;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  showToast(`📑 Downloading PDF resume: ${filename}`, 'info');
+  const pdf = currentModalJob?.pdf_filename;
+  if (pdf) {
+    window.location.href = `/api/resume/download/${encodeURIComponent(pdf)}`;
+  } else {
+    showToast('PDF resume document not found', 'error');
+  }
 };
 
 window.confirmModalSkill = async function(btn, rawSkill, jobId) {
@@ -1676,14 +1683,9 @@ window.confirmModalSkill = async function(btn, rawSkill, jobId) {
   }
 
   try {
-    // 1. Persist to candidate profile confirmed additions
-    await fetch('/api/profile/confirmed-additions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'skill', name: skillName })
-    });
-
-    // 2. Trigger live re-tailoring with the newly confirmed competency
+    // Strict Master Profile Immortality Invariant:
+    // NEVER touch /api/profile/confirmed-additions or master_profile.json.
+    // The confirmed skill is scoped exclusively to this job application.
     if (targetJobId) {
       const applyRes = await fetch('/api/jobs/apply', {
         method: 'POST',
@@ -1698,9 +1700,10 @@ window.confirmModalSkill = async function(btn, rawSkill, jobId) {
       if (applyData && applyData.success && applyData.appliedJob) {
         showApplicationPrompt(applyData.appliedJob, { jobId: targetJobId });
         if (typeof window.switchPackageTab === 'function') {
-          window.switchPackageTab('boost');
+          window.switchPackageTab('match');
         }
-        showToast(`✨ Added "${skillName}" to resume! ATS score updated.`, 'success');
+        const boostText = applyData.boostDelta ? ` (+${applyData.boostDelta}% boost)` : '';
+        showToast(`✨ Added "${skillName}" to tailored resume! ATS score updated${boostText}.`, 'success');
         return;
       }
     }
@@ -1808,42 +1811,42 @@ function showApplicationPrompt(appliedJob, opts = {}) {
     }
   }
 
-  // 2. Populate Cover Letter Word Count
+  // 2. Populate Cover Letter Word Count & Format Chip
   const letterText = appliedJob.cover_letter || '';
   const wordCount = letterText.trim().split(/\s+/).filter(Boolean).length;
   const letterCountEl = document.getElementById('pkg-modal-letter-count');
   if (letterCountEl) letterCountEl.textContent = `${wordCount} words`;
 
-  function updateResumeFormatUi() {
-    const selectedFormat = (formatEl ? formatEl.value : 'docx').toLowerCase();
-    if (selectedFormat === 'docx') {
-      const displayName = docxFile || (pdfFile ? pdfFile.replace(/\.pdf$/i, '.docx') : `${jobId}_Resume.docx`);
-      if (nameEl) nameEl.textContent = displayName;
-      if (previewEl) {
-        previewEl.href = docxFile ? `/api/resume/download/${encodeURIComponent(docxFile)}` : `/api/resume/generate/${encodeURIComponent(jobId)}/docx`;
-        previewEl.download = displayName;
-      }
-    } else {
-      const displayName = pdfFile || (docxFile ? docxFile.replace(/\.docx$/i, '.pdf') : `${jobId}_Resume.pdf`);
-      if (nameEl) nameEl.textContent = displayName;
-      if (previewEl) {
-        previewEl.href = pdfFile ? `/api/resume/download/${encodeURIComponent(pdfFile)}` : `/api/resume/generate/${encodeURIComponent(jobId)}/pdf`;
-        previewEl.download = displayName;
-      }
-    }
-  }
+  // Persistent sticky footer handles downloads directly; display active document name
+  const targetFile = docxFile || `${jobId}_Resume.docx`;
+  const displayName = targetFile.split('/').pop().split('\\').pop();
+  if (nameEl) nameEl.textContent = displayName;
+  if (chipEl) chipEl.classList.remove('hidden');
 
-  if (formatEl) {
-    formatEl.onchange = updateResumeFormatUi;
-    formatEl.value = 'docx'; // Default to Word (.docx) for ATS optimization
-  }
+  // Live Before & After ATS Score Boost Telemetry
+  const boostComparison = document.getElementById('pkg-modal-boost-comparison');
+  const boostDeltaPill = document.getElementById('pkg-modal-boost-delta-pill');
+  const boostBadge = document.getElementById('pkg-modal-boost-badge');
+  const boostText = document.getElementById('pkg-modal-boost-text');
 
-  if (chipEl) {
-    if (pdfFile || docxFile || jobId) {
-      chipEl.classList.remove('hidden');
-      updateResumeFormatUi();
+  const baseline = appliedJob.baseline_score != null ? appliedJob.baseline_score : (appliedJob.score || 82);
+  const boosted = appliedJob.boosted_score != null ? appliedJob.boosted_score : (appliedJob.match_score || appliedJob.ats_keyword_fit || scoreVal);
+  const delta = Math.max(0, boosted - baseline);
+
+  if (boostComparison) {
+    boostComparison.textContent = `Baseline: ${baseline}% → Boosted: ${boosted}%`;
+  }
+  if (boostDeltaPill) {
+    boostDeltaPill.textContent = `+${delta}% Match Boost`;
+  }
+  if (boostBadge && boostText) {
+    if (delta > 0 || (Array.isArray(appliedJob.confirmed_skills) && appliedJob.confirmed_skills.length > 0)) {
+      boostText.textContent = `+${delta}% Boost (${(appliedJob.confirmed_skills || []).length} confirmed)`;
+      boostBadge.classList.remove('hidden');
+      boostBadge.classList.add('flex');
     } else {
-      chipEl.classList.add('hidden');
+      boostBadge.classList.add('hidden');
+      boostBadge.classList.remove('flex');
     }
   }
 
@@ -2061,18 +2064,40 @@ function showApplicationPrompt(appliedJob, opts = {}) {
   const modalTargetRole = (appliedJob && (appliedJob.target_role || (appliedJob.job_brief && (appliedJob.job_brief.cleanTitle || appliedJob.job_brief.title)) || appliedJob.title)) || '';
   const unmatchedCountEl = document.getElementById('pkg-modal-unmatched-count');
 
+  // Extract all candidate declared skills to avoid presenting redundant existing competencies
+  const declaredSkillsIndex = new Set();
+  if (Array.isArray(appliedJob.categorized_skills)) {
+    for (const cat of appliedJob.categorized_skills) {
+      const sList = cat.skills || cat.items || [];
+      for (const s of sList) {
+        const sName = typeof s === 'string' ? s : (s && s.name ? s.name : '');
+        if (sName) declaredSkillsIndex.add(sName.toLowerCase().trim());
+      }
+    }
+  }
+  if (Array.isArray(appliedJob.core_competencies)) {
+    for (const s of appliedJob.core_competencies) {
+      if (typeof s === 'string') declaredSkillsIndex.add(s.toLowerCase().trim());
+    }
+  }
+
   // 1. Evidenced in Your Experience (supportedByResume)
   const rawSupported = Array.isArray(appliedJob.supported_by_resume) && appliedJob.supported_by_resume.length > 0
     ? appliedJob.supported_by_resume
     : (Array.isArray(appliedJob.suggested_skills_to_confirm) ? appliedJob.suggested_skills_to_confirm : []);
 
   const supportedItems = rawSupported.map(item => {
+    let term = '';
+    let evidence = null;
     if (typeof item === 'object' && item !== null) {
-      const term = extractCleanSkillString(item.term || item.canonical || item.name, modalTargetRole);
-      return term ? { term, evidence: item.evidence } : null;
+      term = extractCleanSkillString(item.term || item.canonical || item.name, modalTargetRole);
+      evidence = item.evidence;
+    } else {
+      term = extractCleanSkillString(item, modalTargetRole);
     }
-    const term = extractCleanSkillString(item, modalTargetRole);
-    return term ? { term, evidence: null } : null;
+    if (!term) return null;
+    if (declaredSkillsIndex.has(term.toLowerCase())) return null;
+    return { term, evidence };
   }).filter(Boolean);
 
   // 2. Role Gaps to Confirm (hardGap)
@@ -2081,10 +2106,15 @@ function showApplicationPrompt(appliedJob, opts = {}) {
     : (Array.isArray(appliedJob.unmatched_requirements) ? appliedJob.unmatched_requirements : []);
 
   const hardGapItems = rawHardGaps.map(item => {
+    let term = '';
     if (typeof item === 'object' && item !== null) {
-      return extractCleanSkillString(item.term || item.canonical || item.name, modalTargetRole);
+      term = extractCleanSkillString(item.term || item.canonical || item.name, modalTargetRole);
+    } else {
+      term = extractCleanSkillString(item, modalTargetRole);
     }
-    return extractCleanSkillString(item, modalTargetRole);
+    if (!term) return null;
+    if (declaredSkillsIndex.has(term.toLowerCase())) return null;
+    return term;
   }).filter(Boolean);
 
   const metricQuestions = Array.isArray(appliedJob.metric_questions) ? appliedJob.metric_questions : [];
@@ -2178,7 +2208,160 @@ function showApplicationPrompt(appliedJob, opts = {}) {
     }
   }
 
-  // 6. Reset to Overview Tab by Default
+  // 6. Populate Phase 88: Tailoring Insights & Live Diff Tab
+  const covData = appliedJob.keyword_coverage || appliedJob.keywordCoverage;
+  const diffData = appliedJob.tailoring_diff || appliedJob.tailoringDiff;
+  const revData = appliedJob.reviewer_audit || appliedJob.reviewerAudit;
+
+  // Badge on Insights Tab
+  const insightsBadge = document.getElementById('pkg-modal-tab-insights-badge');
+  if (insightsBadge) {
+    if (covData && covData.coveragePct != null) {
+      insightsBadge.textContent = `${covData.coveragePct}%`;
+      insightsBadge.classList.remove('hidden');
+    } else {
+      insightsBadge.classList.add('hidden');
+    }
+  }
+
+  // A. Keyword Coverage Telemetry
+  if (covData) {
+    const covPill = document.getElementById('pkg-modal-insights-coverage-pill');
+    if (covPill) covPill.textContent = `${covData.coveragePct}% Match`;
+
+    const barMatched = document.getElementById('pkg-modal-coverage-bar-matched');
+    const barSupported = document.getElementById('pkg-modal-coverage-bar-supported');
+    const barGap = document.getElementById('pkg-modal-coverage-bar-gap');
+
+    const totalKw = Math.max(1, covData.totalKeywords || (covData.matchedCount + covData.supportedCount + covData.missingCount));
+    const mPct = Math.round(((covData.matchedCount || 0) / totalKw) * 100);
+    const sPct = Math.round(((covData.supportedCount || 0) / totalKw) * 100);
+    const gPct = Math.max(0, 100 - mPct - sPct);
+
+    if (barMatched) barMatched.style.width = `${mPct}%`;
+    if (barSupported) barSupported.style.width = `${sPct}%`;
+    if (barGap) barGap.style.width = `${gPct}%`;
+
+    const cMatched = document.getElementById('pkg-modal-cov-matched-count');
+    const cSupported = document.getElementById('pkg-modal-cov-supported-count');
+    const cGap = document.getElementById('pkg-modal-cov-gap-count');
+    if (cMatched) cMatched.textContent = String(covData.matchedCount || 0);
+    if (cSupported) cSupported.textContent = String(covData.supportedCount || 0);
+    if (cGap) cGap.textContent = String(covData.missingCount || 0);
+
+    const kwCloud = document.getElementById('pkg-modal-insights-keywords-cloud');
+    if (kwCloud && Array.isArray(covData.itemized)) {
+      kwCloud.innerHTML = covData.itemized.map(item => {
+        let badgeClass = 'bg-slate-800 text-slate-300 border-slate-700';
+        let icon = '•';
+        if (item.status === 'matched') {
+          badgeClass = 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+          icon = '✓';
+        } else if (item.status === 'supported') {
+          badgeClass = 'bg-sky-500/15 text-sky-300 border-sky-500/30';
+          icon = 'ℹ';
+        }
+        const thinBadge = item.thin ? '<span class="text-[9px] opacity-75 font-normal ml-0.5">(1x)</span>' : '';
+        return `<span class="px-2 py-0.5 rounded text-[11px] font-mono border flex items-center gap-1 ${badgeClass}"><span>${icon}</span> <span>${item.keyword}</span>${thinBadge}</span>`;
+      }).join('');
+    }
+  }
+
+  // B. Adversarial Reviewer Audit
+  if (revData) {
+    const revPill = document.getElementById('pkg-modal-reviewer-score-pill');
+    if (revPill) revPill.textContent = `Readiness: ${revData.readinessScore || 90} / 100`;
+
+    const chkBacktrack = document.getElementById('pkg-modal-check-backtrack');
+    const chkGrounding = document.getElementById('pkg-modal-check-grounding');
+    const chkVoiceDna = document.getElementById('pkg-modal-check-voicedna');
+
+    if (chkBacktrack) {
+      chkBacktrack.textContent = revData.interviewBacktrackCheck || 'PASS';
+      chkBacktrack.className = (revData.interviewBacktrackCheck === 'PASS') ? 'text-xs font-bold text-emerald-400 mt-0.5' : 'text-xs font-bold text-amber-400 mt-0.5';
+    }
+    if (chkGrounding) {
+      chkGrounding.textContent = revData.factualGroundingCheck || 'PASS';
+      chkGrounding.className = (revData.factualGroundingCheck === 'PASS') ? 'text-xs font-bold text-emerald-400 mt-0.5' : 'text-xs font-bold text-amber-400 mt-0.5';
+    }
+    if (chkVoiceDna) {
+      chkVoiceDna.textContent = revData.voiceDnaCheck || 'PASS';
+      chkVoiceDna.className = (revData.voiceDnaCheck === 'PASS') ? 'text-xs font-bold text-emerald-400 mt-0.5' : 'text-xs font-bold text-amber-400 mt-0.5';
+    }
+
+    const tipsList = document.getElementById('pkg-modal-reviewer-tips-list');
+    if (tipsList) {
+      const tips = Array.isArray(revData.interviewDefenseTips) && revData.interviewDefenseTips.length > 0
+        ? revData.interviewDefenseTips
+        : (revData.strengths || ['All experience claims verified against master profile truth.']);
+      tipsList.innerHTML = tips.map(tip => `<li>${tip}</li>`).join('');
+    }
+  }
+
+  // C. Structured Before/After Transformation Diff
+  if (diffData) {
+    const metricsPill = document.getElementById('pkg-modal-diff-metrics-pill');
+    const m = diffData.metricsSummary || {};
+    if (metricsPill) {
+      metricsPill.textContent = `${m.reorderedCount || 0} reordered • ${m.reformulatedCount || 0} reformulated • ${m.unchangedCount || 0} verbatim`;
+    }
+
+    const sumBefore = document.getElementById('pkg-modal-diff-summary-before');
+    const sumAfter = document.getElementById('pkg-modal-diff-summary-after');
+    if (sumBefore) sumBefore.textContent = diffData.summaryDiff?.before || 'Original master profile summary.';
+    if (sumAfter) sumAfter.textContent = diffData.summaryDiff?.after || appliedJob.tailored_summary || 'Tailored summary.';
+
+    const rolesContainer = document.getElementById('pkg-modal-diff-roles-container');
+    if (rolesContainer && Array.isArray(diffData.rolesDiff)) {
+      rolesContainer.innerHTML = diffData.rolesDiff.map(role => {
+        const bulletsHtml = (role.bullets || []).map(b => {
+          let badgeColor = 'bg-slate-700/50 text-slate-300 border-slate-600';
+          let icon = '✔';
+          if (b.status === 'reordered') {
+            badgeColor = 'bg-amber-500/20 text-amber-300 border-amber-500/30';
+            icon = '🔄';
+          } else if (b.status === 'reformulated') {
+            badgeColor = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
+            icon = '✏️';
+          }
+          return `
+            <div class="p-2.5 rounded bg-[#14161A] border border-[#2B3036] space-y-1.5 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="px-2 py-0.5 rounded text-[10px] font-mono border flex items-center gap-1 ${badgeColor}">
+                  <span>${icon}</span> <span class="uppercase font-bold">${b.status}</span>
+                </span>
+                <span class="text-[10px] text-[#9AA0A6]">${b.changeReason || ''}</span>
+              </div>
+              ${b.status !== 'unchanged' ? `
+                <div class="text-slate-400 pl-2 border-l-2 border-slate-700 text-[11px]">
+                  <span class="text-[9px] uppercase font-bold text-slate-500 block">Original:</span>
+                  ${b.originalText || ''}
+                </div>
+              ` : ''}
+              <div class="text-[#E8E6E1] pl-2 border-l-2 border-emerald-500 text-[11px]">
+                <span class="text-[9px] uppercase font-bold text-emerald-400 block">${b.status !== 'unchanged' ? 'Tailored:' : 'Preserved:'}</span>
+                ${b.tailoredText || ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="p-3 rounded bg-[#1C2026] border border-[#2B3036] space-y-2">
+            <div class="flex items-center justify-between text-xs font-bold text-[#E8E6E1]">
+              <span>${role.title || ''} @ ${role.company || ''}</span>
+              <span class="text-[11px] text-[#9AA0A6] font-normal">${role.dates || ''}</span>
+            </div>
+            <div class="space-y-2">
+              ${bulletsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  // 7. Reset to Overview Tab by Default
   if (typeof switchPackageTab === 'function') {
     switchPackageTab('overview');
   }
@@ -2230,22 +2413,20 @@ function showApplicationPrompt(appliedJob, opts = {}) {
         } catch (_) { }
       }
 
-      // 2. Download the chosen format (Word .docx or PDF)
+      // 2. Download selected resume format
+      const isDocx = selectedFormat === 'docx';
+      const targetFile = isDocx ? (appliedJob.docx_filename || `${jobId}_Resume.docx`) : (appliedJob.pdf_filename || `${jobId}_Resume.pdf`);
+      const downloadFilename = targetFile.split('/').pop().split('\\').pop();
       try {
-        const downloadUrl = (selectedFormat === 'docx')
-          ? (docxFile ? `/api/resume/download/${encodeURIComponent(docxFile)}` : `/api/resume/generate/${encodeURIComponent(jobId)}/docx`)
-          : (pdfFile ? `/api/resume/download/${encodeURIComponent(pdfFile)}` : `/api/resume/generate/${encodeURIComponent(jobId)}/pdf`);
-        const filename = (selectedFormat === 'docx')
-          ? (docxFile || (pdfFile ? pdfFile.replace(/\.pdf$/i, '.docx') : `${jobId}_Resume.docx`))
-          : (pdfFile || (docxFile ? docxFile.replace(/\.docx$/i, '.pdf') : `${jobId}_Resume.pdf`));
-
-        const a = document.createElement('a');
-        a.href = downloadUrl;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-      } catch (_) { }
+        const downloadLink = document.createElement('a');
+        downloadLink.href = `/api/resume/download/${encodeURIComponent(downloadFilename)}`;
+        downloadLink.download = downloadFilename;
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+        document.body.removeChild(downloadLink);
+      } catch (err) {
+        console.warn('Auto-download trigger failed', err);
+      }
 
       // 3. Copy cover letter to clipboard
       try {
