@@ -610,26 +610,148 @@ router.post('/validate-key', async (req, res) => {
   }
 });
 
-// POST /api/settings/llm-key - Test, verify, and connect Gemini, Claude, or OpenAI API key directly from UI
-router.post('/llm-key', async (req, res) => {
+// ── Gemini Multi-Key Pool Endpoints ──────────────────────────────────────────
+
+// GET /api/settings/ai-keys - Get list of configured Gemini keys with live pool status
+router.get('/ai-keys', (req, res) => {
   try {
-    const { provider = 'gemini', apiKey } = req.body;
-    const cleanKey = (apiKey || '').trim();
+    const { getGeminiKeyPool } = settingsHelper;
+    const { getActiveModelInfo, getLLMState } = require('../../scripts/engine/llm-state-manager');
+    const pool = getGeminiKeyPool();
+    const state = getLLMState();
+    const activeInfo = getActiveModelInfo(pool);
+
+    const nowSec = Date.now() / 1000;
+    const enrichedKeys = pool.map(k => {
+      const kState = state.keys?.[k.id];
+      const topModelId = activeInfo.top_model;
+      const topModelState = kState?.models?.[topModelId] || {};
+      const isCooling = topModelState.blocked_until && topModelState.blocked_until > nowSec;
+      const cooldownSec = isCooling ? Math.ceil(topModelState.blocked_until - nowSec) : 0;
+
+      return {
+        id: k.id,
+        email: k.email || '',
+        label: k.label || k.email || 'Google Account',
+        masked: k.masked || (k.key?.length > 8 ? `${k.key.slice(0, 4)}...${k.key.slice(-4)}` : '••••••••'),
+        is_active: k.is_active !== false,
+        added_at: k.added_at,
+        is_cooling: isCooling,
+        cooldown_seconds: cooldownSec,
+        calls_today: topModelState.calls_today || 0,
+        status: !k.is_active ? 'disabled' : (isCooling ? 'cooldown' : 'active')
+      };
+    });
+
+    res.json({
+      success: true,
+      provider: 'gemini',
+      keys: enrichedKeys,
+      active_model_info: activeInfo
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/settings/ai-keys - Add and verify new Gemini key paired with Gmail ID
+router.post('/ai-keys', async (req, res) => {
+  try {
+    const { apiKey, email = '', label = '' } = req.body;
+    const cleanKey = String(apiKey || '').trim();
 
     if (!cleanKey) {
       return res.status(400).json({ success: false, error: 'API key cannot be empty.' });
     }
 
-    // 1. Lightweight live validation probe
-    if (provider === 'gemini') {
+    // 1. Lightweight live validation probe against Google Generative Language API
+    try {
+      const probeUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${cleanKey}`;
+      const probeRes = await fetch(probeUrl, { signal: AbortSignal.timeout(6000) });
+      if (!probeRes.ok) {
+        return res.status(400).json({
+          success: false,
+          error: `Google Gemini API rejected this key (HTTP ${probeRes.status}). Please verify your key at https://aistudio.google.com/`
+        });
+      }
+    } catch (probeErr) {
+      return res.status(400).json({
+        success: false,
+        error: `Could not reach Google Gemini API: ${probeErr.message}`
+      });
+    }
+
+    // 2. Add to multi-key pool
+    const updatedPool = settingsHelper.addGeminiKeyToPool({
+      key: cleanKey,
+      email: email.trim(),
+      label: label.trim() || email.trim()
+    });
+
+    process.env.GEMINI_API_KEY = cleanKey;
+
+    const maskedKey = cleanKey.length > 8 ? `${cleanKey.slice(0, 4)}...${cleanKey.slice(-4)}` : '••••••••';
+    return res.json({
+      success: true,
+      message: 'Gemini API key verified and added to pool successfully!',
+      maskedKey,
+      keys: updatedPool.map(k => ({ ...k, key: undefined }))
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// DELETE /api/settings/ai-keys/:id - Remove key from pool
+router.delete('/ai-keys/:id', (req, res) => {
+  try {
+    const { id } = req.params;
+    const updatedPool = settingsHelper.removeGeminiKeyFromPool(id);
+    res.json({
+      success: true,
+      message: 'Key removed from pool.',
+      keys: updatedPool.map(k => ({ ...k, key: undefined }))
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// PATCH /api/settings/ai-keys/:id/toggle - Toggle key active status
+router.patch('/ai-keys/:id/toggle', (req, res) => {
+  try {
+    const { id } = req.params;
+    const { isActive } = req.body;
+    const updatedPool = settingsHelper.toggleGeminiKeyStatus(id, isActive);
+    res.json({
+      success: true,
+      keys: updatedPool.map(k => ({ ...k, key: undefined }))
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// PUT /api/settings/ai-keys/:id - Update key details (email, label, and optionally replacement key)
+router.put('/ai-keys/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { email, label, apiKey } = req.body;
+
+    const updates = {};
+    if (typeof email === 'string') updates.email = email;
+    if (typeof label === 'string') updates.label = label;
+
+    const cleanKey = typeof apiKey === 'string' ? apiKey.trim() : '';
+    if (cleanKey && !cleanKey.includes('•') && !cleanKey.includes('...')) {
+      // Validate replacement key against Google Generative Language API
       try {
         const probeUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${cleanKey}`;
         const probeRes = await fetch(probeUrl, { signal: AbortSignal.timeout(6000) });
         if (!probeRes.ok) {
-          const errBody = await probeRes.text().catch(() => '');
           return res.status(400).json({
             success: false,
-            error: `Google Gemini API rejected this key (HTTP ${probeRes.status}). Please verify your key at https://aistudio.google.com/`
+            error: `Google Gemini API rejected replacement key (HTTP ${probeRes.status}).`
           });
         }
       } catch (probeErr) {
@@ -638,40 +760,60 @@ router.post('/llm-key', async (req, res) => {
           error: `Could not reach Google Gemini API: ${probeErr.message}`
         });
       }
+      updates.key = cleanKey;
       process.env.GEMINI_API_KEY = cleanKey;
-    } else if (provider === 'openai') {
-      try {
-        const probeRes = await fetch('https://api.openai.com/v1/models', {
-          headers: { 'Authorization': `Bearer ${cleanKey}` },
-          signal: AbortSignal.timeout(6000)
-        });
-        if (!probeRes.ok) {
-          return res.status(400).json({
-            success: false,
-            error: `OpenAI API rejected this key (HTTP ${probeRes.status}). Please verify at https://platform.openai.com/api-keys`
-          });
-        }
-      } catch (probeErr) {
-        return res.status(400).json({
-          success: false,
-          error: `Could not reach OpenAI API: ${probeErr.message}`
-        });
-      }
-      process.env.OPENAI_API_KEY = cleanKey;
-    } else if (provider === 'claude' || provider === 'anthropic') {
-      if (!cleanKey.startsWith('sk-ant-')) {
-        return res.status(400).json({
-          success: false,
-          error: 'Anthropic Claude keys must start with sk-ant-. Please check your console at https://console.anthropic.com/'
-        });
-      }
-      process.env.ANTHROPIC_API_KEY = cleanKey;
     }
+
+    const updatedItem = settingsHelper.updateGeminiKeyInPool(id, updates);
+    if (!updatedItem) {
+      return res.status(404).json({ success: false, error: 'Key not found in pool.' });
+    }
+
+    const pool = settingsHelper.getGeminiKeyPool();
+    res.json({
+      success: true,
+      message: 'Gemini key details updated successfully.',
+      key: { ...updatedItem, key: undefined },
+      keys: pool.map(k => ({ ...k, key: undefined }))
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/settings/llm-key - Test, verify, and connect Gemini API key directly from UI (backward-compatible)
+router.post('/llm-key', async (req, res) => {
+  try {
+    const { provider = 'gemini', apiKey, email = '' } = req.body;
+    const cleanKey = (apiKey || '').trim();
+
+    if (!cleanKey) {
+      return res.status(400).json({ success: false, error: 'API key cannot be empty.' });
+    }
+
+    // 1. Lightweight live validation probe
+    try {
+      const probeUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${cleanKey}`;
+      const probeRes = await fetch(probeUrl, { signal: AbortSignal.timeout(6000) });
+      if (!probeRes.ok) {
+        return res.status(400).json({
+          success: false,
+          error: `Google Gemini API rejected this key (HTTP ${probeRes.status}). Please verify your key at https://aistudio.google.com/`
+        });
+      }
+    } catch (probeErr) {
+      return res.status(400).json({
+        success: false,
+        error: `Could not reach Google Gemini API: ${probeErr.message}`
+      });
+    }
+
+    process.env.GEMINI_API_KEY = cleanKey;
 
     // 2. Persist to .env for container & terminal persistence
     const rootDir = path.resolve(__dirname, '../../');
     const envPath = path.join(rootDir, '.env');
-    const envVarName = provider === 'openai' ? 'OPENAI_API_KEY' : (provider === 'claude' || provider === 'anthropic' ? 'ANTHROPIC_API_KEY' : 'GEMINI_API_KEY');
+    const envVarName = 'GEMINI_API_KEY';
 
     try {
       let lines = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8').split('\n') : [];
@@ -689,26 +831,24 @@ router.post('/llm-key', async (req, res) => {
       console.warn(`[Settings] Notice: Could not write to .env (${writeErr.message}), key preserved in memory.`);
     }
 
-    // 3. Persist provider selection and durable key in settings.json (Docker volume persistence)
-    const currSettings = settingsHelper.getSettings();
-    currSettings.llm_provider = provider;
-    if (!currSettings.api_keys || typeof currSettings.api_keys !== 'object') {
-      currSettings.api_keys = {};
-    }
-    currSettings.api_keys.llm = { provider, key: cleanKey };
-    currSettings.api_keys[provider] = cleanKey;
-    settingsHelper.updateSettings(currSettings);
+    // 3. Persist to multi-key pool
+    settingsHelper.addGeminiKeyToPool({
+      key: cleanKey,
+      email: email.trim(),
+      label: email.trim() || 'Primary Account'
+    });
 
     const maskedKey = cleanKey.length > 8 ? `${cleanKey.slice(0, 6)}...${cleanKey.slice(-4)}` : '••••••••';
     return res.json({
       success: true,
-      message: `${provider.toUpperCase()} API key verified and connected successfully!`,
-      provider,
+      message: 'Google Gemini API key verified and added to pool successfully!',
+      provider: 'gemini',
       maskedKey
     });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
 });
+
 
 module.exports = { router };

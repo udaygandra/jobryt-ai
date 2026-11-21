@@ -219,9 +219,10 @@ async function runWizard() {
   console.log('\n----------------------------------------------------------------------');
   console.log('[Step 5 of 5] General Preferences & Search Defaults');
   console.log('----------------------------------------------------------------------');
-  const timezone = await ask('Timezone (e.g. America/Toronto, America/New_York, UTC)', activeExistingEnv.TIMEZONE || 'America/Toronto');
-  const searchRole = await ask('Default Search Title (e.g. Data Analyst, Software Engineer)', activeExistingEnv.ADZUNA_SEARCH_ROLE || 'Data Analyst');
-  const searchLocation = await ask('Default Search Location (e.g. Toronto, New York, Remote)', activeExistingEnv.ADZUNA_SEARCH_LOCATION || 'Toronto');
+  const systemTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const timezone = await ask('Timezone (e.g. America/New_York, Europe/London, Asia/Kolkata, UTC)', activeExistingEnv.TIMEZONE || systemTz);
+  const searchRole = await ask('Default Search Title (e.g. Software Engineer, Financial Analyst, Registered Nurse)', activeExistingEnv.ADZUNA_SEARCH_ROLE || 'Professional');
+  const searchLocation = await ask('Default Search Location (e.g. Remote, London, New York)', activeExistingEnv.ADZUNA_SEARCH_LOCATION || 'Remote');
 
   // Build clean .env file contents
   const envContent = `# ==============================================================================

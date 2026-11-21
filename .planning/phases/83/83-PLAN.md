@@ -138,8 +138,8 @@ Reverse-engineer key architectural innovations from `ai-job-search` (`https://gi
 </task>
 
 ## Success Criteria
-- [ ] LinkedIn Guest Scraper fetches public job listings and full descriptions with zero authentication and exponential backoff retry.
-- [ ] Posting Guard deterministically purges hidden CSS, zero-width characters, ASCII smuggling tags, and prompt injection lines.
-- [ ] Factual Grounding Engine enforces zero-hallucination truth invariants, eliminates random word confirmation prompts, and bridges genuine skill gaps honestly.
-- [ ] PDF ATS Verifier audits contact literal extraction, ASCII date ranges, and keyword coverage.
-- [ ] Multi-domain regression suite passes with 100% success rate across global job postings.
+- [x] LinkedIn Guest Scraper fetches public job listings and full descriptions with zero authentication and exponential backoff retry.
+- [x] Posting Guard deterministically purges hidden CSS, zero-width characters, ASCII smuggling tags, and prompt injection lines.
+- [x] Factual Grounding Engine enforces zero-hallucination truth invariants, eliminates random word confirmation prompts, and bridges genuine skill gaps honestly.
+- [x] PDF ATS Verifier audits contact literal extraction, ASCII date ranges, and keyword coverage.
+- [x] Multi-domain regression suite passes with 100% success rate across global job postings.

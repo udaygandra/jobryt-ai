@@ -174,12 +174,43 @@ body {
   color: #38404B !important;
 }
 
+[data-theme="light"] .bg-\[\#0B0D10\],
+[data-theme="light"] .bg-\[\#0E1013\],
+[data-theme="light"] .bg-\[\#0D0F12\] {
+  background-color: #F8F9FA !important;
+  border-color: #DDE1E6 !important;
+}
+
 [data-theme="light"] .bg-\[\#111317\],
 [data-theme="light"] .bg-\[\#111317\]\/90,
 [data-theme="light"] .bg-\[\#111317\]\/80,
 [data-theme="light"] .bg-\[\#111317\]\/95 {
-  background-color: #F3F5F8 !important;
+  background-color: #FFFFFF !important;
   border-color: #DDE1E6 !important;
+}
+
+[data-theme="light"] input.bg-\[\#111317\],
+[data-theme="light"] select.bg-\[\#111317\],
+[data-theme="light"] textarea.bg-\[\#111317\],
+[data-theme="light"] input[type="text"],
+[data-theme="light"] input[type="password"] {
+  background-color: #FFFFFF !important;
+  border-color: #DDE1E6 !important;
+  color: #1A202C !important;
+}
+
+[data-theme="light"] input:focus,
+[data-theme="light"] select:focus,
+[data-theme="light"] textarea:focus {
+  border-color: #B45309 !important;
+  background-color: #FFFFFF !important;
+  box-shadow: 0 0 0 2px rgba(180, 83, 9, 0.15) !important;
+}
+
+[data-theme="light"] .placeholder\:text-\[\#555\]::placeholder,
+[data-theme="light"] .placeholder\:text-\[\#64748B\]::placeholder,
+[data-theme="light"] input::placeholder {
+  color: #8C96A5 !important;
 }
 
 [data-theme="light"] .border-\[\#2B3036\] {
@@ -187,7 +218,7 @@ body {
 }
 
 [data-theme="light"] .border-\[\#3D444D\] {
-  border-color: #C1C7D0 !important;
+  border-color: #CBD1D8 !important;
 }
 
 [data-theme="light"] .hover\:border-\[\#3D444D\]:hover {
@@ -195,15 +226,29 @@ body {
 }
 
 [data-theme="light"] .text-\[\#E8E6E1\] {
-  color: #1E232B !important;
+  color: #1A202C !important;
+}
+
+[data-theme="light"] .text-\[\#CBD5E1\] {
+  color: #2D3748 !important;
 }
 
 [data-theme="light"] .text-\[\#9AA0A6\] {
-  color: #5A6472 !important;
+  color: #4A5568 !important;
+}
+
+[data-theme="light"] .text-\[\#777\],
+[data-theme="light"] .text-\[\#555\] {
+  color: #64748B !important;
 }
 
 [data-theme="light"] .hover\:text-\[\#E8E6E1\]:hover {
-  color: #1E232B !important;
+  color: #1A202C !important;
+}
+
+[data-theme="light"] .hover\:bg-\[\#222\]:hover,
+[data-theme="light"] .hover\:bg-\[\#1C2024\]:hover {
+  background-color: #EFF1F4 !important;
 }
 
 [data-theme="light"] .group:hover .group-hover\:text-\[\#D9A441\] {
@@ -1233,6 +1278,83 @@ body {
 }
 .settings-reset-modal.is-open {
   display: flex;
+}
+
+/* ── Multi-Key Pool Table & Key Modals Light Theme Polish ────────────────── */
+[data-theme="light"] .gemini-key-form-card {
+  background-color: #F8F9FA !important;
+  border-color: #DDE1E6 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+}
+
+[data-theme="light"] .gemini-key-pool-table-container {
+  background-color: #FFFFFF !important;
+  border-color: #DDE1E6 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+}
+
+[data-theme="light"] table thead,
+[data-theme="light"] thead.bg-\[\#14161A\] {
+  background-color: #F1F4F8 !important;
+  color: #4A5568 !important;
+  border-bottom: 1px solid #DDE1E6 !important;
+}
+
+[data-theme="light"] table thead th {
+  color: #4A5568 !important;
+  font-weight: 600 !important;
+}
+
+[data-theme="light"] table tbody,
+[data-theme="light"] #gemini-keys-table-body {
+  background-color: #FFFFFF !important;
+}
+
+[data-theme="light"] table tbody tr,
+[data-theme="light"] #gemini-keys-table-body tr {
+  background-color: #FFFFFF !important;
+  border-color: #EBF0F5 !important;
+}
+
+[data-theme="light"] #gemini-keys-table-body tr:hover {
+  background-color: #F8FAFC !important;
+}
+
+[data-theme="light"] #gemini-keys-table-body td {
+  color: #1A202C !important;
+}
+
+[data-theme="light"] #gemini-keys-table-body button {
+  border-color: #DDE1E6 !important;
+  background-color: #F8F9FA !important;
+  color: #2D3748 !important;
+}
+
+[data-theme="light"] #gemini-keys-table-body button:hover {
+  background-color: #E2E6EB !important;
+  color: #1A202C !important;
+}
+
+[data-theme="light"] #edit-gemini-key-modal > div {
+  background-color: #FFFFFF !important;
+  border-color: #DDE1E6 !important;
+  box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.08) !important;
+}
+
+[data-theme="light"] #edit-gemini-key-modal .border-b,
+[data-theme="light"] #edit-gemini-key-modal .border-t {
+  border-color: #EBF0F5 !important;
+}
+
+[data-theme="light"] #edit-gemini-key-modal button.border-\[\#2B3036\] {
+  border-color: #DDE1E6 !important;
+  background-color: #F8F9FA !important;
+  color: #2D3748 !important;
+}
+
+[data-theme="light"] #edit-gemini-key-modal button.border-\[\#2B3036\]:hover {
+  background-color: #EDEFF2 !important;
+  color: #1A202C !important;
 }
 
 /* ── Scheduler Pill Toggle Switch (Explicit Dual-Theme Control) ────────── */

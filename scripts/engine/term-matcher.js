@@ -28,8 +28,23 @@ const STRUCTURAL_HEADERS_BOILERPLATE = new Set([
   'additional information', 'accommodations', 'equal opportunity', 'company overview',
   'job details', 'notice', 'company description', 'who we are', 'what we offer',
   'our commitment', 'diversity and inclusion', 'diversity & inclusion', 'about us',
-  'salary transparency', 'ai use', 'disclaimer', 'starcom', 'publicis', 'publicis media',
-  'driven attribution'
+  'salary transparency', 'ai use', 'disclaimer'
+]);
+
+const MORPHOLOGICAL_BOUND_PREFIXES = new Set([
+  'multi', 'cross', 'inter', 'intra', 'sub', 'pre', 'post', 'non', 'co', 'semi', 'pseudo', 'bi', 'tri'
+]);
+
+const GENERIC_DISCOURSE_ABSTRACT_NOUNS = new Set([
+  'portfolio', 'documentation', 'collaboration', 'influence', 'relationship', 'relationships',
+  'meeting', 'meetings', 'culture', 'strategy', 'strategies', 'advice', 'guidance',
+  'resource', 'resources', 'environment', 'feedback', 'variety', 'range', 'direction',
+  'approach', 'approaches', 'understanding', 'awareness', 'mindset', 'attitude', 'manner',
+  'experience', 'experiences', 'background', 'backgrounds', 'exposure', 'familiarity',
+  'knowledge', 'proficiency', 'fluency', 'competency', 'competencies', 'qualification', 'qualifications',
+  'opportunity', 'opportunities', 'initiative', 'initiatives', 'practice', 'practices', 'matter', 'matters',
+  'aspect', 'aspects', 'standard', 'standards', 'factor', 'factors', 'element', 'elements',
+  'business', 'team', 'teams', 'skill', 'skills', 'general', 'ability', 'abilities', 'capability', 'capabilities'
 ]);
 
 
@@ -108,11 +123,19 @@ function isLegitimateCompetency(term, options = {}, profile = {}) {
   // Acronym exception (2-5 uppercase letters like SQL, API, RN, SFTP, PICU, GAAP, DAX)
   const isAcronym = /^[A-Z0-9+#./-]{2,6}$/.test(term.trim());
 
-  // Organization entity check: ends with agency, group, holdings, media, corporation, inc, llc, ltd
-  if (/\b(?:agency|group|holdings|media|corporation|partners|inc|llc|ltd)$/i.test(lower) && !isAcronym) {
+  // Bound morpheme prefix check: isolated prefix is NEVER a competency
+  if (MORPHOLOGICAL_BOUND_PREFIXES.has(lower)) return false;
+
+  // Generic discourse abstract noun check: broad vocabulary words without technical specificity
+  if (GENERIC_DISCOURSE_ABSTRACT_NOUNS.has(lower)) return false;
+
+  // Organization entity check: corporate suffix, company name match, or NLP organization tag
+  const isCorpEntity = /\b(?:agency|group|holdings?|media|corporation|partners|inc|llc|ltd|technologies|solutions|bank|hospital|health|school|university|district)\b/i.test(lower);
+  if (isCorpEntity && !isAcronym) {
     if (!/^(?:digital|social|mass|rich|owned|paid|earned)\s+media$/i.test(lower)) {
       const doc = nlp(term);
-      if (doc.has('#Organization') || /^(?:publicis|omnicom|wpp|dentsu|ipg|havas)\b/i.test(lower)) {
+      const companyName = (options.company || '').toLowerCase().trim();
+      if (doc.has('#Organization') || (companyName && companyName.length >= 3 && (lower === companyName || lower.includes(companyName) || companyName.includes(lower)))) {
         return false;
       }
     }
@@ -219,9 +242,11 @@ function isLegitimateCompetency(term, options = {}, profile = {}) {
       (EVERYDAY_VOCABULARY_NOUNS && EVERYDAY_VOCABULARY_NOUNS.has(w)) ||
       (EVERYDAY_CONVERSATIONAL_VERBS && EVERYDAY_CONVERSATIONAL_VERBS.has(w)) ||
       (GENERIC_FILLER_TERMS && GENERIC_FILLER_TERMS.has(w)) ||
+      (GENERIC_DISCOURSE_ABSTRACT_NOUNS && GENERIC_DISCOURSE_ABSTRACT_NOUNS.has(w)) ||
       (ACTION_VERBS && ACTION_VERBS.has(w)) ||
       CONVERSATIONAL_PRONOUNS_DETERMINERS.has(w) ||
-      PAST_OR_PARTICIPLE_VERBS.has(w)
+      PAST_OR_PARTICIPLE_VERBS.has(w) ||
+      MORPHOLOGICAL_BOUND_PREFIXES.has(w)
     )) {
       return false;
     }
@@ -696,5 +721,7 @@ module.exports = {
   indexProfileEvidence,
   tokenizeToSet,
   isLegitimateCompetency,
-  isRoleTitle
+  isRoleTitle,
+  MORPHOLOGICAL_BOUND_PREFIXES,
+  GENERIC_DISCOURSE_ABSTRACT_NOUNS
 };

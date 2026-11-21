@@ -1,0 +1,831 @@
+{
+  "generated_at": "2026-11-21T22:39:40.410Z",
+  "phase": 100,
+  "node_count": 47,
+  "edge_count": 117,
+  "zero_orphan_modules": true,
+  "nodes": [
+    {
+      "id": "src/routes/export.js",
+      "label": "export.js",
+      "group": "route"
+    },
+    {
+      "id": "src/routes/jobs.js",
+      "label": "jobs.js",
+      "group": "route"
+    },
+    {
+      "id": "src/routes/pipeline.js",
+      "label": "pipeline.js",
+      "group": "route"
+    },
+    {
+      "id": "src/routes/profile.js",
+      "label": "profile.js",
+      "group": "route"
+    },
+    {
+      "id": "src/routes/recruiters.js",
+      "label": "recruiters.js",
+      "group": "route"
+    },
+    {
+      "id": "src/routes/scheduler.js",
+      "label": "scheduler.js",
+      "group": "route"
+    },
+    {
+      "id": "src/routes/settings.js",
+      "label": "settings.js",
+      "group": "route"
+    },
+    {
+      "id": "scripts/admin/reset-data.js",
+      "label": "reset-data.js",
+      "group": "admin"
+    },
+    {
+      "id": "scripts/admin/security-audit.js",
+      "label": "security-audit.js",
+      "group": "admin"
+    },
+    {
+      "id": "scripts/admin/setup-wizard.js",
+      "label": "setup-wizard.js",
+      "group": "admin"
+    },
+    {
+      "id": "scripts/core/common-utils.js",
+      "label": "common-utils.js",
+      "group": "core"
+    },
+    {
+      "id": "scripts/core/country-boards-registry.js",
+      "label": "country-boards-registry.js",
+      "group": "core"
+    },
+    {
+      "id": "scripts/core/geo-helper.js",
+      "label": "geo-helper.js",
+      "group": "core"
+    },
+    {
+      "id": "scripts/core/jobs-db.js",
+      "label": "jobs-db.js",
+      "group": "core"
+    },
+    {
+      "id": "scripts/core/load-env.js",
+      "label": "load-env.js",
+      "group": "core"
+    },
+    {
+      "id": "scripts/core/prompt-loader.js",
+      "label": "prompt-loader.js",
+      "group": "core"
+    },
+    {
+      "id": "scripts/core/settings-helper.js",
+      "label": "settings-helper.js",
+      "group": "core"
+    },
+    {
+      "id": "scripts/engine/adaptive-concurrency.js",
+      "label": "adaptive-concurrency.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/board-requests.js",
+      "label": "board-requests.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/fetch-all-boards.js",
+      "label": "fetch-all-boards.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/fetch-pool.js",
+      "label": "fetch-pool.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/gemini-models.js",
+      "label": "gemini-models.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/jd-analyzer.js",
+      "label": "jd-analyzer.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/jd-fetcher.js",
+      "label": "jd-fetcher.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/keyword-coverage.js",
+      "label": "keyword-coverage.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/linkedin-guest-scraper.js",
+      "label": "linkedin-guest-scraper.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/llm-provider.js",
+      "label": "llm-provider.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/llm-state-manager.js",
+      "label": "llm-state-manager.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/local-resume-extractor.js",
+      "label": "local-resume-extractor.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/market-role-discovery.js",
+      "label": "market-role-discovery.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/node-logic.js",
+      "label": "node-logic.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/posting-guard.js",
+      "label": "posting-guard.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/render-cover-letter.js",
+      "label": "render-cover-letter.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/render-resume-docx.js",
+      "label": "render-resume-docx.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/render-resume-pdf.js",
+      "label": "render-resume-pdf.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/requirement-extractor.js",
+      "label": "requirement-extractor.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/resume-to-profile.js",
+      "label": "resume-to-profile.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/resume-validator.js",
+      "label": "resume-validator.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/scoring-v2.js",
+      "label": "scoring-v2.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/tailor-diff.js",
+      "label": "tailor-diff.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/tailor-drafter.js",
+      "label": "tailor-drafter.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/tailor-fact-verifier.js",
+      "label": "tailor-fact-verifier.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/tailor-gap-classifier.js",
+      "label": "tailor-gap-classifier.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/tailor-reviewer.js",
+      "label": "tailor-reviewer.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/term-matcher.js",
+      "label": "term-matcher.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/title-guard.js",
+      "label": "title-guard.js",
+      "group": "engine"
+    },
+    {
+      "id": "scripts/engine/voice-dna.js",
+      "label": "voice-dna.js",
+      "group": "engine"
+    }
+  ],
+  "edges": [
+    {
+      "source": "src/routes/export.js",
+      "target": "scripts/core/jobs-db.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/export.js",
+      "target": "scripts/core/common-utils.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/jobs.js",
+      "target": "scripts/core/jobs-db.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/jobs.js",
+      "target": "scripts/core/common-utils.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/jobs.js",
+      "target": "scripts/engine/fetch-all-boards.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/jobs.js",
+      "target": "scripts/engine/jd-fetcher.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/jobs.js",
+      "target": "scripts/engine/posting-guard.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/jobs.js",
+      "target": "src/routes/profile.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/jobs.js",
+      "target": "scripts/engine/tailor-drafter.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/jobs.js",
+      "target": "scripts/engine/tailor-fact-verifier.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/jobs.js",
+      "target": "scripts/engine/render-resume-docx.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/jobs.js",
+      "target": "scripts/engine/render-resume-pdf.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/jobs.js",
+      "target": "scripts/engine/render-cover-letter.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/jobs.js",
+      "target": "scripts/engine/keyword-coverage.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/jobs.js",
+      "target": "scripts/engine/tailor-diff.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/jobs.js",
+      "target": "scripts/engine/tailor-reviewer.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/pipeline.js",
+      "target": "scripts/core/jobs-db.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/pipeline.js",
+      "target": "scripts/core/settings-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/pipeline.js",
+      "target": "scripts/engine/fetch-all-boards.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/pipeline.js",
+      "target": "scripts/engine/node-logic.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/pipeline.js",
+      "target": "scripts/engine/adaptive-concurrency.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/pipeline.js",
+      "target": "scripts/engine/llm-provider.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/pipeline.js",
+      "target": "scripts/core/geo-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/pipeline.js",
+      "target": "scripts/engine/board-requests.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/pipeline.js",
+      "target": "src/routes/profile.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/profile.js",
+      "target": "scripts/core/common-utils.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/profile.js",
+      "target": "scripts/engine/resume-to-profile.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/profile.js",
+      "target": "scripts/core/geo-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/profile.js",
+      "target": "scripts/core/geo-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/profile.js",
+      "target": "scripts/engine/local-resume-extractor.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/profile.js",
+      "target": "scripts/engine/resume-validator.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/profile.js",
+      "target": "scripts/engine/resume-to-profile.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/profile.js",
+      "target": "scripts/engine/local-resume-extractor.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/profile.js",
+      "target": "scripts/engine/resume-to-profile.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/profile.js",
+      "target": "scripts/core/geo-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/profile.js",
+      "target": "scripts/core/settings-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/recruiters.js",
+      "target": "src/routes/profile.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/scheduler.js",
+      "target": "scripts/core/settings-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/scheduler.js",
+      "target": "scripts/core/settings-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/scheduler.js",
+      "target": "scripts/core/geo-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/scheduler.js",
+      "target": "scripts/core/profile-helper",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/settings.js",
+      "target": "scripts/core/common-utils.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/settings.js",
+      "target": "scripts/core/settings-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/settings.js",
+      "target": "scripts/core/geo-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/settings.js",
+      "target": "scripts/core/country-boards-registry.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/settings.js",
+      "target": "scripts/core/geo-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/settings.js",
+      "target": "scripts/core/jobs-db.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/settings.js",
+      "target": "src/routes/pipeline.js",
+      "type": "imports"
+    },
+    {
+      "source": "src/routes/settings.js",
+      "target": "scripts/engine/llm-state-manager.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/admin/reset-data.js",
+      "target": "scripts/core/jobs-db.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/core/common-utils.js",
+      "target": "scripts/core/common-utils.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/core/common-utils.js",
+      "target": "scripts/core/load-env.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/core/geo-helper.js",
+      "target": "scripts/core/common-utils.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/core/jobs-db.js",
+      "target": "scripts/core/common-utils.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/core/load-env.js",
+      "target": "scripts/core/load-env.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/core/load-env.js",
+      "target": "scripts/core/load-env.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/core/prompt-loader.js",
+      "target": "scripts/core/prompt-loader.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/core/settings-helper.js",
+      "target": "scripts/core/settings-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/core/settings-helper.js",
+      "target": "scripts/core/common-utils.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/core/settings-helper.js",
+      "target": "scripts/core/geo-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/core/settings-helper.js",
+      "target": "scripts/engine/market-role-discovery.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/fetch-all-boards.js",
+      "target": "scripts/core/load-env.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/fetch-all-boards.js",
+      "target": "scripts/core/common-utils.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/fetch-all-boards.js",
+      "target": "scripts/core/settings-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/fetch-all-boards.js",
+      "target": "scripts/core/geo-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/fetch-all-boards.js",
+      "target": "scripts/engine/board-requests.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/fetch-all-boards.js",
+      "target": "scripts/engine/fetch-pool.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/fetch-all-boards.js",
+      "target": "scripts/engine/linkedin-guest-scraper.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/fetch-pool.js",
+      "target": "scripts/engine/adaptive-concurrency.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/jd-analyzer.js",
+      "target": "scripts/engine/posting-guard.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/jd-fetcher.js",
+      "target": "scripts/engine/fetch-all-boards.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/keyword-coverage.js",
+      "target": "scripts/engine/requirement-extractor.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/llm-provider.js",
+      "target": "scripts/engine/llm-provider.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/llm-provider.js",
+      "target": "scripts/core/prompt-loader.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/llm-provider.js",
+      "target": "scripts/engine/llm-state-manager.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/llm-provider.js",
+      "target": "scripts/core/settings-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/llm-provider.js",
+      "target": "scripts/core/settings-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/llm-state-manager.js",
+      "target": "scripts/engine/gemini-models.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/llm-state-manager.js",
+      "target": "scripts/core/settings-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/local-resume-extractor.js",
+      "target": "scripts/engine/resume-to-profile.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/local-resume-extractor.js",
+      "target": "scripts/engine/market-role-discovery.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/local-resume-extractor.js",
+      "target": "scripts/core/geo-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/local-resume-extractor.js",
+      "target": "scripts/engine/resume-to-profile.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/node-logic.js",
+      "target": "scripts/engine/board-requests.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/node-logic.js",
+      "target": "scripts/engine/scoring-v2.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/node-logic.js",
+      "target": "scripts/engine/jd-fetcher.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/node-logic.js",
+      "target": "scripts/core/geo-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/node-logic.js",
+      "target": "scripts/core/geo-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/node-logic.js",
+      "target": "scripts/core/geo-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/node-logic.js",
+      "target": "scripts/engine/llm-provider.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/node-logic.js",
+      "target": "scripts/core/geo-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/requirement-extractor.js",
+      "target": "scripts/engine/term-matcher.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/requirement-extractor.js",
+      "target": "scripts/engine/jd-analyzer.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/resume-to-profile.js",
+      "target": "scripts/core/load-env.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/resume-to-profile.js",
+      "target": "scripts/core/common-utils.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/resume-to-profile.js",
+      "target": "scripts/core/prompt-loader.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/resume-to-profile.js",
+      "target": "scripts/engine/llm-state-manager.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/resume-to-profile.js",
+      "target": "scripts/engine/llm-provider.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/resume-to-profile.js",
+      "target": "scripts/engine/local-resume-extractor.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/resume-to-profile.js",
+      "target": "scripts/core/geo-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/resume-to-profile.js",
+      "target": "scripts/engine/market-role-discovery.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/scoring-v2.js",
+      "target": "scripts/engine/board-requests.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/scoring-v2.js",
+      "target": "scripts/core/geo-helper.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/tailor-drafter.js",
+      "target": "scripts/engine/llm-provider.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/tailor-drafter.js",
+      "target": "scripts/engine/tailor-gap-classifier.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/tailor-drafter.js",
+      "target": "scripts/engine/voice-dna.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/tailor-drafter.js",
+      "target": "scripts/engine/title-guard.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/tailor-drafter.js",
+      "target": "scripts/engine/requirement-extractor.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/tailor-drafter.js",
+      "target": "scripts/engine/keyword-coverage.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/tailor-drafter.js",
+      "target": "scripts/engine/tailor-diff.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/tailor-fact-verifier.js",
+      "target": "scripts/engine/title-guard.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/tailor-fact-verifier.js",
+      "target": "scripts/engine/voice-dna.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/tailor-gap-classifier.js",
+      "target": "scripts/engine/requirement-extractor.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/tailor-reviewer.js",
+      "target": "scripts/engine/llm-provider.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/tailor-reviewer.js",
+      "target": "scripts/engine/voice-dna.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/tailor-reviewer.js",
+      "target": "scripts/engine/tailor-diff.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/term-matcher.js",
+      "target": "scripts/engine/jd-analyzer.js",
+      "type": "imports"
+    }
+  ]
+}

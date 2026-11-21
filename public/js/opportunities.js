@@ -18,20 +18,95 @@ function formatJobDescriptionSummary(rawDesc) {
   return (lastSpace > 140 ? truncated.substring(0, lastSpace) : truncated) + '...';
 }
 
+function balanceHtmlTags(html) {
+  if (!html || typeof html !== 'string') return '';
+  const voidTags = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+  const tagStack = [];
+  const tagRegex = /<\/?([a-zA-Z0-9]+)(?:\s+[^>]*?)?(\/?)>/g;
+  let match;
+
+  let formatted = html
+    .replace(/<\/\s*$/g, '')
+    .replace(/<\/\s*(?:[\r\n]+|$)/g, '')
+    .replace(/<a\b([^>]*)>/gi, '<a $1 class="text-[#D9A441] underline" target="_blank" rel="noopener noreferrer">')
+    .replace(/<ul\b([^>]*)>/gi, '<ul $1 class="list-disc pl-5 space-y-1 my-2">')
+    .replace(/<ol\b([^>]*)>/gi, '<ol $1 class="list-decimal pl-5 space-y-1 my-2">')
+    .replace(/<li\b([^>]*)>/gi, '<li $1 class="text-[#CBD5E1] my-0.5">')
+    .replace(/<p\b([^>]*)>/gi, '<p $1 class="my-2 leading-relaxed text-[#CBD5E1]">')
+    .replace(/<h[1-6]\b([^>]*)>/gi, '<h4 $1 class="font-bold text-[#E8E6E1] text-xs uppercase tracking-wider mt-3 mb-1">');
+
+  while ((match = tagRegex.exec(formatted)) !== null) {
+    const isClosing = match[0].startsWith('</');
+    const tagName = match[1].toLowerCase();
+    const isSelfClosing = match[2] === '/' || voidTags.has(tagName);
+
+    if (isSelfClosing) continue;
+
+    if (!isClosing) {
+      tagStack.push(tagName);
+    } else {
+      const lastIndex = tagStack.lastIndexOf(tagName);
+      if (lastIndex !== -1) {
+        tagStack.splice(lastIndex, 1);
+      }
+    }
+  }
+
+  // Close remaining unclosed tags
+  while (tagStack.length > 0) {
+    formatted += `</${tagStack.pop()}>`;
+  }
+  return formatted;
+}
+
 function formatFullJobDescription(rawDesc) {
   if (!rawDesc || typeof rawDesc !== 'string') {
     return '<p class="text-[#9AA0A6] italic">No detailed description was returned from this job board listing.</p>';
   }
-  if (/<(p|ul|ol|li|br|h[1-6]|div)[\s>]/i.test(rawDesc)) {
-    return rawDesc
+  if (/<(p|ul|ol|li|br|h[1-6]|div|span|strong|em|b|i|table|section|article)[\s>]/i.test(rawDesc)) {
+    // 1. Sanitize dangerous tags, broken endings, and scrap remnants
+    let cleaned = rawDesc
       .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
       .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
-      .replace(/<a\b([^>]*)>/gi, '<a $1 class="text-[#D9A441] underline" target="_blank" rel="noopener noreferrer">')
-      .replace(/<ul\b[^>]*>/gi, '<ul class="list-disc pl-5 space-y-1 my-2">')
-      .replace(/<ol\b[^>]*>/gi, '<ol class="list-decimal pl-5 space-y-1 my-2">')
-      .replace(/<li\b[^>]*>/gi, '<li class="text-[#CBD5E1] my-0.5">')
-      .replace(/<p\b[^>]*>/gi, '<p class="my-2 leading-relaxed text-[#CBD5E1]">')
-      .replace(/<h[1-6]\b[^>]*>/gi, '<h4 class="font-bold text-[#E8E6E1] text-xs uppercase tracking-wider mt-3 mb-1">');
+      .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
+      .replace(/<form\b[^<]*(?:(?!<\/form>)<[^<]*)*<\/form>/gi, '')
+      .replace(/<\/\s*$/g, '')
+      .replace(/<\/\s*(?:[\r\n]+|$)/g, '');
+
+    // 2. Browser DOMParser: Native, deterministic tag-balancing & sanitization
+    if (typeof DOMParser !== 'undefined') {
+      try {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(cleaned, 'text/html');
+
+        doc.body.querySelectorAll('a').forEach(el => {
+          el.className = 'text-[#D9A441] underline';
+          el.setAttribute('target', '_blank');
+          el.setAttribute('rel', 'noopener noreferrer');
+        });
+        doc.body.querySelectorAll('ul').forEach(el => {
+          el.className = 'list-disc pl-5 space-y-1 my-2';
+        });
+        doc.body.querySelectorAll('ol').forEach(el => {
+          el.className = 'list-decimal pl-5 space-y-1 my-2';
+        });
+        doc.body.querySelectorAll('li').forEach(el => {
+          el.className = 'text-[#CBD5E1] my-0.5';
+        });
+        doc.body.querySelectorAll('p').forEach(el => {
+          el.className = 'my-2 leading-relaxed text-[#CBD5E1]';
+        });
+        doc.body.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(el => {
+          el.className = 'font-bold text-[#E8E6E1] text-xs uppercase tracking-wider mt-3 mb-1';
+        });
+
+        const balancedHtml = doc.body.innerHTML.trim();
+        if (balancedHtml) return balancedHtml;
+      } catch (_) { }
+    }
+
+    // 3. Stack-based tag-balancer fallback (for Node / headless environments)
+    return balanceHtmlTags(cleaned);
   } else {
     const lines = rawDesc.split(/\r?\n/);
     let html = '';
@@ -154,6 +229,7 @@ function removeJobFromLocalCache(jobId) {
       } else {
         localStorage.removeItem('jobryt_cached_pending_jobs');
         localStorage.removeItem('jobryt_cached_pending_html');
+        localStorage.removeItem('jobryt_cached_pending_html_v2');
       }
       updatePendingBadges(filtered.length);
     }
@@ -488,7 +564,8 @@ function renderPendingJobs(jobs, isFilterZero = false) {
     // Persist rendered HTML into localStorage for instantaneous 0ms frame-1 refresh
     try {
       if (jobs && jobs.length > 0 && container.innerHTML.length > 100) {
-        localStorage.setItem('jobryt_cached_pending_html', container.innerHTML);
+        localStorage.removeItem('jobryt_cached_pending_html');
+        localStorage.setItem('jobryt_cached_pending_html_v2', container.innerHTML);
       }
     } catch (_) { }
   } catch (e) {
@@ -520,6 +597,7 @@ async function loadPendingJobs(silent = false) {
       } else {
         localStorage.removeItem('jobryt_cached_pending_jobs');
         localStorage.removeItem('jobryt_cached_pending_html');
+        localStorage.removeItem('jobryt_cached_pending_html_v2');
       }
     } catch (_) { }
 
@@ -1693,6 +1771,7 @@ window.confirmModalSkill = async function(btn, rawSkill, jobId) {
         body: JSON.stringify({
           jobId: targetJobId,
           forceReTailor: true,
+          commit: Boolean(currentModalOpts?.committed),
           confirmedSkill: skillName
         })
       });
@@ -2610,3 +2689,11 @@ window.goToSettingsFromValidation = goToSettingsFromValidation;
 window.goToProfileFromValidation = goToProfileFromValidation;
 window.closePackageModal = closePackageModal;
 window.showApplicationPrompt = showApplicationPrompt;
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    formatFullJobDescription,
+    balanceHtmlTags,
+    formatJobDescriptionSummary,
+  };
+}

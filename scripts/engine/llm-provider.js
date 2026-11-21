@@ -13,12 +13,16 @@
 
 const { loadPrompt } = require('../core/prompt-loader');
 const {
+  getNextAvailableKeyAndModel,
+  recordKeyModelCall,
+  recordKeyModelError,
   getNextWaterfallModel,
   getAvailableWaterfallModels,
   isModelAvailable,
   recordModelCall,
   recordModelError
 } = require('./llm-state-manager');
+
 
 // ── Default Models Configuration ─────────────────────────────────────────────
 const DEFAULT_MODELS = {
@@ -40,23 +44,6 @@ const DEFAULT_MODELS = {
  */
 async function callLLMProvider({ prompt, systemInstruction = '', provider, model, env = process.env, httpRequestHelper = null, options = {} }) {
   const selectedProvider = (provider || env.LLM_PROVIDER || 'gemini').toLowerCase().trim();
-  
-  let candidateModel = null;
-  let modelList = [];
-
-  if (selectedProvider === 'gemini' || selectedProvider === 'google') {
-    const available = getAvailableWaterfallModels();
-    if (available.length > 0) {
-      modelList = available.map(m => m.id);
-      candidateModel = modelList[0];
-    } else {
-      const nextObj = getNextWaterfallModel();
-      candidateModel = nextObj.model ? nextObj.model.id : 'gemini-3.8-flash';
-      modelList = [candidateModel];
-    }
-  } else {
-    modelList = model ? [model] : (DEFAULT_MODELS[selectedProvider] || DEFAULT_MODELS.gemini);
-  }
 
   // Helper for making HTTP requests with automatic 429 rate limit retries
   const makeRequest = async (config) => {
@@ -65,10 +52,12 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
     const headers = config.headers || {};
     if (config.json && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
 
+    const defaultTimeout = options.lowLatency ? 4500 : 8000;
     const res = await fetch(config.url, {
       method: config.method || 'POST',
       headers,
       body: config.body ? JSON.stringify(config.body) : undefined,
+      signal: AbortSignal.timeout(config.timeoutMs || options.timeoutMs || defaultTimeout)
     });
 
     if (!res.ok) {
@@ -98,34 +87,68 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
     return await res.json();
   };
 
-  let lastError = null;
-
-  // Try each model in the fallback list until one succeeds
-  for (const currentModel of modelList) {
+  // Helper to resolve API keys from env or durable settings.json
+  const getKey = (envVarName, providerKeyName) => {
+    if (env && env[envVarName]) return env[envVarName];
+    if (process.env[envVarName]) return process.env[envVarName];
     try {
-      // Helper to resolve API keys from env or durable settings.json
-      const getKey = (envVarName, providerKeyName) => {
-        if (env && env[envVarName]) return env[envVarName];
-        if (process.env[envVarName]) return process.env[envVarName];
-        try {
-          const { getSettings } = require('../core/settings-helper');
-          const s = getSettings();
-          if (s && s.api_keys) {
-            if (s.api_keys.llm && s.api_keys.llm.key && (s.api_keys.llm.provider === selectedProvider || s.api_keys.llm.provider === providerKeyName)) {
-              return s.api_keys.llm.key;
-            }
-            if (s.api_keys[providerKeyName]) return s.api_keys[providerKeyName];
-          }
-        } catch (_) {}
-        return '';
-      };
+      const { getSettings } = require('../core/settings-helper');
+      const s = getSettings();
+      if (s && s.api_keys) {
+        if (s.api_keys.llm && s.api_keys.llm.key && (s.api_keys.llm.provider === selectedProvider || s.api_keys.llm.provider === providerKeyName)) {
+          return s.api_keys.llm.key;
+        }
+        if (s.api_keys[providerKeyName]) return s.api_keys[providerKeyName];
+      }
+    } catch (_) {}
+    return '';
+  };
 
-      // 1. Google Gemini
-      if (selectedProvider === 'gemini' || selectedProvider === 'google') {
-        const geminiKey = getKey('GEMINI_API_KEY', 'gemini') || getKey('GOOGLE_API_KEY', 'google');
-        if (!geminiKey) throw new Error('GEMINI_API_KEY is not set.');
-        const contents = [{ role: 'user', parts: [{ text: prompt }] }];
-        
+  // 1. Google Gemini Multi-Key Pool & Highest-Model Waterfall Execution
+  if (selectedProvider === 'gemini' || selectedProvider === 'google') {
+    let poolKeys = [];
+    try {
+      const { getSettings } = require('../core/settings-helper');
+      const s = getSettings();
+      if (s?.api_keys?.gemini_keys && Array.isArray(s.api_keys.gemini_keys) && s.api_keys.gemini_keys.length > 0) {
+        poolKeys = s.api_keys.gemini_keys.filter(k => k.is_active !== false);
+      }
+    } catch (_) {}
+
+    if (poolKeys.length === 0) {
+      const singleKey = getKey('GEMINI_API_KEY', 'gemini') || getKey('GOOGLE_API_KEY', 'google');
+      if (singleKey) {
+        poolKeys = [{ id: 'default_key', key: singleKey, label: 'Default Account', is_active: true }];
+      }
+    }
+
+    if (poolKeys.length === 0) {
+      throw new Error('GEMINI_API_KEY is not set. Please add a Gemini API key in Settings.');
+    }
+
+    const estTokens = prompt?.length ? Math.ceil(prompt.length / 4) : 0;
+    const maxAttempts = Math.max(10, poolKeys.length * 6);
+    let lastGeminiError = null;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const selection = getNextAvailableKeyAndModel({ keys: poolKeys, estTokens });
+      const currentModel = model || selection.modelId || selection.model?.modelId || selection.model?.id || 'gemini-3.8-flash';
+      const activeKey = selection.key;
+      const keyId = selection.keyId;
+
+      // Skip non-JSON / high-latency Gemma or stalled upstream tiers when structured JSON or fast interactive mode is requested
+      if (!model && (options.skipGemma || options.lowLatency) && /^gemma-/i.test(currentModel)) {
+        recordKeyModelError(keyId, currentModel, new Error('Skipped slow Gemma tier for fast JSON synthesis'));
+        continue;
+      }
+      if (!model && options.lowLatency && /^gemini-3\.(?:8|7|6|5)-flash$/i.test(currentModel)) {
+        recordKeyModelError(keyId, currentModel, new Error('Skipped slow tier for low-latency interactive synthesis'));
+        continue;
+      }
+
+      try {
+        const cleanPrompt = (typeof prompt === 'string' && prompt.trim().length > 0) ? prompt : (options.prompt || 'Evaluate fit and output JSON: {"score": 75, "reason": "Evaluated"}');
+        const contents = [{ role: 'user', parts: [{ text: cleanPrompt }] }];
         const body = {
           contents,
           generationConfig: {
@@ -138,16 +161,49 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
         if (systemInstruction) {
           body.systemInstruction = { parts: [{ text: systemInstruction }] };
         }
-        
+
         const response = await makeRequest({
-          url: `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent?key=${geminiKey}`,
+          url: `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent?key=${activeKey}`,
           body,
           json: true,
         });
+
         const rawText = response.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        recordModelCall(currentModel);
-        return { success: true, provider: 'gemini', model: currentModel, model_used: currentModel, rawText, response };
+        recordKeyModelCall(keyId, currentModel);
+
+        return {
+          success: true,
+          provider: 'gemini',
+          model: currentModel,
+          model_used: currentModel,
+          keyId,
+          email: selection.email || '',
+          rawText,
+          response
+        };
+      } catch (err) {
+        const errMsg = err.message || '';
+        console.warn(`[Gemini Pool] Key [${keyId || 'default'}] on model [${currentModel}] failed: ${errMsg}`);
+        recordKeyModelError(keyId, currentModel, err);
+        lastGeminiError = err;
+
+        if (model) break; // User explicitly locked a single model
       }
+    }
+
+    return {
+      success: false,
+      provider: 'gemini',
+      error: lastGeminiError ? lastGeminiError.message : 'All Gemini pool keys and models exhausted'
+    };
+  }
+
+  // 2. Non-Gemini Providers (OpenAI, Claude, etc.)
+  let modelList = model ? [model] : (DEFAULT_MODELS[selectedProvider] || DEFAULT_MODELS.gemini);
+  let lastError = null;
+
+  for (const currentModel of modelList) {
+    try {
 
       // 2. OpenAI / Groq / DeepSeek / OpenRouter (OpenAI-compatible APIs)
       if (['openai', 'groq', 'deepseek', 'openrouter'].includes(selectedProvider)) {
@@ -336,112 +392,20 @@ Return ONLY JSON. Do NOT compute overall_score or should_apply.
   }, fallbackScoringPrompt);
 }
 
-function buildDynamicGenerationPrompt(profileData, jobDescription, jobTitle = 'Target Role', company = 'Target Company', extraOptions = {}) {
-  let profile = profileData;
-  let jd = jobDescription;
-  let title = jobTitle;
-  let comp = company;
-  let opts = extraOptions || {};
-
-  // Support single options object
-  if (profileData && typeof profileData === 'object' && !jobDescription && (profileData.profile || profileData.jdText || profileData.jobDescription || profileData.targetRole || profileData.jobTitle)) {
-    profile = profileData.profile;
-    jd = profileData.jobDescription || profileData.jdText || profileData.description || '';
-    title = profileData.jobTitle || profileData.targetRole || profileData.title || '';
-    comp = profileData.company || profileData.companyName || '';
-    opts = profileData;
-  } else if (opts && typeof opts === 'object') {
-    // If called with positional args, allow opts overrides if positional arg was default or empty
-    if (!jd) jd = opts.jobDescription || opts.jdText || opts.description || '';
-    if (!title || title === 'Target Role') title = opts.jobTitle || opts.targetRole || opts.title || title;
-    if (!comp || comp === 'Target Company') comp = opts.company || opts.companyName || comp;
-  }
-
-  // Ensure title and comp have fallbacks ONLY if genuinely empty
-  if (!title) title = 'Target Role';
-  if (!comp) comp = 'Target Company';
-  if (!jd) {
-    console.warn('[PromptBuilder] Warning: job description is empty or missing');
-  }
-
-  const profileJsonStr = typeof profile === 'string' ? profile : JSON.stringify(profile || {}, null, 2);
-  const guardedTitle = opts.guardedTitle || opts.guarded_title || title || 'Target Role';
-  
-  let yearsExp = opts.yearsExperience || opts.years_experience;
-  if (!yearsExp && profile && typeof profile === 'object') {
-    yearsExp = profile.years_of_experience ? `${profile.years_of_experience} years` : '5+ years';
-  }
-  yearsExp = String(yearsExp || '5+ years');
-
-  const confirmedAdditions = opts.confirmedAdditions || opts.confirmed_additions || (profile && profile.confirmed_additions) || [];
-  const confirmedAdditionsStr = typeof confirmedAdditions === 'string'
-    ? confirmedAdditions
-    : JSON.stringify(confirmedAdditions, null, 2);
-
-  const fallbackGenPrompt = `You tailor a resume summary and cover letter to one job. Use ONLY facts in <profile>.
-Guarded Title: {{GUARDED_TITLE}} | Years: {{YEARS_EXPERIENCE}}
-<profile>{{PROFILE_JSON}}</profile>
-<confirmed_additions>{{CONFIRMED_ADDITIONS_JSON}}</confirmed_additions>
-<job_posting>Title: {{JOB_TITLE}} | Company: {{COMPANY}}
-{{JOB_DESCRIPTION}}</job_posting>
-
-Return ONLY JSON: {"fit_level": "strong", "fit_note": "Core requirements evidenced", "tailored_role_title": "{{GUARDED_TITLE}}", "headline_keywords": [], "tailored_summary": "...", "core_competencies": [], "categorized_skills": {}, "tailored_experience": [], "cover_letter": "...", "unmatched_requirements": [], "suggested_skills_to_confirm": [], "metric_questions": []}`;
-
-  return loadPrompt('resume-tailoring.txt', {
-    PROFILE_JSON: profileJsonStr,
-    CANDIDATE_PROFILE: profileJsonStr, // Backwards compatibility
-    JOB_TITLE: title,
-    GUARDED_TITLE: guardedTitle,
-    YEARS_EXPERIENCE: yearsExp,
-    CONFIRMED_ADDITIONS_JSON: confirmedAdditionsStr,
-    COMPANY: comp,
-    JOB_DESCRIPTION: jd,
-  }, fallbackGenPrompt);
-}
-
-function buildDynamicHumanizingPrompt(writingSample, draftJsonStr) {
-  const fallbackHumanizePrompt = `Rewrite the following JSON object so the text values match the voice of this writing sample.
-<writing_sample>
-{{WRITING_SAMPLE}}
-</writing_sample>
-<draft_json>
-{{DRAFT_JSON}}
-</draft_json>
-Return ONLY valid JSON: {"tailored_summary": "...", "cover_letter": "..."}`;
-
-  return loadPrompt('humanize.txt', {
-    WRITING_SAMPLE: writingSample || 'Concise, direct, data-driven executive tone.',
-    DRAFT_JSON: draftJsonStr,
-  }, fallbackHumanizePrompt);
-}
-
-function buildDynamicColdEmailPrompt(candidateName, email, jobTitle, company, contactName, matchedAchievements, jobDescription) {
-  const achievementsStr = Array.isArray(matchedAchievements)
-    ? matchedAchievements.map(a => `• ${a}`).join('\n')
-    : String(matchedAchievements || '');
-
-  const fallbackEmailPrompt = `Write a cold email about the {{JOB_TITLE}} role at {{COMPANY}} to {{CONTACT_NAME}}.
-<candidate_facts>{{MATCHED_ACHIEVEMENTS}}</candidate_facts>
-<job_posting>{{JOB_DESCRIPTION}}</job_posting>
-Return ONLY JSON: {"subject": "...", "body": "..."}`;
-
-  return loadPrompt('cold-email.txt', {
-    JOB_TITLE: jobTitle,
-    COMPANY: company,
-    CONTACT_NAME: contactName || '',
-    MATCHED_ACHIEVEMENTS: achievementsStr,
-    JOB_DESCRIPTION: jobDescription,
-    CANDIDATE_NAME: candidateName || 'Candidate',
-    EMAIL: email || 'candidate@example.com',
-  }, fallbackEmailPrompt);
+async function callLlmWithWaterfall(systemInstruction, prompt, options = {}) {
+  const res = await callLLMProvider({
+    prompt,
+    systemInstruction,
+    options
+  });
+  const text = typeof res === 'string' ? res : (res?.rawText || res?.text || '');
+  return { ...(typeof res === 'object' && res ? res : {}), text, rawText: text };
 }
 
 module.exports = {
   callLLMProvider,
+  callLlmWithWaterfall,
   extractLLMResponseText,
   parseLLMJsonResponse,
   buildDynamicScoringPrompt,
-  buildDynamicGenerationPrompt,
-  buildDynamicHumanizingPrompt,
-  buildDynamicColdEmailPrompt,
 };

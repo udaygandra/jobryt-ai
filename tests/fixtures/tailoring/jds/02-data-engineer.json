@@ -1,6 +1,0 @@
-{
-  "id": "02-data-engineer",
-  "title": "Staff Data Engineer [Hybrid]",
-  "company": "FinMetrics Global",
-  "description": "Job Description:\nFinMetrics Global is seeking a Staff Data Engineer to architect enterprise-grade data platforms.\n\nResponsibilities:\n- Build fault-tolerant distributed streaming and batch ETL pipelines using Apache Spark and Python\n- Manage cloud data warehouse modeling and query optimization in Snowflake\n- Stream financial market transaction events using Apache Kafka\n- Orchestrate complex DAG workflows using Apache Airflow\n- Ensure data governance, lineage, and strict SOC 2 compliance\n\nRequirements:\n- 8+ years of hands-on data engineering experience\n- Expertise in Python, SQL, and Apache Spark\n- Extensive experience with Snowflake and dimensional data modeling\n- Proven track record with Apache Kafka streaming architectures\n- Deep understanding of Apache Airflow pipeline orchestration\n\nNice to Have:\n- Experience with dbt (data build tool)\n- Knowledge of Delta Lake and Apache Iceberg table formats"
-}

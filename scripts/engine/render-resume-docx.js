@@ -1,0 +1,384 @@
+/**
+ * scripts/engine/render-resume-docx.js — ATS-Optimized Word (.docx) Document Generator
+ *
+ * Implements industry-standard single-column ATS resume formatting using the `docx` library.
+ * Features:
+ * - Table-less single column flow (100% ATS parser compliant).
+ * - Standard headers: Professional Summary, Core Competencies, Work Experience, Education, Certifications.
+ * - Standard margins (0.6 in / 864 twips) and clean line spacing.
+ * - Strict preservation of contact literals and verified facts.
+ */
+
+'use strict';
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const {
+  Document,
+  Packer,
+  Paragraph,
+  TextRun,
+  HeadingLevel,
+  AlignmentType,
+  BorderStyle
+} = require('docx');
+
+/**
+ * Creates a clean section heading for ATS parsers.
+ */
+function createSectionHeading(title) {
+  return new Paragraph({
+    heading: HeadingLevel.HEADING_2,
+    spacing: { before: 200, after: 80 },
+    border: {
+      bottom: {
+        color: 'CCCCCC',
+        space: 2,
+        value: BorderStyle.SINGLE,
+        size: 6
+      }
+    },
+    children: [
+      new TextRun({
+        text: title.toUpperCase(),
+        bold: true,
+        size: 21, // ~10.5pt
+        font: 'Calibri',
+        color: '1A56A0'
+      })
+    ]
+  });
+}
+
+/**
+ * Builds an ATS-compliant Word resume document.
+ *
+ * @param {object} params
+ * @param {object} params.profile - Master profile
+ * @param {string} params.targetRole - Tailored target role headline
+ * @param {string} params.tailoredSummary - Tailored executive summary
+ * @param {Array<object>} params.categorizedSkills - Categorized skills array
+ * @param {Array<object>} params.tailoredExperience - Tailored work experience
+ * @param {string} params.outputPath - Output .docx file path
+ * @returns {Promise<string>} Output path
+ */
+async function renderResumeDocx({
+  profile,
+  targetRole,
+  tailoredSummary,
+  categorizedSkills,
+  tailoredExperience,
+  outputPath,
+  pageFormat = 'LETTER'
+}) {
+  if (!profile) throw new Error('Profile is required for DOCX resume rendering');
+  if (!outputPath) throw new Error('outputPath is required');
+
+  const children = [];
+
+  // 1. Candidate Name (Header)
+  children.push(
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 60 },
+      children: [
+        new TextRun({
+          text: (profile.name || 'Candidate').toUpperCase(),
+          bold: true,
+          size: 32, // 16pt
+          font: 'Calibri',
+          color: '111827'
+        })
+      ]
+    })
+  );
+
+  // 2. Contact Information Line
+  const contactParts = [];
+  if (profile.contact) {
+    if (profile.contact.location) contactParts.push(profile.contact.location);
+    if (profile.contact.phone) contactParts.push(profile.contact.phone);
+    if (profile.contact.email) contactParts.push(profile.contact.email);
+    if (profile.contact.linkedin) contactParts.push(profile.contact.linkedin);
+  }
+  if (contactParts.length === 0 && profile.email) contactParts.push(profile.email);
+
+  if (contactParts.length > 0) {
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 100 },
+        children: [
+          new TextRun({
+            text: contactParts.join('  |  '),
+            size: 19, // ~9.5pt
+            font: 'Calibri',
+            color: '4B5563'
+          })
+        ]
+      })
+    );
+  }
+
+  // 3. Target Role Headline
+  const headline = targetRole || profile.title || 'Professional';
+  children.push(
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 160 },
+      children: [
+        new TextRun({
+          text: headline,
+          bold: true,
+          size: 23, // ~11.5pt
+          font: 'Calibri',
+          color: '1A56A0'
+        })
+      ]
+    })
+  );
+
+  // 4. Professional Summary
+  if (tailoredSummary && tailoredSummary.trim()) {
+    children.push(createSectionHeading('Professional Summary'));
+    children.push(
+      new Paragraph({
+        spacing: { after: 120, line: 260 },
+        children: [
+          new TextRun({
+            text: tailoredSummary.trim(),
+            size: 20, // 10pt
+            font: 'Calibri',
+            color: '1F2937'
+          })
+        ]
+      })
+    );
+  }
+
+  // 5. Core Competencies / Skills
+  const skillsToRender = Array.isArray(categorizedSkills) && categorizedSkills.length > 0
+    ? categorizedSkills
+    : (Array.isArray(profile.skills_categorized) ? profile.skills_categorized : []);
+
+  if (skillsToRender.length > 0) {
+    children.push(createSectionHeading('Core Competencies'));
+    for (const cat of skillsToRender) {
+      const catName = cat.category || 'Technical Skills';
+      const skillsList = (cat.skills || []).map(s => typeof s === 'string' ? s : (s.name || s)).join(', ');
+      if (!skillsList) continue;
+
+      children.push(
+        new Paragraph({
+          spacing: { after: 60, line: 240 },
+          children: [
+            new TextRun({
+              text: `${catName}: `,
+              bold: true,
+              size: 20,
+              font: 'Calibri',
+              color: '111827'
+            }),
+            new TextRun({
+              text: skillsList,
+              size: 20,
+              font: 'Calibri',
+              color: '374151'
+            })
+          ]
+        })
+      );
+    }
+  }
+
+  // 6. Professional Experience
+  const expToRender = Array.isArray(tailoredExperience) && tailoredExperience.length > 0
+    ? tailoredExperience
+    : (Array.isArray(profile.experience) ? profile.experience : []);
+
+  if (expToRender.length > 0) {
+    children.push(createSectionHeading('Professional Experience'));
+
+    for (const exp of expToRender) {
+      const roleTitle = exp.title || 'Role';
+      const company = exp.company || exp.organization || 'Organization';
+      const dates = exp.dates || exp.date_range || `${exp.start_date || ''} - ${exp.end_date || ''}`.trim();
+      const location = exp.location || '';
+
+      // Title & Company Line
+      children.push(
+        new Paragraph({
+          spacing: { before: 120, after: 40 },
+          children: [
+            new TextRun({
+              text: roleTitle,
+              bold: true,
+              size: 21,
+              font: 'Calibri',
+              color: '111827'
+            }),
+            new TextRun({
+              text: `  |  ${company}`,
+              italics: true,
+              size: 20,
+              font: 'Calibri',
+              color: '374151'
+            }),
+            new TextRun({
+              text: dates ? `  |  ${dates}` : '',
+              size: 19,
+              font: 'Calibri',
+              color: '6B7280'
+            }),
+            new TextRun({
+              text: location ? ` (${location})` : '',
+              size: 19,
+              font: 'Calibri',
+              color: '6B7280'
+            })
+          ]
+        })
+      );
+
+      // Experience Bullets
+      const bullets = Array.isArray(exp.bullets) ? exp.bullets : [];
+      for (const b of bullets) {
+        if (!b || typeof b !== 'string' || b.trim().length < 10) continue;
+        children.push(
+          new Paragraph({
+            bullet: { level: 0 },
+            spacing: { after: 50, line: 240 },
+            children: [
+              new TextRun({
+                text: b.trim(),
+                size: 20, // 10pt
+                font: 'Calibri',
+                color: '1F2937'
+              })
+            ]
+          })
+        );
+      }
+    }
+  }
+
+  // 7. Education
+  if (Array.isArray(profile.education) && profile.education.length > 0) {
+    children.push(createSectionHeading('Education'));
+    for (const edu of profile.education) {
+      const degree = edu.degree || edu.credential || 'Degree';
+      const institution = edu.institution || edu.school || edu.university || '';
+      const dates = edu.dates || edu.date_range || edu.year || '';
+      const gpa = edu.gpa || edu.honors || '';
+
+      children.push(
+        new Paragraph({
+          spacing: { before: 60, after: 40 },
+          children: [
+            new TextRun({
+              text: degree,
+              bold: true,
+              size: 20,
+              font: 'Calibri',
+              color: '111827'
+            }),
+            new TextRun({
+              text: institution ? ` — ${institution}` : '',
+              size: 20,
+              font: 'Calibri',
+              color: '374151'
+            }),
+            new TextRun({
+              text: dates ? ` (${dates})` : '',
+              size: 19,
+              font: 'Calibri',
+              color: '6B7280'
+            }),
+            new TextRun({
+              text: gpa ? ` [${gpa}]` : '',
+              size: 19,
+              font: 'Calibri',
+              color: '4B5563'
+            })
+          ]
+        })
+      );
+    }
+  }
+
+  // 8. Certifications
+  if (Array.isArray(profile.certifications) && profile.certifications.length > 0) {
+    children.push(createSectionHeading('Certifications & Credentials'));
+    for (const cert of profile.certifications) {
+      const certName = typeof cert === 'string' ? cert : (cert.name || cert.title || '');
+      if (!certName) continue;
+      const issuer = typeof cert === 'object' && cert.issuer ? ` (${cert.issuer})` : '';
+
+      children.push(
+        new Paragraph({
+          bullet: { level: 0 },
+          spacing: { after: 40 },
+          children: [
+            new TextRun({
+              text: `${certName}${issuer}`,
+              size: 20,
+              font: 'Calibri',
+              color: '1F2937'
+            })
+          ]
+        })
+      );
+    }
+  }
+
+  // Build and write Document
+  const isA4 = String(pageFormat || 'LETTER').toUpperCase() === 'A4';
+  const doc = new Document({
+    sections: [
+      {
+        properties: {
+          page: {
+            size: isA4
+              ? { width: 11906, height: 16838 } // A4 (210mm x 297mm)
+              : { width: 12240, height: 15840 }, // US Letter (8.5in x 11in)
+            margin: {
+              top: 864, // 0.6 in
+              right: 864,
+              bottom: 864,
+              left: 864
+            }
+          }
+        },
+        children
+      }
+    ]
+  });
+
+  const buffer = await Packer.toBuffer(doc);
+  fs.writeFileSync(outputPath, buffer);
+  return outputPath;
+}
+
+/**
+ * Generates a Word (.docx) resume and returns its binary Buffer.
+ */
+async function generateResumeDocx(profile, targetJob = {}) {
+  const tempPath = path.join(os.tmpdir(), `temp_resume_${Date.now()}_${Math.random().toString(36).substring(7)}.docx`);
+  await renderResumeDocx({
+    profile,
+    targetJob,
+    categorizedSkills: profile.categorizedSkills || profile.skills_categorized,
+    tailoredSummary: profile.summary || profile.tailoredSummary,
+    tailoredExperience: profile.experience || profile.tailoredExperience,
+    outputPath: tempPath
+  });
+  const buffer = fs.readFileSync(tempPath);
+  try { fs.unlinkSync(tempPath); } catch (_) { }
+  return buffer;
+}
+
+module.exports = {
+  renderResumeDocx,
+  generateResumeDocx
+};

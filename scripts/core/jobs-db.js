@@ -159,6 +159,7 @@ function getDb() {
   try { dbInstance.exec('ALTER TABLE applied_jobs ADD COLUMN pdf_base64 TEXT;'); } catch (_) { }
   try { dbInstance.exec('ALTER TABLE applied_jobs ADD COLUMN notes TEXT;'); } catch (_) { }
   try { dbInstance.exec('ALTER TABLE applied_jobs ADD COLUMN scanned_at TEXT;'); } catch (_) { }
+  try { dbInstance.exec('ALTER TABLE applied_jobs ADD COLUMN payload_json TEXT;'); } catch (_) { }
 
   // Backfill/repair any applied or pending jobs with missing or empty job_url
   try {
@@ -309,49 +310,62 @@ function saveAppliedJob(job) {
 
   const id = String(job.id || job.jobId || job.job_id || `app_${Date.now()}`);
   const jobId = String(job.jobId || job.job_id || id);
-  const title = String(job.title || job.tailored_title || 'Target Role');
-  const company = String(job.company_name || job.company || 'Target Company');
-  const location = String(job.location || '');
-  let jobUrl = String(job.job_url || job.redirect_url || job.apply_url || job.url || job.link || '').trim();
+
+  // Preserve original description, requirements, and matched skills from existing pending/applied record if omitted
+  const existingRecord = findJobRecord(jobId) || {};
+  const mergedJob = {
+    ...existingRecord,
+    ...job,
+    description: job.description || existingRecord.description || job.snippet || existingRecord.snippet || '',
+    requirements: Array.isArray(job.requirements) && job.requirements.length > 0 ? job.requirements : (existingRecord.requirements || []),
+    key_matched_skills: Array.isArray(job.key_matched_skills) && job.key_matched_skills.length > 0 ? job.key_matched_skills : (existingRecord.key_matched_skills || []),
+    missing_skills: Array.isArray(job.missing_skills) && job.missing_skills.length > 0 ? job.missing_skills : (existingRecord.missing_skills || [])
+  };
+  const payloadJson = JSON.stringify(mergedJob);
+
+  const title = String(mergedJob.title || mergedJob.tailored_title || 'Target Role');
+  const company = String(mergedJob.company_name || mergedJob.company || 'Target Company');
+  const location = String(mergedJob.location || '');
+  let jobUrl = String(mergedJob.job_url || mergedJob.redirect_url || mergedJob.apply_url || mergedJob.url || mergedJob.link || '').trim();
   if (!jobUrl) {
     jobUrl = `https://www.google.com/search?q=${encodeURIComponent(title + ' ' + company + ' job')}`;
   }
-  const source = String(job.source || 'Direct');
-  const matchScore = parseInt(job.match_score || job.score || job.overall_score || 85, 10);
-  const atsKeywordFit = parseInt(job.ats_keyword_fit || job.ats_coverage_pct || 90, 10);
-  const tailoredSummary = String(job.tailored_summary || job.humanized_summary || '');
-  const categorizedSkills = typeof job.categorized_skills === 'object'
-    ? JSON.stringify(job.categorized_skills)
-    : String(job.categorized_skills || '');
-  const tailoredExperience = typeof job.tailored_experience === 'string'
-    ? job.tailored_experience
-    : JSON.stringify(job.tailored_experience || []);
-  const coverLetter = String(job.cover_letter || job.humanized_cover_letter || '');
-  const tailoredResumeJson = typeof job.tailored_resume_json === 'object'
-    ? JSON.stringify(job.tailored_resume_json)
-    : String(job.tailored_resume_json || '');
-  const pdfPath = String(job.pdf_path || '');
-  const pdfFilename = String(job.pdf_filename || path.basename(pdfPath) || '');
-  let pdfBase64 = String(job.pdf_base64 || '');
+  const source = String(mergedJob.source || 'Direct');
+  const matchScore = parseInt(mergedJob.match_score || mergedJob.score || mergedJob.overall_score || 85, 10);
+  const atsKeywordFit = parseInt(mergedJob.ats_keyword_fit || mergedJob.ats_coverage_pct || 90, 10);
+  const tailoredSummary = String(mergedJob.tailored_summary || mergedJob.humanized_summary || '');
+  const categorizedSkills = typeof mergedJob.categorized_skills === 'object'
+    ? JSON.stringify(mergedJob.categorized_skills)
+    : String(mergedJob.categorized_skills || '');
+  const tailoredExperience = typeof mergedJob.tailored_experience === 'string'
+    ? mergedJob.tailored_experience
+    : JSON.stringify(mergedJob.tailored_experience || []);
+  const coverLetter = String(mergedJob.cover_letter || mergedJob.humanized_cover_letter || '');
+  const tailoredResumeJson = typeof mergedJob.tailored_resume_json === 'object'
+    ? JSON.stringify(mergedJob.tailored_resume_json)
+    : String(mergedJob.tailored_resume_json || '');
+  const pdfPath = String(mergedJob.pdf_path || '');
+  const pdfFilename = String(mergedJob.pdf_filename || path.basename(pdfPath) || '');
+  let pdfBase64 = String(mergedJob.pdf_base64 || '');
   if (!pdfBase64 && pdfPath && fs.existsSync(pdfPath)) {
     try {
       pdfBase64 = fs.readFileSync(pdfPath).toString('base64');
     } catch (_) { }
   }
-  const recruiterName = String(job.recruiter_name || '');
-  const recruiterEmail = String(job.recruiter_email || '');
-  const recruiterLinkedin = String(job.recruiter_linkedin || '');
-  const appliedAt = job.appliedAt || job.applied_at || new Date().toISOString();
-  const status = String(job.status || 'Applied');
-  const scannedAt = String(job.scanned_at || job.scannedAt || job.created_at || appliedAt);
+  const recruiterName = String(mergedJob.recruiter_name || '');
+  const recruiterEmail = String(mergedJob.recruiter_email || '');
+  const recruiterLinkedin = String(mergedJob.recruiter_linkedin || '');
+  const appliedAt = mergedJob.appliedAt || mergedJob.applied_at || new Date().toISOString();
+  const status = String(mergedJob.status || 'Applied');
+  const scannedAt = String(mergedJob.scanned_at || mergedJob.scannedAt || mergedJob.created_at || appliedAt);
 
   const stmt = db.prepare(`
     INSERT INTO applied_jobs (
       id, job_id, title, company, location, job_url, source,
       match_score, ats_keyword_fit, tailored_summary, tailored_experience,
       cover_letter, pdf_path, pdf_filename, recruiter_name, recruiter_email,
-      recruiter_linkedin, applied_at, status, categorized_skills, tailored_resume_json, pdf_base64, scanned_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      recruiter_linkedin, applied_at, status, categorized_skills, tailored_resume_json, pdf_base64, scanned_at, payload_json
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       title = excluded.title,
       company = excluded.company,
@@ -373,14 +387,15 @@ function saveAppliedJob(job) {
       categorized_skills = excluded.categorized_skills,
       tailored_resume_json = excluded.tailored_resume_json,
       pdf_base64 = excluded.pdf_base64,
-      scanned_at = excluded.scanned_at
+      scanned_at = excluded.scanned_at,
+      payload_json = excluded.payload_json
   `);
 
   stmt.run(
     id, jobId, title, company, location, jobUrl, source,
     matchScore, atsKeywordFit, tailoredSummary, tailoredExperience,
     coverLetter, pdfPath, pdfFilename, recruiterName, recruiterEmail,
-    recruiterLinkedin, appliedAt, status, categorizedSkills, tailoredResumeJson, pdfBase64, scannedAt
+    recruiterLinkedin, appliedAt, status, categorizedSkills, tailoredResumeJson, pdfBase64, scannedAt, payloadJson
   );
 
   // Also save to dedicated tailored_resumes table
@@ -418,10 +433,21 @@ function getAppliedJobs(limit = null) {
         ORDER BY applied_at DESC
       `).all();
     }
-    return rows.map(r => ({
-      ...r,
-      scanned_at: r.scanned_at || r.applied_at
-    }));
+    return rows.map(r => {
+      let parsed = {};
+      if (r.payload_json) {
+        try { parsed = JSON.parse(r.payload_json); } catch (_) {}
+      }
+      return {
+        ...parsed,
+        ...r,
+        description: r.description || parsed.description || parsed.snippet || '',
+        requirements: parsed.requirements || [],
+        key_matched_skills: parsed.key_matched_skills || [],
+        missing_skills: parsed.missing_skills || [],
+        scanned_at: r.scanned_at || parsed.scanned_at || r.applied_at
+      };
+    });
   } catch (err) {
     console.error('Error querying applied_jobs from SQLite:', err.message);
     return [];
@@ -677,7 +703,20 @@ function findJobRecord(jId) {
 
     // 2. Check applied_jobs
     let aRow = db.prepare('SELECT * FROM applied_jobs WHERE id = ? OR job_id = ? OR id = ? OR job_id = ? OR id LIKE ? OR job_id LIKE ? OR ? LIKE \'%\' || id || \'%\' OR ? LIKE \'%\' || job_id || \'%\' OR id LIKE ? OR job_id LIKE ?').get(cleanId, cleanId, strippedId, strippedId, cleanId + '%', cleanId + '%', cleanId, cleanId, `%${strippedId}%`, `%${strippedId}%`);
-    if (aRow) return aRow;
+    if (aRow) {
+      let parsed = {};
+      if (aRow.payload_json) {
+        try { parsed = JSON.parse(aRow.payload_json); } catch (_) {}
+      }
+      return {
+        ...parsed,
+        ...aRow,
+        description: aRow.description || parsed.description || parsed.snippet || '',
+        requirements: parsed.requirements || [],
+        key_matched_skills: parsed.key_matched_skills || [],
+        missing_skills: parsed.missing_skills || []
+      };
+    }
 
     // 3. Check rejected_jobs
     let rRow = db.prepare('SELECT payload_json FROM rejected_jobs WHERE id = ? OR job_id = ? OR id = ? OR job_id = ? OR id LIKE ? OR job_id LIKE ? OR ? LIKE \'%\' || id || \'%\' OR ? LIKE \'%\' || job_id || \'%\' OR id LIKE ? OR job_id LIKE ?').get(cleanId, cleanId, strippedId, strippedId, cleanId + '%', cleanId + '%', cleanId, cleanId, `%${strippedId}%`, `%${strippedId}%`);

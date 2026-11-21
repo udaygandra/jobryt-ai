@@ -190,7 +190,7 @@ function checkWizardAiConnectionStatus() {
 
   const isConnected = Boolean(
     window._llmKeyConnected ||
-    (window.currentEnv && (window.currentEnv.GEMINI_API_KEY || window.currentEnv.OPENAI_API_KEY || window.currentEnv.ANTHROPIC_API_KEY)) ||
+    (window.currentEnv && window.currentEnv.GEMINI_API_KEY) ||
     (typeof hasConnectedAiKey === 'function' && hasConnectedAiKey())
   );
 
@@ -537,24 +537,13 @@ async function onWizardCountryChange() {
 }
 
 function onWizardLlmProviderChange() {
-  const provider = document.getElementById('wizard-llm-provider')?.value || 'gemini';
   const input = document.getElementById('wizard-llm-key-input');
   const helpText = document.getElementById('wizard-key-help-text');
   const keyLink = document.getElementById('wizard-key-link');
 
-  if (provider === 'openai') {
-    if (input) input.placeholder = 'Paste your OpenAI key (sk-proj-... or sk-...)';
-    if (helpText) helpText.innerText = 'OpenAI API key (GPT-4o / GPT-4o-mini).';
-    if (keyLink) keyLink.href = 'https://platform.openai.com/api-keys';
-  } else if (provider === 'claude') {
-    if (input) input.placeholder = 'Paste your Anthropic Claude key (sk-ant-...)';
-    if (helpText) helpText.innerText = 'Anthropic Claude key (Claude 3.5 Sonnet).';
-    if (keyLink) keyLink.href = 'https://console.anthropic.com/';
-  } else {
-    if (input) input.placeholder = 'Paste your Google Gemini API key (AIzaSy...)';
-    if (helpText) helpText.innerText = 'Free API key available at Google AI Studio.';
-    if (keyLink) keyLink.href = 'https://aistudio.google.com/app/apikey';
-  }
+  if (input) input.placeholder = 'Paste your Google Gemini API key (AIzaSy...)';
+  if (helpText) helpText.innerText = 'Free API key available at Google AI Studio.';
+  if (keyLink) keyLink.href = 'https://aistudio.google.com/app/apikey';
 }
 
 function toggleWizardLlmKeyVisibility() {
@@ -659,7 +648,7 @@ function updateWizardSummary() {
 
   const isConnected = Boolean(
     window._llmKeyConnected ||
-    (window.currentEnv && (window.currentEnv.GEMINI_API_KEY || window.currentEnv.OPENAI_API_KEY || window.currentEnv.ANTHROPIC_API_KEY)) ||
+    (window.currentEnv && window.currentEnv.GEMINI_API_KEY) ||
     (typeof hasConnectedAiKey === 'function' && hasConnectedAiKey())
   );
 

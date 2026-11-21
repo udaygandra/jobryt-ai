@@ -584,8 +584,11 @@ function analyzeJobDescription(arg1 = '', arg2 = '') {
     }
   }
 
+  const { cleanJobPosting } = require('./posting-guard');
+  const guardReport = cleanJobPosting(jobDescription);
+
   const cleanTitleInput = cleanFormatting(jobTitle);
-  const cleanJdInput = cleanFormatting(jobDescription);
+  const cleanJdInput = cleanFormatting(guardReport.cleaned_text || jobDescription);
 
   // 1. Language detection
   const { lang_supported, stopwordRatio } = detectLanguageSupport(cleanJdInput);
@@ -766,7 +769,8 @@ function analyzeJobDescription(arg1 = '', arg2 = '') {
     certs: meta.certs,
     acronyms: learnedAcronyms,
     quality,
-    lang_supported
+    lang_supported,
+    posting_guard: guardReport
   };
 }
 

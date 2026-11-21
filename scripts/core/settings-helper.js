@@ -631,6 +631,128 @@ function syncProfileToSettings(profile) {
   return updateSettings(updates, profile);
 }
 
+function getGeminiKeyPool() {
+  const settings = getSettings();
+  if (!settings || !settings.api_keys) return [];
+  if (Array.isArray(settings.api_keys.gemini_keys)) {
+    return settings.api_keys.gemini_keys;
+  }
+  if (settings.api_keys.gemini) {
+    const k = settings.api_keys.gemini;
+    return [{
+      id: 'key_default',
+      key: k,
+      email: 'Default Account',
+      label: 'Default Account',
+      masked: k.length > 8 ? `${k.slice(0, 4)}...${k.slice(-4)}` : '••••••••',
+      is_active: true,
+      added_at: new Date().toISOString()
+    }];
+  }
+  return [];
+}
+
+function addGeminiKeyToPool({ key, email = '', label = '' }) {
+  const cleanKey = String(key || '').trim();
+  if (!cleanKey) throw new Error('API key cannot be empty');
+
+  const settings = getSettings();
+  settings.api_keys = settings.api_keys || {};
+  let pool = Array.isArray(settings.api_keys.gemini_keys) ? [...settings.api_keys.gemini_keys] : [];
+
+  const existingIdx = pool.findIndex(k => k.key === cleanKey);
+  const cleanEmail = String(email || '').trim();
+  const cleanLabel = String(label || cleanEmail || `Google Account #${pool.length + 1}`).trim();
+  const masked = cleanKey.length > 8 ? `${cleanKey.slice(0, 4)}...${cleanKey.slice(-4)}` : '••••••••';
+  const id = 'key_' + Math.random().toString(36).substring(2, 10);
+
+  if (existingIdx !== -1) {
+    pool[existingIdx].email = cleanEmail || pool[existingIdx].email;
+    pool[existingIdx].label = cleanLabel || pool[existingIdx].label;
+    pool[existingIdx].is_active = true;
+    pool[existingIdx].updated_at = new Date().toISOString();
+  } else {
+    pool.push({
+      id,
+      key: cleanKey,
+      email: cleanEmail,
+      label: cleanLabel,
+      masked,
+      is_active: true,
+      added_at: new Date().toISOString()
+    });
+  }
+
+  settings.api_keys.gemini_keys = pool;
+  settings.api_keys.gemini = pool.find(k => k.is_active)?.key || cleanKey;
+  settings.llm_provider = 'gemini';
+  updateSettings(settings);
+
+  return pool;
+}
+
+function removeGeminiKeyFromPool(idOrKey) {
+  const settings = getSettings();
+  if (!settings || !settings.api_keys || !Array.isArray(settings.api_keys.gemini_keys)) {
+    return [];
+  }
+  settings.api_keys.gemini_keys = settings.api_keys.gemini_keys.filter(
+    k => k.id !== idOrKey && k.key !== idOrKey
+  );
+  if (settings.api_keys.gemini_keys.length > 0) {
+    settings.api_keys.gemini = settings.api_keys.gemini_keys[0].key;
+  } else {
+    delete settings.api_keys.gemini;
+  }
+  updateSettings(settings);
+  return settings.api_keys.gemini_keys;
+}
+
+function toggleGeminiKeyStatus(id, isActive) {
+  const settings = getSettings();
+  if (!settings || !settings.api_keys || !Array.isArray(settings.api_keys.gemini_keys)) {
+    return [];
+  }
+  const item = settings.api_keys.gemini_keys.find(k => k.id === id);
+  if (item) {
+    item.is_active = typeof isActive === 'boolean' ? isActive : !item.is_active;
+    updateSettings(settings);
+  }
+  return settings.api_keys.gemini_keys;
+}
+
+function updateGeminiKeyInPool(id, updates = {}) {
+  const settings = getSettings();
+  if (!settings || !settings.api_keys || !Array.isArray(settings.api_keys.gemini_keys)) {
+    return null;
+  }
+  const item = settings.api_keys.gemini_keys.find(k => k.id === id);
+  if (!item) return null;
+
+  if (typeof updates.email === 'string') {
+    item.email = updates.email.trim();
+  }
+  if (typeof updates.label === 'string') {
+    item.label = updates.label.trim() || item.email || 'Google Account';
+  }
+  if (typeof updates.key === 'string' && updates.key.trim().length > 0 && !updates.key.includes('•') && !updates.key.includes('...')) {
+    const cleanKey = updates.key.trim();
+    item.key = cleanKey;
+    item.masked = cleanKey.length > 8 ? `${cleanKey.slice(0, 4)}...${cleanKey.slice(-4)}` : '••••••••';
+  }
+  if (typeof updates.is_active === 'boolean') {
+    item.is_active = updates.is_active;
+  }
+  item.updated_at = new Date().toISOString();
+
+  // Update primary key in settings if needed
+  if (item.is_active) {
+    settings.api_keys.gemini = item.key;
+  }
+  updateSettings(settings);
+  return item;
+}
+
 module.exports = {
   DEFAULT_SETTINGS,
   SCHEDULE_PRESETS,
@@ -645,4 +767,10 @@ module.exports = {
   handleSettingCallback,
   syncProfileToSettings,
   bootHydrateApiKeys,
+  getGeminiKeyPool,
+  addGeminiKeyToPool,
+  removeGeminiKeyFromPool,
+  toggleGeminiKeyStatus,
+  updateGeminiKeyInPool,
 };
+

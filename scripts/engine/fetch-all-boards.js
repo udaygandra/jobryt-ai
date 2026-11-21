@@ -452,37 +452,20 @@ async function fetchJobBankDetails(postingId) {
   return '';
 }
 
+const {
+  getLinkedInJobDetail,
+  searchLinkedInGuest,
+  parseJobCards: parseLinkedInCards
+} = require('./linkedin-guest-scraper');
+
 async function fetchLinkedInJobDetails(numId) {
   if (!numId) return '';
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    try {
-      const res = await hostFetch(`https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${numId}`, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-          'Accept': 'text/html'
-        },
-        signal: AbortSignal.timeout(8000)
-      });
-      if (!res.ok) {
-        if (attempt < 2) await new Promise(r => setTimeout(r, 400));
-        continue;
-      }
-      const html = await res.text();
-      const markupMatch = html.match(/class="show-more-less-html__markup[^"]*">([\s\S]*?)<\/div>/i)
-        || html.match(/class="description__text[^"]*">([\s\S]*?)<\/div>/i)
-        || html.match(/class="show-more-less-html[^"]*">([\s\S]*?)<\/section>/i)
-      if (markupMatch && markupMatch[1].trim()) {
-        try {
-          const { htmlToStructuredText } = require('./jd-fetcher');
-          return htmlToStructuredText(markupMatch[1].trim());
-        } catch (_) {
-          return markupMatch[1].trim();
-        }
-      }
-    } catch (_) {
-      if (attempt < 2) await new Promise(r => setTimeout(r, 400));
+  try {
+    const detail = await getLinkedInJobDetail(numId, { fetchFn: hostFetch });
+    if (detail && detail.description) {
+      return detail.description;
     }
-  }
+  } catch (_) {}
   return '';
 }
 

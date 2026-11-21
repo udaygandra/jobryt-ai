@@ -8,7 +8,7 @@ const router = express.Router();
 const path = require('path');
 const fs = require('fs');
 const { getDataDir, readJsonFile } = require('../../scripts/core/common-utils');
-const { inferSubskillCategory, atomizeExperienceBullets } = require('../../scripts/engine/tailor-engine');
+const { atomizeExperienceBullets } = require('../../scripts/engine/resume-to-profile');
 
 const dataDir = getDataDir();
 const profilesDir = path.join(dataDir, 'profiles');
@@ -159,7 +159,7 @@ router.post('/confirmed-additions', (req, res) => {
       } catch (_) { }
 
       const cleanCategory = (!rawCategory || rawCategory === 'Confirmed Additions' || rawCategory === 'Confirmed Competencies')
-        ? inferSubskillCategory(name, availableCategories)
+        ? (availableCategories[0] || 'Technical & Domain Competencies')
         : rawCategory;
 
       if (!existing) {

@@ -1,6 +1,0 @@
-{
-  "id": "16-cybersecurity-analyst",
-  "title": "Cybersecurity SOC Analyst (Incident Response)",
-  "company": "Sentinel Defense Network",
-  "description": "Position Overview:\nMonitor security operations center (SOC) alerts, triage threat telemetry, and lead incident response.\n\nKey Duties:\n- Monitor and analyze real-time security alerts from SIEM (Security Information and Event Management) platforms like Splunk\n- Investigate endpoint detection and response (EDR) alerts across enterprise workstations and servers\n- Perform digital forensics, malware triage, and root cause analysis for security incidents\n- Coordinate threat hunting exercises utilizing the MITRE ATT&CK framework\n- Conduct vulnerability scanning and assist infrastructure teams with patch remediation\n\nQualifications:\n- 3+ years of experience in a Security Operations Center (SOC) or Incident Response role\n- Hands-on proficiency with SIEM platforms (Splunk, Microsoft Sentinel, or QRadar)\n- Solid understanding of TCP/IP networking, firewalls, DNS, and packet analysis using Wireshark\n- Knowledge of the NIST Cybersecurity Framework and MITRE ATT&CK matrix\n- Industry security certification such as CompTIA Security+, CySA+, or GIAC GCIH"
-}

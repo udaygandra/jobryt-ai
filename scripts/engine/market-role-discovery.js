@@ -28,12 +28,18 @@ function cleanTitle(str) {
  * @returns {Array<string>} Up to 10 deduplicated, market-calibrated job titles (minimum 4)
  */
 function discoverMarketRoles(existingTitles = [], profile = {}) {
+  if (existingTitles && !Array.isArray(existingTitles) && typeof existingTitles === 'object') {
+    profile = existingTitles;
+    existingTitles = Array.isArray(profile.target_titles) && profile.target_titles.length > 0
+      ? profile.target_titles
+      : (profile.title || profile.role ? [profile.title || profile.role] : []);
+  }
   const seen = new Set();
   const results = [];
 
   function addTitle(t) {
     if (!t || typeof t !== 'string') return;
-    const cleaned = cleanTitle(t);
+    const cleaned = cleanTitle(t).replace(/\b(\w+)\s+\1\b/gi, '$1').trim();
     if (!cleaned || cleaned.length < 3 || cleaned.length > 60) return;
     if (BANNED_TITLE_REGEX.test(cleaned)) return;
     const lower = cleaned.toLowerCase();
@@ -94,11 +100,12 @@ function discoverMarketRoles(existingTitles = [], profile = {}) {
     return r.test(summaryText) || r.test(expBulletsText);
   };
 
-  const primaryRole = (results[0] || profile.role || profile.headline || '').toLowerCase();
+  const primaryRole = (results.join(' ') || profile.role || profile.headline || '').toLowerCase();
+  const hasExplicitPrimaryRole = primaryRole.length > 2 && !/^(?:professional|technical specialist|specialist|consultant)$/i.test(primaryRole.trim());
 
   // ── Archetype 1: Data Analytics & Business Intelligence ───────────────────────
   const isDataAnalyst = /\b(data analyst|business intelligence|bi analyst|bi developer|analytics|reporting analyst|power bi)\b/i.test(primaryRole) ||
-    ((hasSkill('sql') || hasSkill('power bi') || hasSkill('tableau')) && (hasSkill('analyst') || hasDomain('analytics') || hasDomain('dashboard')));
+    (!hasExplicitPrimaryRole && (hasSkill('sql') || hasSkill('power bi') || hasSkill('tableau')) && (hasSkill('analyst') || hasDomain('analytics') || hasDomain('dashboard')));
 
   if (isDataAnalyst) {
     addTitle('Data Analyst');
@@ -146,7 +153,7 @@ function discoverMarketRoles(existingTitles = [], profile = {}) {
 
   // ── Archetype 3: Mobile Engineering ───────────────────────────────────────────
   const isMobile = /\b(mobile|ios|android|swift|flutter|react native|kotlin)\b/i.test(primaryRole) ||
-    (hasSkill('ios') || hasSkill('android') || hasSkill('swift') || hasSkill('kotlin') || hasSkill('flutter') || hasSkill('react native'));
+    (!hasExplicitPrimaryRole && (hasSkill('ios') || hasSkill('android') || hasSkill('swift') || hasSkill('kotlin') || hasSkill('flutter') || hasSkill('react native')));
 
   if (isMobile) {
     addTitle('Mobile Application Developer');
@@ -160,10 +167,10 @@ function discoverMarketRoles(existingTitles = [], profile = {}) {
   }
 
   // ── Archetype 4: Software Engineering / Full Stack ─────────────────────────────
-  const isSoftwareEngineer = /\b(software engineer|developer|programmer|full\s*stack|frontend|front-end|backend|back-end|web\s*developer|react|node|javascript|typescript)\b/i.test(primaryRole) ||
-    (hasSkill('javascript') || hasSkill('typescript') || hasSkill('react') || hasSkill('node') || hasSkill('full stack') || hasSkill('python') || hasSkill('java') || hasSkill('c#') || hasSkill('golang'));
+  const isSoftwareEngineer = /\b(software engineer|developer|programmer|full\s*stack|frontend|front-end|backend|back-end|web\s*developer|react|node|javascript|typescript|java|\.net)\b/i.test(primaryRole) ||
+    (!hasExplicitPrimaryRole && (hasSkill('javascript') || hasSkill('typescript') || hasSkill('react') || hasSkill('node') || hasSkill('full stack') || hasSkill('python') || hasSkill('java') || hasSkill('c#') || hasSkill('golang')));
 
-  if (isSoftwareEngineer && !isDataAnalyst && !isMobile) {
+  if (isSoftwareEngineer && !isDataAnalyst) {
     addTitle('Software Engineer');
     addTitle('Full Stack Developer');
     if (hasSkill('react') || hasSkill('angular') || hasSkill('vue') || hasSkill('frontend') || hasSkill('html') || hasSkill('javascript')) {
@@ -235,7 +242,7 @@ function discoverMarketRoles(existingTitles = [], profile = {}) {
 
   // ── Archetype 8: Product Management & Agile ────────────────────────────────────
   const isPM = /\b(product manager|product owner|technical pm|scrum master)\b/i.test(primaryRole) ||
-    (hasSkill('product roadmap') || hasSkill('product management') || hasSkill('user stories') || hasSkill('backlog grooming') || hasSkill('agile'));
+    (!hasExplicitPrimaryRole && (hasSkill('product roadmap') || hasSkill('product management') || hasSkill('user stories') || hasSkill('backlog grooming')));
 
   if (isPM) {
     addTitle('Product Manager');

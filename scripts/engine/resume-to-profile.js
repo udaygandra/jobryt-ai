@@ -26,7 +26,46 @@ const { getDataDir } = require('../core/common-utils');
 const { loadPrompt } = require('../core/prompt-loader');
 const { recordModelCall, recordModelError, getAvailableWaterfallModels, getNextWaterfallModel } = require('./llm-state-manager');
 const { callLLMProvider } = require('./llm-provider');
-const { atomizeExperienceBullets } = require('./tailor-engine');
+/**
+ * Splits run-on multi-sentence bullets into discrete, high-impact atomic achievement bullets
+ * while preserving acronyms, decimals, and abbreviations.
+ */
+function atomizeExperienceBullets(bullets) {
+  if (!bullets) return [];
+  const rawList = Array.isArray(bullets) ? bullets : [bullets];
+  const atomic = [];
+
+  for (const item of rawList) {
+    if (!item) continue;
+    const text = typeof item === 'object' && item !== null ? (item.text || '') : String(item);
+    const cleanText = text.replace(/^[\s•*·\-–—]+\s*/, '').trim();
+    if (!cleanText) continue;
+
+    if (cleanText.includes('\n')) {
+      const subLines = cleanText.split('\n')
+        .map(l => l.replace(/^[\s•*·\-–—]+\s*/, '').trim())
+        .filter(Boolean);
+      atomic.push(...atomizeExperienceBullets(subLines));
+      continue;
+    }
+
+    if (cleanText.length > 160 && /\.\s+[A-Z]/.test(cleanText)) {
+      const sentenceRe = new RegExp('(?<=[a-z0-9%)]\\.)\\s+(?=[A-Z])', 'g');
+      const sentences = cleanText.split(sentenceRe)
+        .map(s => s.replace(/^[\s•*·\-–—]+\s*/, '').trim())
+        .filter(s => s.length > 15);
+
+      if (sentences.length > 1) {
+        atomic.push(...sentences);
+        continue;
+      }
+    }
+
+    atomic.push(cleanText);
+  }
+
+  return atomic;
+}
 const dataDir = getDataDir();
 const profilePath = path.join(dataDir, 'profiles', 'master-profile.json');
 const backupPath = path.join(dataDir, 'profiles', 'master-profile.backup.json');
@@ -405,32 +444,17 @@ function isSkillRelevant(skill, primaryKeywords = [], primaryTitle = '') {
     }
   }
 
-  // Direct match against derived primary keywords
-  if (primaryKeywords.some(kw => s.includes(kw) || (kw.length >= 4 && kw.includes(s)))) {
-    return true;
-  }
-
-  // Common tech skills broadly relevant across all tech disciplines
-  if (isTechProfession) {
-    const broadTech = [
-      'javascript', 'typescript', 'python', 'java', 'go', 'golang', 'rust', 'c++', 'c#',
-      'sql', 'nosql', 'postgresql', 'mysql', 'mongodb', 'redis', 'elasticsearch', 'bigquery', 'snowflake',
-      'aws', 'azure', 'gcp', 'docker', 'kubernetes', 'git', 'linux', 'api', 'rest', 'graphql',
-      'ci/cd', 'terraform', 'react', 'vue', 'angular', 'node', 'express', 'django', 'spring',
-      'tableau', 'power bi', 'excel', 'pandas', 'numpy', 'scikit', 'etl', 'html', 'css', 'jira', 'agile', 'scrum',
-      'dax', 'power query', 't-sql', 'data profiling', 'window functions', 'feature engineering', 'time-series'
-    ];
-    if (broadTech.some(kw => s.includes(kw) || (kw.length >= 4 && kw.includes(s)))) {
-      return true;
+  // 3. If nursing/clinical profession: exclude unrelated retail/food service skills
+  if (isNursingProfession) {
+    const unrelatedRetail = /\b(?:cash\s*handl|cash\s*regist|food\s*prep|barista)\b/i;
+    if (unrelatedRetail.test(s)) {
+      return false;
     }
   }
 
-  // If title is not tech/teaching/nursing (general domain), don't aggressively drop skills
-  if (!isTechProfession && !isTeachingProfession && !isNursingProfession) {
-    return true;
-  }
-
-  return false;
+  // Zero-Hardcoding Invariant: Once unrelated cross-career noise (retail/cashier/teaching in tech)
+  // is filtered out above, preserve 100% of the candidate's declared skills across all professions.
+  return true;
 }
 
 function normalizeCategorizedSkills(rawCategorized = [], flatSkills = []) {
@@ -554,11 +578,7 @@ function normalizeProfileFields(parsedProfile) {
   if (Array.isArray(parsedProfile.skills)) {
     parsedProfile.skills = parsedProfile.skills
       .map(s => cleanDocxAndMarkdownArtifacts(s).trim())
-      .filter(s => s && s.length >= 2 && s.length <= 50 && !s.match(/^(?:INNER|LEFT|FULL|RANK|DENSE_RANK|LAG|LEAD|PARTITION BY\)?|\(Familiar\))$/i));
-    if (parsedProfile.skills.includes('CTEs') && !parsedProfile.skills.includes('Window Functions')) {
-      const cteIdx = parsedProfile.skills.indexOf('CTEs');
-      parsedProfile.skills.splice(cteIdx + 1, 0, 'Window Functions');
-    }
+      .filter(s => s && s.length >= 2 && s.length <= 50 && !/^(?:\(Familiar\)|[A-Z_]+\))$/i.test(s));
     parsedProfile.skills = [...new Set(parsedProfile.skills)];
   } else {
     parsedProfile.skills = [];
@@ -577,7 +597,7 @@ function normalizeProfileFields(parsedProfile) {
       if (!exp || typeof exp !== 'object') continue;
       const role = cleanDocxAndMarkdownArtifacts(exp.role || exp.title || '').trim();
       let company = cleanDocxAndMarkdownArtifacts(exp.company || '').trim() || 'Direct Employer';
-      let location = (exp.location || c.location || 'Remote / Hybrid').trim();
+      let location = (exp.location || '').trim();
       const compLocMatch = company.match(/^(.+?)\s*(?:–|—|-)\s*([A-Za-z\s]+,\s*[A-Za-z]{2,}(?:\s*,?\s*[A-Za-z\s]+)?)$/);
       if (compLocMatch) {
         company = compLocMatch[1].trim();
@@ -612,7 +632,7 @@ function normalizeProfileFields(parsedProfile) {
 
       // Strip any trailing next-job titles that accidentally got attached to the end of a bullet
       bullets = bullets.map(b => {
-        return b.replace(/\.\s+(?:Data Analyst|Senior|Software Engineer|Cloud|Architect|Engineer|Consultant|Developer)\s*(?:[—–-]|at|@).+$/i, '.').trim();
+        return b.replace(/\.\s+(?:Senior\s+|Lead\s+|Principal\s+)?(?:Analyst|Engineer|Developer|Architect|Scientist|Specialist|Manager|Consultant|Administrator|Director|Lead|Officer|Coordinator|Technician|Nurse|Auditor|Accountant)\s*(?:[—–-]|at|@).+$/i, '.').trim();
       });
 
       let client = cleanDocxAndMarkdownArtifacts(exp.client || '').trim();
@@ -1154,5 +1174,6 @@ module.exports = {
   filterSkillsByPrimaryProfession,
   extractProfessionKeywords,
   isSkillRelevant,
-  extractDocxText
+  extractDocxText,
+  atomizeExperienceBullets
 };

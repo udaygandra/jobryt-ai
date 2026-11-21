@@ -299,7 +299,7 @@ function detectCandidateTimezone(profileObj) {
   if (/\b(germany|deutschland|berlin|munich|frankfurt|hamburg|france|paris|amsterdam|netherlands|spain|madrid|italy|rome)\b/i.test(locText)) {
     return 'Europe/Berlin';
   }
-  if (/\b(india|delhi|mumbai|bangalore|hyderabad|bengaluru|pune|chennai|warangal)\b/i.test(locText)) {
+  if (/\b(india|delhi|mumbai|bangalore|hyderabad|bengaluru|pune|chennai)\b/i.test(locText)) {
     return 'Asia/Kolkata';
   }
   if (/\b(singapore|tokyo|japan|hong kong|seoul|korea)\b/i.test(locText)) {

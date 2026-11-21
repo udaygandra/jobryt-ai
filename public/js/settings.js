@@ -1759,10 +1759,16 @@ const SETTINGS_SECTION_SLUGS = {
 const SETTINGS_SECTIONS = Object.keys(SETTINGS_SECTION_SLUGS);
 
 function getSettingsSectionFromHash() {
-  const m = /^#settings\/([a-z-]+)$/.exec(window.location.hash || '');
+  const hash = (window.location.hash || '').toLowerCase();
+  const m = /^#settings\/([a-z0-9_-]+)$/.exec(hash);
   if (!m) return null;
-  if (m[1] === 'what-where' || m[1] === 'job-location') return 'targeting';
-  const found = SETTINGS_SECTIONS.find(id => SETTINGS_SECTION_SLUGS[id] === m[1]);
+  const slug = m[1].replace(/_/g, '-');
+  if (slug === 'what-where' || slug === 'job-location' || slug === 'targeting') return 'targeting';
+  if (slug === 'job-boards' || slug === 'boards') return 'boards';
+  if (slug === 'schedule' || slug === 'automation') return 'automation';
+  if (slug === 'ai-connection' || slug === 'ai') return 'ai';
+  if (slug === 'reset' || slug === 'clean-slate' || slug === 'hygiene') return 'hygiene';
+  const found = SETTINGS_SECTIONS.find(id => SETTINGS_SECTION_SLUGS[id] === slug);
   return found || null;
 }
 
@@ -1868,7 +1874,7 @@ function hasConnectedAiKey() {
     if (localKey && localKey.trim() !== '') return true;
   } catch (_) {}
   if (window.currentStatus && window.currentStatus.llm && window.currentStatus.llm.hasKey) return true;
-  if (window.currentSettings && window.currentSettings.api_keys && (window.currentSettings.api_keys.llm?.key || window.currentSettings.api_keys.gemini || window.currentSettings.api_keys.openai || window.currentSettings.api_keys.claude)) {
+  if (window.currentSettings && window.currentSettings.api_keys && (window.currentSettings.api_keys.llm?.key || window.currentSettings.api_keys.gemini || (Array.isArray(window.currentSettings.api_keys.gemini_keys) && window.currentSettings.api_keys.gemini_keys.length > 0))) {
     return true;
   }
   const env = window.currentEnv || {};
@@ -2583,19 +2589,21 @@ window.executeSettingsReset = executeSettingsReset;
 window.handleClearAndRescan = handleClearAndRescan;
 window.showFreshStartBanner = showFreshStartBanner;
 
-// ── In-App LLM Provider API Key Management Handlers ─────────────────────────
-function onLlmProviderChange(provider) {
-  const input = document.getElementById('llm-api-key-input');
-  if (!input) return;
-  if (provider === 'openai') {
-    input.placeholder = 'Paste your OpenAI key (sk-proj-... or sk-...)';
-  } else if (provider === 'claude') {
-    input.placeholder = 'Paste your Anthropic Claude key (sk-ant-...)';
-  } else {
-    input.placeholder = 'Paste your Google Gemini key (AIzaSy...)';
+// ── Gemini Multi-Key Pool API Key Management Handlers ────────────────────────
+async function safeParseApiResponse(res) {
+  const contentType = res.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    try {
+      return await res.json();
+    } catch (e) {
+      return { success: false, error: `Malformed JSON response from server (HTTP ${res.status}).` };
+    }
   }
+  return {
+    success: false,
+    error: `Server returned non-JSON response (HTTP ${res.status}). If the service was recently restarted, please refresh.`
+  };
 }
-window.onLlmProviderChange = onLlmProviderChange;
 
 function toggleLlmKeyVisibility() {
   const input = document.getElementById('llm-api-key-input');
@@ -2604,63 +2612,175 @@ function toggleLlmKeyVisibility() {
 }
 window.toggleLlmKeyVisibility = toggleLlmKeyVisibility;
 
+async function loadGeminiKeyPool() {
+  const tbody = document.getElementById('gemini-keys-table-body');
+  const countEl = document.getElementById('gemini-pool-count');
+  const capEl = document.getElementById('gemini-pool-capacity-badge');
+  const statusBadge = document.getElementById('llm-active-status-badge');
+  const currentModelBadge = document.getElementById('llm-current-model-badge');
+  const topModelEl = document.getElementById('gemini-top-model-label');
+
+  try {
+    const res = await fetch('/api/settings/ai-keys');
+    const data = await safeParseApiResponse(res);
+
+    if (!data.success || !Array.isArray(data.keys)) {
+      if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-4 text-center text-[#9AA0A6]">Could not load key pool.</td></tr>`;
+      }
+      return;
+    }
+
+    const keys = data.keys;
+    const activeKeys = keys.filter(k => k.is_active);
+
+    if (countEl) countEl.innerText = String(keys.length);
+    if (capEl) {
+      const flagshipCap = activeKeys.length * 10;
+      const liteCap = activeKeys.length * 15;
+      capEl.innerText = `${flagshipCap} RPM Flagship • ${liteCap} RPM Lite Capacity`;
+    }
+
+    const activeModelId = data.active_model_info?.active_model || data.active_model_info?.top_model || 'gemini-3.8-flash';
+
+    if (currentModelBadge) {
+      if (activeKeys.length > 0) {
+        currentModelBadge.classList.remove('hidden');
+        currentModelBadge.innerText = `Active: ${activeModelId}`;
+      } else {
+        currentModelBadge.classList.add('hidden');
+      }
+    }
+
+    if (topModelEl && data.active_model_info) {
+      topModelEl.innerText = `${activeModelId}`;
+    }
+
+    if (statusBadge) {
+      if (activeKeys.length > 0) {
+        statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25';
+        statusBadge.innerHTML = `● ${activeKeys.length} Account${activeKeys.length > 1 ? 's' : ''} Connected`;
+        window._llmKeyConnected = true;
+      } else {
+        statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-amber-500/10 text-amber-400 border border-amber-500/25';
+        statusBadge.innerHTML = `○ No Active Keys`;
+        window._llmKeyConnected = false;
+      }
+    }
+
+    if (typeof updateSettingsTabBadges === 'function') {
+      updateSettingsTabBadges();
+    }
+
+    if (!tbody) return;
+
+    if (keys.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="4" class="py-4 text-center text-[#9AA0A6] text-xs">
+            No keys in pool. Add your first Gemini API key above to start scanning & tailoring.
+          </td>
+        </tr>`;
+      return;
+    }
+
+    tbody.innerHTML = keys.map(k => {
+      let statusHtml = '';
+      if (!k.is_active) {
+        statusHtml = `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-[#222] text-[#777] border border-[#333]">PAUSED</span>`;
+      } else if (k.is_cooling) {
+        statusHtml = `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-amber-500/15 text-amber-400 border border-amber-500/30">COOLDOWN (${k.cooldown_seconds}s)</span>`;
+      } else {
+        statusHtml = `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">● ACTIVE</span>`;
+      }
+
+      const emailDisplay = k.email ? `<span class="font-medium text-[#E8E6E1]">${escapeHtml(k.email)}</span>` : `<span class="text-[#9AA0A6]">Account</span>`;
+      const labelSub = k.label && k.label !== k.email ? `<div class="text-[10px] text-[#9AA0A6]">${escapeHtml(k.label)}</div>` : '';
+
+      return `
+        <tr class="hover:bg-[#14161A]/50 transition-colors">
+          <td class="py-2.5 px-3">
+            ${emailDisplay}
+            ${labelSub}
+          </td>
+          <td class="py-2.5 px-3 font-mono text-[#D9A441] text-xs">
+            ${escapeHtml(k.masked)}
+          </td>
+          <td class="py-2.5 px-3">
+            ${statusHtml}
+          </td>
+          <td class="py-2.5 px-3 text-right space-x-1.5 whitespace-nowrap">
+            <button type="button" onclick="openEditGeminiKeyModal('${k.id}', '${escapeHtml(k.email || '')}', '${escapeHtml(k.label || '')}', '${escapeHtml(k.masked)}')"
+              class="px-2 py-1 text-[11px] rounded border border-[#2B3036] hover:bg-[#1C2024] text-[#D9A441] hover:text-[#F3C363] cursor-pointer">
+              Edit
+            </button>
+            <button type="button" onclick="toggleGeminiKey('${k.id}', ${!k.is_active})"
+              class="px-2 py-1 text-[11px] rounded border border-[#2B3036] hover:bg-[#1C2024] text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer">
+              ${k.is_active ? 'Pause' : 'Enable'}
+            </button>
+            <button type="button" onclick="deleteGeminiKey('${k.id}')"
+              class="px-2 py-1 text-[11px] rounded border border-rose-500/30 text-rose-400 hover:bg-rose-500/10 cursor-pointer">
+              Delete
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+  } catch (err) {
+    console.warn('[Settings] Error loading Gemini key pool:', err.message);
+  }
+}
+window.loadGeminiKeyPool = loadGeminiKeyPool;
+
 async function verifyAndSaveLlmKey() {
-  const providerSelect = document.getElementById('llm-provider-select');
-  const input = document.getElementById('llm-api-key-input');
+  const emailInput = document.getElementById('gemini-account-email-input');
+  const keyInput = document.getElementById('llm-api-key-input');
   const btn = document.getElementById('btn-save-llm-key');
   const feedback = document.getElementById('llm-key-feedback');
-  const statusBadge = document.getElementById('llm-active-status-badge');
 
-  const provider = providerSelect ? providerSelect.value : 'gemini';
-  const apiKey = input ? input.value.trim() : '';
+  const apiKey = keyInput ? keyInput.value.trim() : '';
+  const email = emailInput ? emailInput.value.trim() : '';
 
   if (!apiKey) {
     if (feedback) {
       feedback.className = 'text-xs p-2.5 rounded-md border font-medium bg-rose-500/10 border-rose-500/30 text-rose-400 block';
-      feedback.innerText = '⚠️ Please enter an API key to test & connect.';
+      feedback.innerText = '⚠️ Please paste a Gemini API key (AIzaSy...).';
     }
     return;
   }
 
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = `<span class="animate-spin text-xs">⏳</span> <span>Verifying...</span>`;
+    btn.innerHTML = `<span class="animate-spin text-xs">⏳</span> <span>Validating...</span>`;
   }
   if (feedback) {
     feedback.className = 'hidden';
   }
 
   try {
-    const res = await fetch('/api/settings/llm-key', {
+    const res = await fetch('/api/settings/ai-keys', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ provider, apiKey })
+      body: JSON.stringify({ apiKey, email, label: email || 'Google Account' })
     });
-    const data = await res.json();
+    const data = await safeParseApiResponse(res);
 
     if (data.success) {
       if (feedback) {
         feedback.className = 'text-xs p-2.5 rounded-md border font-medium bg-emerald-500/10 border-emerald-500/30 text-emerald-400 block';
         feedback.innerHTML = `✅ ${data.message} Connected key: <code class="font-mono text-emerald-300">${data.maskedKey}</code>`;
       }
-      if (statusBadge) {
-        statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25';
-        statusBadge.innerHTML = `● ${provider.toUpperCase()} Connected`;
-      }
-      window._llmKeyConnected = true;
-      try {
-        localStorage.setItem('jobryt_llm_api_key', apiKey);
-        localStorage.setItem('jobryt_llm_provider', provider);
-      } catch (_) {}
-      updateSettingsTabBadges();
-      showToast(`🎉 ${provider.toUpperCase()} connected successfully!`);
-      if (input) input.value = '';
+      showToast(`🎉 Gemini key added to pool successfully!`);
+      if (keyInput) keyInput.value = '';
+      if (emailInput) emailInput.value = '';
+      await loadGeminiKeyPool();
     } else {
       if (feedback) {
         feedback.className = 'text-xs p-2.5 rounded-md border font-medium bg-rose-500/10 border-rose-500/30 text-rose-400 block';
-        feedback.innerText = `❌ ${data.error || 'Failed to verify API key.'}`;
+        feedback.innerText = `❌ ${data.error || 'Failed to verify Gemini API key.'}`;
       }
-      showToast('API key validation failed', 'error');
+      showToast('Gemini API key validation failed', 'error');
     }
   } catch (err) {
     if (feedback) {
@@ -2670,9 +2790,138 @@ async function verifyAndSaveLlmKey() {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = `<span>Verify & Connect</span>`;
+      btn.innerHTML = `<span>Add to Pool</span>`;
     }
   }
 }
 window.verifyAndSaveLlmKey = verifyAndSaveLlmKey;
+
+async function deleteGeminiKey(keyId) {
+  if (!confirm('Are you sure you want to remove this Gemini API key from the pool?')) return;
+  try {
+    const res = await fetch(`/api/settings/ai-keys/${encodeURIComponent(keyId)}`, { method: 'DELETE' });
+    const data = await safeParseApiResponse(res);
+    if (data.success) {
+      showToast('Key removed from pool.');
+      await loadGeminiKeyPool();
+    } else {
+      showToast(data.error || 'Failed to delete key', 'error');
+    }
+  } catch (err) {
+    showToast(`Error: ${err.message}`, 'error');
+  }
+}
+window.deleteGeminiKey = deleteGeminiKey;
+
+async function toggleGeminiKey(keyId, isActive) {
+  try {
+    const res = await fetch(`/api/settings/ai-keys/${encodeURIComponent(keyId)}/toggle`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isActive })
+    });
+    const data = await safeParseApiResponse(res);
+    if (data.success) {
+      await loadGeminiKeyPool();
+    }
+  } catch (err) {
+    showToast(`Error: ${err.message}`, 'error');
+  }
+}
+window.toggleGeminiKey = toggleGeminiKey;
+
+function openEditGeminiKeyModal(keyId, email, label, masked) {
+  const modal = document.getElementById('edit-gemini-key-modal');
+  const idInput = document.getElementById('edit-gemini-key-id');
+  const emailInput = document.getElementById('edit-gemini-email-input');
+  const keyInput = document.getElementById('edit-gemini-key-input');
+  const maskedSpan = document.getElementById('edit-gemini-current-masked');
+  const feedback = document.getElementById('edit-gemini-feedback');
+
+  if (idInput) idInput.value = keyId;
+  if (emailInput) emailInput.value = email || label || '';
+  if (keyInput) keyInput.value = '';
+  if (maskedSpan) maskedSpan.innerText = masked || '••••••••';
+  if (feedback) feedback.className = 'hidden';
+
+  if (modal) modal.classList.remove('hidden');
+}
+window.openEditGeminiKeyModal = openEditGeminiKeyModal;
+
+function closeEditGeminiKeyModal() {
+  const modal = document.getElementById('edit-gemini-key-modal');
+  if (modal) modal.classList.add('hidden');
+}
+window.closeEditGeminiKeyModal = closeEditGeminiKeyModal;
+
+function toggleEditKeyVisibility() {
+  const input = document.getElementById('edit-gemini-key-input');
+  if (!input) return;
+  input.type = input.type === 'password' ? 'text' : 'password';
+}
+window.toggleEditKeyVisibility = toggleEditKeyVisibility;
+
+async function saveEditedGeminiKey() {
+  const id = document.getElementById('edit-gemini-key-id')?.value;
+  const email = (document.getElementById('edit-gemini-email-input')?.value || '').trim();
+  const apiKey = (document.getElementById('edit-gemini-key-input')?.value || '').trim();
+  const feedback = document.getElementById('edit-gemini-feedback');
+  const btn = document.getElementById('btn-save-edit-gemini-key');
+
+  if (!id) return;
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = `<span class="animate-spin text-xs">⏳</span> <span>Saving...</span>`;
+  }
+  if (feedback) feedback.className = 'hidden';
+
+  try {
+    const res = await fetch(`/api/settings/ai-keys/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, label: email, apiKey: apiKey || undefined })
+    });
+    const data = await safeParseApiResponse(res);
+
+    if (data.success) {
+      showToast('Gemini account updated successfully!');
+      closeEditGeminiKeyModal();
+      await loadGeminiKeyPool();
+    } else {
+      if (feedback) {
+        feedback.className = 'text-xs p-2.5 rounded-md border font-medium bg-rose-500/10 border-rose-500/30 text-rose-400 block';
+        feedback.innerText = `❌ ${data.error || 'Failed to update key.'}`;
+      }
+      showToast(data.error || 'Failed to update key', 'error');
+    }
+  } catch (err) {
+    if (feedback) {
+      feedback.className = 'text-xs p-2.5 rounded-md border font-medium bg-rose-500/10 border-rose-500/30 text-rose-400 block';
+      feedback.innerText = `❌ Network error: ${err.message}`;
+    }
+    showToast(`Error: ${err.message}`, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = `<span>Save Changes</span>`;
+    }
+  }
+}
+window.saveEditedGeminiKey = saveEditedGeminiKey;
+
+// Auto-hydrate key pool on load
+if (typeof document !== 'undefined') {
+  document.addEventListener('DOMContentLoaded', () => {
+    loadGeminiKeyPool();
+  });
+  // Also hook if settings sub-tab is clicked
+  const aiTabBtn = document.getElementById('tab-btn-llm');
+  if (aiTabBtn) {
+    aiTabBtn.addEventListener('click', () => {
+      loadGeminiKeyPool();
+    });
+  }
+}
+
 

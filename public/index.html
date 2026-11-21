@@ -64,11 +64,21 @@
         try {
           const savedTheme = localStorage.getItem('jobryt_theme');
           document.documentElement.setAttribute('data-theme', savedTheme || 'dark');
-          const savedTab = localStorage.getItem('jobryt_active_tab');
-          if (savedTab && savedTab !== 'feed') {
+          const hash = (window.location.hash || '').toLowerCase();
+          let targetTab = null;
+          if (hash.startsWith('#settings')) targetTab = 'config';
+          else if (hash.startsWith('#guide') || hash.startsWith('#getting-started')) targetTab = 'guide';
+          else if (hash.startsWith('#applications') || hash.startsWith('#applied') || hash.startsWith('#tracker')) targetTab = 'applied';
+          else if (hash.startsWith('#profile') || hash.startsWith('#resume')) targetTab = 'profile';
+          else if (hash.startsWith('#custom') || hash.startsWith('#tailor')) targetTab = 'custom';
+          else if (hash.startsWith('#recruiters')) targetTab = 'recruiters';
+          else if (hash.startsWith('#find-jobs') || hash.startsWith('#opportunities') || hash.startsWith('#feed')) targetTab = 'feed';
+          else targetTab = localStorage.getItem('jobryt_active_tab') || 'feed';
+
+          if (targetTab && targetTab !== 'feed') {
             const s = document.createElement('style');
             s.id = 'tab-preload-style';
-            s.textContent = `#view-feed { display: none !important; } #view-${savedTab} { display: block !important; }`;
+            s.textContent = `#view-feed { display: none !important; } #view-${targetTab} { display: block !important; }`;
             document.head.appendChild(s);
           }
         } catch (_) { }
@@ -381,7 +391,7 @@
             </div>
             <div class="flex-1 min-w-0">
               <span class="text-xs font-semibold text-[#E8E6E1] block">AI Connection</span>
-              <p class="text-[11px] text-[#9AA0A6] truncate mt-0.5">Gemini, Claude & OpenAI API keys</p>
+              <p class="text-[11px] text-[#9AA0A6] truncate mt-0.5">Google Gemini API keys</p>
             </div>
           </button>
 
@@ -775,7 +785,7 @@
               </div>
               <div class="flex-1 min-w-0">
                 <span class="text-xs font-semibold text-[#E8E6E1] group-hover:text-purple-400 block">AI Connection</span>
-                <p class="text-[11px] text-[#9AA0A6] truncate mt-0.5">Gemini, Claude & OpenAI API keys</p>
+                <p class="text-[11px] text-[#9AA0A6] truncate mt-0.5">Google Gemini API keys</p>
               </div>
             </button>
 
@@ -1058,7 +1068,8 @@
         <script>
           (function() {
             try {
-              var cachedHtml = localStorage.getItem('jobryt_cached_pending_html');
+              localStorage.removeItem('jobryt_cached_pending_html');
+              var cachedHtml = localStorage.getItem('jobryt_cached_pending_html_v2');
               if (cachedHtml && cachedHtml.length > 50) {
                 document.write(cachedHtml);
               } else {
@@ -1172,35 +1183,35 @@
           <button type="button" role="tab" aria-selected="true" id="tab-btn-targeting" data-section="targeting" data-slug="job-location"
             aria-controls="settings-sec-targeting" tabindex="0" onclick="switchSettingsSection('targeting')"
             class="settings-subtab active px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border border-transparent text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#1C1F24] shrink-0">
-            <span class="settings-tab-icon" aria-hidden="true">🎯</span>
+            <span>🎯</span>
             <span>Job & Location</span>
           </button>
           <button type="button" role="tab" aria-selected="false" id="tab-btn-boards" data-section="boards" data-slug="job-boards"
             aria-controls="settings-sec-boards" tabindex="-1" onclick="switchSettingsSection('boards')"
             class="settings-subtab px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer border border-transparent text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#1C1F24] shrink-0">
-            <span class="settings-tab-icon" aria-hidden="true">🌐</span>
+            <span>🌐</span>
             <span>Job Boards</span>
             <span id="tab-badge-boards" class="settings-tab-badge" aria-live="polite"></span>
           </button>
           <button type="button" role="tab" aria-selected="false" id="tab-btn-automation" data-section="automation" data-slug="schedule"
             aria-controls="settings-sec-automation" tabindex="-1" onclick="switchSettingsSection('automation')"
             class="settings-subtab px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer border border-transparent text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#1C1F24] shrink-0">
-            <span class="settings-tab-icon" aria-hidden="true">⏰</span>
+            <span>⏰</span>
             <span>Schedule</span>
             <span id="tab-badge-automation" class="settings-tab-badge" aria-live="polite"></span>
           </button>
           <button type="button" role="tab" aria-selected="false" id="tab-btn-ai" data-section="ai" data-slug="ai-connection"
             aria-controls="settings-sec-ai" tabindex="-1" onclick="switchSettingsSection('ai')"
             class="settings-subtab px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer border border-transparent text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#1C1F24] shrink-0">
-            <span class="settings-tab-icon" aria-hidden="true">🧠</span>
+            <span>🧠</span>
             <span>AI Connection</span>
             <span id="tab-badge-ai" class="settings-tab-badge" aria-live="polite"></span>
           </button>
           <button type="button" role="tab" aria-selected="false" id="tab-btn-hygiene" data-section="hygiene" data-slug="reset"
             aria-controls="settings-sec-hygiene" tabindex="-1" onclick="switchSettingsSection('hygiene')"
             class="settings-subtab px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer border border-transparent text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#1C1F24] shrink-0">
-            <span class="settings-tab-icon" aria-hidden="true">⚙️</span>
-            <span>Reset</span>
+            <span>⚙️</span>
+            <span>Reset & Clean Slate</span>
           </button>
         </div>
 
@@ -1580,7 +1591,7 @@
                   class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#2B3036]/60 pb-2.5">
                   <div>
                     <div class="flex items-center gap-2">
-                      <span class="text-sm font-bold text-[#E8E6E1]">🕒 Custom Daily Scan Times</span>
+                      <span class="text-sm font-bold text-[#E8E6E1]">Custom Daily Scan Times</span>
                       <span id="sched-slots-count-badge"
                         class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#D9A441]/10 text-[#D9A441] border border-[#D9A441]/30">
                         1 of 5 Slots Active
@@ -1607,7 +1618,7 @@
               <div
                 class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-[#2B3036]/50">
                 <div class="flex items-center gap-3 text-[11px] font-mono text-[#9AA0A6] flex-wrap">
-                  <span id="sched-human-summary" class="text-[#E8E6E1] font-sans font-medium">⏰ Scanning: Daily at 8:30
+                  <span id="sched-human-summary" class="text-[#E8E6E1] font-sans font-medium">Scanning: Daily at 8:30
                     AM</span>
                   <span class="text-[#3D444D]" aria-hidden="true">•</span>
                   <span id="sched-last-run-label">Last scan: Idle</span>
@@ -1645,7 +1656,7 @@
                     stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
                   </svg>
-                  <span>⚙️ Advanced Schedule (Optional)</span>
+                  <span>Advanced Schedule (Optional)</span>
                 </summary>
                 <div
                   class="mt-3 p-3 rounded-md bg-[#111317] border border-[#2B3036] flex flex-col sm:flex-row items-center gap-3">
@@ -1673,8 +1684,7 @@
               AI Connection
             </h3>
             <p class="text-[11px] text-[#9AA0A6] mt-0.5">
-              Connect Google Gemini, Anthropic Claude, or OpenAI to evaluate postings, calculate fit scores, and tailor
-              resumes.
+              Connect one or more Google Gemini API keys to evaluate postings, calculate fit scores, and tailor resumes.
             </p>
           </div>
 
@@ -1690,15 +1700,19 @@
                   </svg>
                 </div>
                 <div>
-                  <div class="flex items-center gap-2">
-                    <h3 class="text-sm font-bold text-[#E8E6E1] tracking-tight">AI Provider Key</h3>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h3 class="text-sm font-bold text-[#E8E6E1] tracking-tight">Google Gemini Multi-Key Pool</h3>
                     <span id="llm-active-status-badge"
                       class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-amber-500/10 text-amber-400 border border-amber-500/25">
-                      ○ Checking...
+                      ○ Checking Pool...
+                    </span>
+                    <span id="llm-current-model-badge"
+                      class="hidden px-2 py-0.5 rounded-full text-[10px] font-mono font-medium text-[#9AA0A6] bg-[#111317] border border-[#2B3036]">
+                      Active Model: gemini-3.8-flash
                     </span>
                   </div>
                   <p class="text-[12px] text-[#9AA0A6] mt-0.5">
-                    Your key is saved only in your private browser storage.
+                    Connect multiple Gemini keys from different Gmail accounts to multiply your free-tier RPM and daily quota.
                   </p>
                 </div>
               </div>
@@ -1708,46 +1722,75 @@
               </a>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <!-- Provider Selector -->
-              <div>
-                <label for="llm-provider-select"
-                  class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">
-                  AI Provider
-                </label>
-                <select id="llm-provider-select" onchange="onLlmProviderChange(this.value)"
-                  class="w-full px-3 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none font-medium">
-                  <option value="gemini">Google Gemini (Recommended / Free Tier)</option>
-                  <option value="openai">OpenAI (GPT-4o / GPT-4o-mini)</option>
-                  <option value="claude">Anthropic Claude (Sonnet / Haiku)</option>
-                </select>
+            <!-- Add New Key Form -->
+            <div class="p-4 rounded-lg bg-[#0E1013] border border-[#2B3036] space-y-3 gemini-key-form-card">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-[#E8E6E1]">Add Gemini API Key</span>
               </div>
+              <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
+                <!-- Gmail ID / Account Label -->
+                <div class="md:col-span-2">
+                  <label for="gemini-account-email-input"
+                    class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">
+                    Gmail ID / Account Label
+                  </label>
+                  <input type="text" id="gemini-account-email-input"
+                    class="w-full px-3 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none placeholder:text-[#555]"
+                    placeholder="e.g. uday.work@gmail.com or Account 1">
+                </div>
 
-              <!-- API Key Input -->
-              <div class="md:col-span-2">
-                <label for="llm-api-key-input"
-                  class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">
-                  API Key
-                </label>
-                <div class="flex items-center gap-2">
-                  <div class="relative flex-1">
-                    <input type="password" id="llm-api-key-input"
-                      class="w-full px-3 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs font-mono text-[#E8E6E1] outline-none"
-                      placeholder="Paste your API key here (e.g. AIzaSy... or sk-...)">
-                    <button type="button" onclick="toggleLlmKeyVisibility()" title="Toggle visibility"
-                      class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9AA0A6] hover:text-[#E8E6E1] text-xs">
-                      👁️
+                <!-- API Key Input -->
+                <div class="md:col-span-3">
+                  <label for="llm-api-key-input"
+                    class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">
+                    Gemini API Key (AIzaSy...)
+                  </label>
+                  <div class="flex items-center gap-2">
+                    <div class="relative flex-1">
+                      <input type="password" id="llm-api-key-input"
+                        class="w-full px-3 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs font-mono text-[#E8E6E1] outline-none placeholder:text-[#555]"
+                        placeholder="Paste Gemini API key (AIzaSy...)">
+                      <button type="button" onclick="toggleLlmKeyVisibility()" title="Toggle visibility"
+                        class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                      </button>
+                    </div>
+                    <button type="button" onclick="verifyAndSaveLlmKey()" id="btn-save-llm-key"
+                      class="py-2 px-3.5 rounded-md text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] shrink-0 flex items-center gap-1.5 active:scale-[0.98] cursor-pointer">
+                      <span>Add to Pool</span>
                     </button>
                   </div>
-                  <button type="button" onclick="verifyAndSaveLlmKey()" id="btn-save-llm-key"
-                    class="py-2 px-3.5 rounded-md text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] shrink-0 flex items-center gap-1.5 active:scale-[0.98] cursor-pointer">
-                    <span>Verify & Connect</span>
-                  </button>
                 </div>
               </div>
+              <div id="llm-key-feedback" class="hidden text-xs p-2.5 rounded-md border font-medium"></div>
             </div>
 
-            <div id="llm-key-feedback" class="hidden text-xs p-2.5 rounded-md border font-medium"></div>
+            <!-- Multi-Key Table / Pool Deck -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between text-xs font-semibold text-[#E8E6E1]">
+                <span>Active Key Pool (<span id="gemini-pool-count">0</span> Accounts)</span>
+                <span id="gemini-pool-capacity-badge" class="text-[11px] font-mono text-[#D9A441]">0 RPM Pool Capacity</span>
+              </div>
+              <div class="border border-[#2B3036] rounded-lg overflow-hidden bg-[#0E1013] gemini-key-pool-table-container">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-[#14161A] text-[#9AA0A6] border-b border-[#2B3036] font-semibold">
+                    <tr>
+                      <th class="py-2 px-3">Gmail / Account</th>
+                      <th class="py-2 px-3">API Key</th>
+                      <th class="py-2 px-3">Status</th>
+                      <th class="py-2 px-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="gemini-keys-table-body" class="divide-y divide-[#2B3036]">
+                    <tr>
+                      <td colspan="4" class="py-4 text-center text-[#9AA0A6] text-xs">
+                        No keys in pool. Add your first Gemini API key above to start scanning & tailoring.
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -3087,7 +3130,7 @@
   <!-- Single-Step Tailored Package Modal -->
   <div id="applied-confirm-modal"
     class="fixed inset-0 z-50 bg-[#14161A]/95 hidden items-center justify-center p-3 sm:p-4">
-    <div class="app-card max-w-3xl w-full max-h-[92vh] flex flex-col p-5 sm:p-6 shadow-2xl border border-[#2B3036] rounded-xl bg-[#14161A]">
+    <div class="app-card max-w-5xl w-full max-h-[92vh] flex flex-col p-5 sm:p-6 shadow-2xl border border-[#2B3036] rounded-xl bg-[#14161A]">
       <!-- 1. Header with Harmonized Match Status Badge -->
       <div class="flex items-center justify-between border-b border-[#2B3036] pb-3 shrink-0">
         <div class="flex items-center gap-3 min-w-0">
@@ -3106,6 +3149,10 @@
                 <span id="pkg-modal-unified-score">88% Match</span>
                 <span id="pkg-modal-unified-ceiling" class="text-slate-400 font-normal text-[11px]">(100% of Ceiling)</span>
               </span>
+              <!-- Dynamic ATS Score Boost Badge -->
+              <span id="pkg-modal-boost-badge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-500/15 text-sky-400 border border-sky-500/30 items-center gap-1">
+                <span id="pkg-modal-boost-text">Boost Active</span>
+              </span>
               <!-- Backward-compatibility hidden badge elements -->
               <span id="pkg-modal-score-badge" class="hidden"></span>
               <span id="pkg-modal-ats-badge" class="hidden"></span>
@@ -3123,8 +3170,8 @@
         </button>
       </div>
 
-      <!-- 2. Segmented Tab Switch (Clean 4-Tab Navigation) -->
-      <div class="flex items-center gap-1.5 p-1 bg-[#111317] border border-[#2B3036] rounded-lg shrink-0 my-3 overflow-x-auto">
+      <!-- 2. Segmented Tab Switch (Streamlined 3-Tab Architecture) -->
+      <div class="flex items-center gap-2 p-1 bg-[#111317] border border-[#2B3036] rounded-lg shrink-0 my-3">
         <button type="button" id="pkg-tab-btn-overview" onclick="switchPackageTab('overview')"
           class="flex-1 py-1.5 px-3 rounded text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-[#D9A441] text-[#14161A] shadow-xs cursor-pointer whitespace-nowrap">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -3132,12 +3179,12 @@
           </svg>
           <span>Overview &amp; Resume</span>
         </button>
-        <button type="button" id="pkg-tab-btn-boost" onclick="switchPackageTab('boost')"
+        <button type="button" id="pkg-tab-btn-match" onclick="switchPackageTab('match')"
           class="flex-1 py-1.5 px-3 rounded text-xs font-medium flex items-center justify-center gap-1.5 transition-all text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer whitespace-nowrap">
           <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
           </svg>
-          <span>Boost Your Match</span>
+          <span>Match &amp; ATS Telemetry</span>
           <span id="pkg-modal-tab-gap-badge" class="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-sky-500/20 text-sky-300 font-bold hidden">0</span>
         </button>
         <button type="button" id="pkg-tab-btn-letter" onclick="switchPackageTab('letter')"
@@ -3147,22 +3194,20 @@
           </svg>
           <span>Cover Letter</span>
         </button>
-        <button type="button" id="pkg-tab-btn-ats" onclick="switchPackageTab('ats')"
-          class="flex-1 py-1.5 px-3 rounded text-xs font-medium flex items-center justify-center gap-1.5 transition-all text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer whitespace-nowrap">
-          <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-          </svg>
-          <span>ATS Breakdown</span>
-        </button>
+        <!-- Legacy tab button shims for backward compatibility -->
+        <button type="button" id="pkg-tab-btn-boost" onclick="switchPackageTab('match')" class="hidden"></button>
+        <button type="button" id="pkg-tab-btn-ats" onclick="switchPackageTab('match')" class="hidden"></button>
+        <button type="button" id="pkg-tab-btn-insights" onclick="switchPackageTab('match')" class="hidden"></button>
+        <span id="pkg-modal-tab-insights-badge" class="hidden">0%</span>
       </div>
 
       <!-- 3. Scrollable Modal Viewport with Visual Scroll Hints -->
       <div class="flex-1 overflow-y-auto min-h-0 space-y-4 pr-1">
         <!-- TAB 1: Overview & Resume Panel -->
         <div id="pkg-tab-panel-overview" class="space-y-4">
-          <!-- Resume Document Details Card -->
+          <!-- Clean Document Status Card (Persistent Sticky Footer handles downloads) -->
           <div id="pkg-modal-resume-chip"
-            class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-lg bg-[#111317] border border-[#2B3036] text-xs">
+            class="flex items-center justify-between gap-3 p-3.5 rounded-lg bg-[#111317] border border-[#2B3036] text-xs">
             <div class="flex items-center gap-2.5 min-w-0">
               <div class="p-2 rounded bg-amber-500/10 border border-amber-500/20 text-[#D9A441] shrink-0">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -3175,26 +3220,13 @@
                 <span id="pkg-modal-resume-name" class="font-semibold text-[#E8E6E1] truncate block">Resume.docx</span>
               </div>
             </div>
-
-            <div class="flex items-center gap-2.5 shrink-0">
-              <div class="flex items-center gap-1.5">
-                <label for="pkg-modal-format" class="text-[11px] text-[#9AA0A6] font-medium">Format:</label>
-                <select id="pkg-modal-format"
-                  class="bg-[#1C2026] text-[#E8E6E1] border border-[#2B3036] rounded px-2.5 py-1 text-xs focus:outline-none focus:border-[#D9A441] cursor-pointer">
-                  <option value="docx" selected>Word (.docx) — Recommended for ATS</option>
-                  <option value="pdf">PDF (.pdf) — Best when requested</option>
-                </select>
-              </div>
-
-              <a id="pkg-modal-resume-preview" href="#" target="_blank"
-                class="px-3 py-1 rounded bg-[#D9A441]/10 hover:bg-[#D9A441]/20 text-[#D9A441] border border-[#D9A441]/30 font-semibold flex items-center gap-1 transition-colors">
-                <span>Download</span>
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                </svg>
-              </a>
+            <div class="text-[11px] text-slate-400 font-medium hidden sm:flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              Single-Column OpenXML ATS Architecture
             </div>
+            <!-- Hidden backward compatibility elements -->
+            <select id="pkg-modal-format" class="hidden"><option value="docx" selected></option></select>
+            <a id="pkg-modal-resume-preview" href="#" class="hidden"></a>
           </div>
 
           <!-- Why You Fit & Matching Strengths Card -->
@@ -3225,20 +3257,61 @@
           </div>
         </div>
 
-        <!-- TAB 2: Boost Your Match (Interactive Skill Confirmation) -->
-        <div id="pkg-tab-panel-boost" class="hidden space-y-4">
-          <div class="p-4 rounded-lg bg-[#111317] border border-[#2B3036] space-y-4">
-            <!-- Educational Guidance Banner -->
-            <div class="p-3 rounded-lg bg-sky-500/10 border border-sky-500/20 text-xs text-sky-200 flex items-start gap-2.5">
-              <svg class="w-4 h-4 text-sky-400 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
+        <!-- TAB 2: Match & ATS Telemetry (Unified Cockpit) -->
+        <div id="pkg-tab-panel-match" class="hidden space-y-4">
+          <!-- Live Before & After ATS Score Boost Card -->
+          <div id="pkg-modal-boost-banner" class="p-3.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2">
+              <div class="p-1.5 rounded bg-emerald-500/20 text-emerald-400">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+              </div>
               <div>
-                <span class="font-bold text-sky-300">Boost Your ATS Match Score:</span>
-                The employer specifies these competencies and qualifications in their posting. If you have practical experience with any of them, click <span class="font-bold text-sky-200">+ Confirm &amp; Add</span> to include them in your tailored resume and boost your match score in real time.
+                <span class="text-xs font-bold text-emerald-300 uppercase tracking-wider">ATS Score Telemetry:</span>
+                <span id="pkg-modal-boost-comparison" class="text-xs text-emerald-200 ml-1">Baseline: 83% → Boosted: 94%</span>
               </div>
             </div>
+            <span id="pkg-modal-boost-delta-pill" class="self-start sm:self-auto px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+              +11% Match Boost
+            </span>
+          </div>
 
+          <!-- Keyword Match Coverage Telemetry Card -->
+          <div class="p-4 rounded-lg bg-[#111317] border border-[#2B3036] space-y-3">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <span class="text-xs font-bold text-[#E8E6E1] uppercase tracking-wider flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                </svg>
+                Keyword Match Coverage Telemetry
+              </span>
+              <span id="pkg-modal-insights-coverage-pill" class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-[#1C2026] text-amber-300 border border-amber-500/30">
+                0% Match
+              </span>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="w-full bg-[#1C2026] rounded-full h-2.5 overflow-hidden flex">
+              <div id="pkg-modal-coverage-bar-matched" class="bg-emerald-500 h-2.5 transition-all duration-500" style="width: 0%"></div>
+              <div id="pkg-modal-coverage-bar-supported" class="bg-sky-500 h-2.5 transition-all duration-500" style="width: 0%"></div>
+              <div id="pkg-modal-coverage-bar-gap" class="bg-slate-600 h-2.5 transition-all duration-500" style="width: 100%"></div>
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] text-[#9AA0A6] flex-wrap gap-2">
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Matched in Resume: <b id="pkg-modal-cov-matched-count" class="text-[#E8E6E1]">0</b></span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-500"></span> Evidenced in Background: <b id="pkg-modal-cov-supported-count" class="text-[#E8E6E1]">0</b></span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-600"></span> Honest Gaps: <b id="pkg-modal-cov-gap-count" class="text-[#E8E6E1]">0</b></span>
+            </div>
+
+            <div class="pt-2 border-t border-[#242830]/60 space-y-2">
+              <div class="text-[11px] font-bold text-[#9AA0A6] uppercase tracking-wider">Matched Competencies &amp; Tools:</div>
+              <div id="pkg-modal-insights-keywords-cloud" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+
+          <!-- Interactive Skill Confirmation Cards (Evidenced & Gaps) -->
+          <div class="p-4 rounded-lg bg-[#111317] border border-[#2B3036] space-y-4">
             <!-- 1. Evidenced in Your Experience (supportedByResume) -->
             <div id="pkg-modal-skills-box" class="space-y-2">
               <div class="flex items-center justify-between">
@@ -3249,7 +3322,7 @@
                     </svg>
                     Evidenced in Your Experience
                   </div>
-                  <p class="text-[11px] text-[#9AA0A6] mt-0.5">Found in your work history or projects — 1-click to promote to your tailored skills:</p>
+                  <p class="text-[11px] text-[#9AA0A6] mt-0.5">Found in your background bullets — 1-click to promote to your tailored skills:</p>
                 </div>
                 <span id="pkg-modal-skills-count" class="text-[10px] text-[#9AA0A6] font-mono">0 keywords</span>
               </div>
@@ -3280,6 +3353,87 @@
               <ul id="pkg-modal-metrics-list" class="space-y-1.5 text-slate-300 text-xs pt-1"></ul>
             </div>
           </div>
+
+          <!-- Structured Before/After Diff Card -->
+          <div class="p-4 rounded-lg bg-[#111317] border border-[#2B3036] space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-[#E8E6E1] uppercase tracking-wider flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                </svg>
+                Structured Before / After Transformation Diff
+              </span>
+              <span id="pkg-modal-diff-metrics-pill" class="text-[11px] text-[#9AA0A6] font-mono">
+                0 reordered • 0 reformulated
+              </span>
+            </div>
+
+            <div id="pkg-modal-diff-summary-box" class="p-3 rounded bg-[#1C2026] border border-[#2B3036] space-y-2 text-xs">
+              <div class="font-bold text-[#E8E6E1] flex items-center gap-1">
+                <span>Professional Summary Transformation:</span>
+              </div>
+              <div class="space-y-1.5 text-slate-300">
+                <div class="p-2 rounded bg-[#14161A] border border-red-500/20 text-red-200">
+                  <span class="text-[10px] uppercase font-bold text-red-400 block mb-0.5">Master Profile (Before):</span>
+                  <span id="pkg-modal-diff-summary-before" class="text-slate-300"></span>
+                </div>
+                <div class="p-2 rounded bg-[#14161A] border border-emerald-500/20 text-emerald-200">
+                  <span class="text-[10px] uppercase font-bold text-emerald-400 block mb-0.5">Tailored Resume (After):</span>
+                  <span id="pkg-modal-diff-summary-after" class="text-slate-300"></span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Experience Bullets Reordering & Reformulation -->
+            <div id="pkg-modal-diff-roles-container" class="space-y-3 pt-2"></div>
+          </div>
+
+          <!-- Adversarial Hiring Manager Reviewer Card -->
+          <div class="p-4 rounded-lg bg-[#111317] border border-[#2B3036] space-y-3">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <span class="text-xs font-bold text-[#E8E6E1] uppercase tracking-wider flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                </svg>
+                Hiring Manager Reviewer Audit
+              </span>
+              <span id="pkg-modal-reviewer-score-pill" class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-[#1C2026] text-emerald-400 border border-emerald-500/30">
+                Readiness: 0 / 100
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div class="p-2.5 rounded bg-[#1C2026] border border-[#2B3036] text-center">
+                <div class="text-[10px] text-[#9AA0A6] uppercase font-medium">Interview Backtrack</div>
+                <div id="pkg-modal-check-backtrack" class="text-xs font-bold text-emerald-400 mt-0.5">PASS</div>
+              </div>
+              <div class="p-2.5 rounded bg-[#1C2026] border border-[#2B3036] text-center">
+                <div class="text-[10px] text-[#9AA0A6] uppercase font-medium">Factual Grounding</div>
+                <div id="pkg-modal-check-grounding" class="text-xs font-bold text-emerald-400 mt-0.5">PASS</div>
+              </div>
+              <div class="p-2.5 rounded bg-[#1C2026] border border-[#2B3036] text-center">
+                <div class="text-[10px] text-[#9AA0A6] uppercase font-medium">Voice DNA &amp; Clichés</div>
+                <div id="pkg-modal-check-voicedna" class="text-xs font-bold text-emerald-400 mt-0.5">PASS</div>
+              </div>
+            </div>
+
+            <div id="pkg-modal-reviewer-tips-box" class="space-y-1.5 pt-1">
+              <div class="text-[11px] font-bold text-sky-400 uppercase tracking-wider">Interview Defense Guidance:</div>
+              <ul id="pkg-modal-reviewer-tips-list" class="space-y-1 text-xs text-slate-300 list-disc list-inside"></ul>
+            </div>
+          </div>
+
+          <!-- Hidden backward-compatibility elements for ATS panel -->
+          <div id="pkg-tab-panel-ats" class="hidden">
+            <span id="pkg-modal-ats-ceiling-badge" class="hidden"></span>
+            <div id="pkg-modal-ats-meters" class="hidden"></div>
+            <div id="pkg-modal-ats-matched-cloud" class="hidden"></div>
+            <div id="pkg-modal-ats-adjacent-cloud" class="hidden"></div>
+            <div id="pkg-modal-ats-missing-cloud" class="hidden"></div>
+          </div>
+          <!-- Hidden backward-compatibility shims for separate boost & insights panels -->
+          <div id="pkg-tab-panel-boost" class="hidden"></div>
+          <div id="pkg-tab-panel-insights" class="hidden"></div>
         </div>
 
         <!-- TAB 3: Tailored Cover Letter Panel -->
@@ -3301,101 +3455,40 @@
             class="p-4 rounded-lg bg-[#111317] border border-[#2B3036] text-xs text-[#CBD5E1] leading-relaxed whitespace-pre-wrap font-sans select-text max-h-[55vh] overflow-y-auto">
           </div>
         </div>
-
-        <!-- TAB 4: ATS Score Breakdown Panel -->
-        <div id="pkg-tab-panel-ats" class="hidden space-y-4">
-          <div id="pkg-modal-ats-report-card" class="p-4 rounded-lg bg-[#111317] border border-[#2B3036] space-y-3.5">
-            <div class="flex items-center justify-between flex-wrap gap-2">
-              <span class="text-xs font-bold text-[#E8E6E1] uppercase tracking-wider flex items-center gap-1.5">
-                <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                </svg>
-                ATS Match Report
-              </span>
-              <span id="pkg-modal-ats-ceiling-badge" class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-[#1C2026] text-emerald-400 border border-emerald-500/30">
-                Score: 0 / 0 (0% of Ceiling)
-              </span>
-            </div>
-
-            <div id="pkg-modal-ats-thin-notice" class="hidden p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300 flex items-start gap-2">
-              <svg class="w-4 h-4 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <span>Short / Thin Job Description: Limited keywords provided in posting. Scorer evaluated available requirements with moderate confidence.</span>
-            </div>
-
-            <!-- 6-Factor Breakdown Meters -->
-            <div class="space-y-2 pt-1">
-              <div class="text-[11px] font-bold text-[#9AA0A6] uppercase tracking-wider">Factor Breakdown</div>
-              <div id="pkg-modal-ats-meters" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
-            </div>
-
-            <!-- Keyword Clouds -->
-            <div class="space-y-3 pt-2.5 border-t border-[#242830]">
-              <div class="space-y-1">
-                <div class="flex items-center justify-between">
-                  <span class="text-[11px] font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Verified Matches
-                  </span>
-                  <span id="pkg-modal-ats-matched-count" class="text-[10px] text-[#9AA0A6] font-mono">0 keywords</span>
-                </div>
-                <div id="pkg-modal-ats-matched-cloud" class="flex flex-wrap gap-1.5 pt-1"></div>
-              </div>
-
-              <div id="pkg-modal-ats-adjacent-box" class="space-y-1 pt-2 border-t border-[#242830]/60">
-                <div class="flex items-center justify-between">
-                  <span class="text-[11px] font-bold text-sky-400 uppercase tracking-wider flex items-center gap-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span> Adjacent / You May Have This
-                  </span>
-                  <span id="pkg-modal-ats-adjacent-count" class="text-[10px] text-[#9AA0A6] font-mono">0 keywords</span>
-                </div>
-                <div id="pkg-modal-ats-adjacent-cloud" class="flex flex-wrap gap-1.5 pt-1"></div>
-              </div>
-
-              <div id="pkg-modal-ats-missing-box" class="space-y-1 pt-2 border-t border-[#242830]/60">
-                <div class="flex items-center justify-between">
-                  <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span> Missing Requirements
-                  </span>
-                  <span id="pkg-modal-ats-missing-count" class="text-[10px] text-[#9AA0A6] font-mono">0 keywords</span>
-                </div>
-                <div id="pkg-modal-ats-missing-cloud" class="flex flex-wrap gap-1.5 pt-1"></div>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
 
-      <!-- 4. Sticky Action Footer (Always Visible Without Scrolling) -->
-      <div class="pt-3 border-t border-[#2B3036] shrink-0 space-y-2 bg-[#14161A]">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <!-- Quick Download Buttons on Left -->
-          <div class="flex items-center gap-2">
+      <!-- 4. Sticky Action Footer (Always Visible, Responsive Flex Across Web, Tab & Mobile) -->
+      <div class="pt-3.5 mt-auto border-t border-[#2B3036] shrink-0 space-y-2.5 bg-[#14161A] w-full box-border">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
+          <!-- Quick Download Buttons (Equal-width large tap targets on mobile, compact on tablet/desktop) -->
+          <div class="flex items-center gap-2 w-full sm:w-auto">
             <button type="button" onclick="downloadModalDocx()" id="btn-modal-dl-docx"
-              class="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#1C2026] hover:bg-[#252B33] text-[#E8E6E1] border border-[#2B3036] flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs">
-              <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              class="flex-1 sm:flex-initial px-3.5 py-2 rounded-md text-xs font-semibold bg-[#1C2026] hover:bg-[#252B33] text-[#E8E6E1] border border-[#2B3036] flex items-center justify-center gap-1.5 cursor-pointer transition-colors shadow-xs active:scale-95"
+              title="Download ATS-Optimized Word Resume (.docx)">
+              <svg class="w-3.5 h-3.5 text-blue-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
-              <span>Word (.docx)</span>
+              <span class="whitespace-nowrap">Word (.docx)</span>
             </button>
             <button type="button" onclick="downloadModalPdf()" id="btn-modal-dl-pdf"
-              class="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#1C2026] hover:bg-[#252B33] text-[#E8E6E1] border border-[#2B3036] flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs">
-              <svg class="w-3.5 h-3.5 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              class="flex-1 sm:flex-initial px-3.5 py-2 rounded-md text-xs font-semibold bg-[#1C2026] hover:bg-[#252B33] text-[#E8E6E1] border border-[#2B3036] flex items-center justify-center gap-1.5 cursor-pointer transition-colors shadow-xs active:scale-95"
+              title="Download ATS-Optimized PDF Resume (.pdf)">
+              <svg class="w-3.5 h-3.5 text-rose-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
-              <span>PDF (.pdf)</span>
+              <span class="whitespace-nowrap">PDF (.pdf)</span>
             </button>
           </div>
 
-          <!-- Actions on Right -->
-          <div class="flex items-center justify-end gap-2.5">
+          <!-- Actions on Right (Review Later & Submit & Apply) -->
+          <div class="flex items-center justify-end gap-2.5 w-full sm:w-auto">
             <button id="btn-pkg-not-ready" type="button"
-              class="px-3.5 py-2 rounded-md text-xs font-semibold bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] active:scale-95 cursor-pointer">
+              class="flex-1 sm:flex-initial px-4 py-2 rounded-md text-xs font-semibold bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] active:scale-95 cursor-pointer text-center whitespace-nowrap">
               Review Later
             </button>
             <button id="btn-pkg-submit" type="button"
-              class="px-5 py-2 rounded-md text-xs font-bold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] active:scale-95 shadow-md cursor-pointer flex items-center justify-center gap-1.5">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              class="flex-1 sm:flex-initial px-5 py-2 rounded-md text-xs font-bold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] active:scale-95 shadow-md cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                   d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
               </svg>
@@ -3403,7 +3496,7 @@
             </button>
           </div>
         </div>
-        <p class="text-[10px] text-[#9AA0A6] text-right">
+        <p class="text-[10px] text-[#9AA0A6] text-center sm:text-right leading-tight">
           Submit &amp; Apply opens the employer job link, downloads your resume, and copies your tailored cover letter to your clipboard.
         </p>
       </div>
@@ -3594,18 +3687,20 @@
             </div>
 
             <p class="text-xs text-[#9AA0A6] leading-relaxed">
-              Jobryt connects directly to leading AI engines (Google Gemini, OpenAI, or Anthropic Claude) to analyze your resume with genuine intelligence, extract authentic skills, and score live opportunities without fabrications.
+              Jobryt connects directly to Google Gemini to analyze your resume with genuine intelligence, extract authentic skills, and score live opportunities without fabrications.
             </p>
 
             <div class="space-y-3 pt-1">
               <div>
-                <label class="block text-xs font-medium text-[#E8E6E1] mb-1.5">AI Provider</label>
-                <select id="wizard-llm-provider" onchange="onWizardLlmProviderChange()"
-                  class="w-full px-3 py-2 rounded-lg bg-[#181B20] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none cursor-pointer">
-                  <option value="gemini">Google Gemini (Recommended · Free Tier Available)</option>
-                  <option value="openai">OpenAI (GPT-4o / GPT-4o-mini)</option>
-                  <option value="claude">Anthropic Claude (Claude 3.5 Sonnet)</option>
-                </select>
+                <label class="block text-xs font-medium text-[#E8E6E1] mb-1.5">AI Engine</label>
+                <div class="px-3 py-2 rounded-lg bg-[#181B20] border border-[#2B3036] text-xs text-[#E8E6E1] flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <span class="text-emerald-400 font-semibold">⚡</span>
+                    <span class="font-medium">Google Gemini</span>
+                    <span class="text-[10px] text-[#9AA0A6]">(Free tier available)</span>
+                  </div>
+                  <input type="hidden" id="wizard-llm-provider" value="gemini" />
+                </div>
               </div>
 
               <div>
@@ -3936,6 +4031,62 @@
         </p>
       </div>
 
+    </div>
+  </div>
+
+  <!-- Edit Gemini Key Modal -->
+  <div id="edit-gemini-key-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
+    <div class="w-full max-w-md rounded-xl bg-[#14161A] border border-[#2B3036] shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-[#2B3036] pb-3">
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-[#D9A441]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+          <h3 class="text-sm font-bold text-[#E8E6E1]">Edit Gemini Account</h3>
+        </div>
+        <button type="button" onclick="closeEditGeminiKeyModal()"
+          class="text-[#9AA0A6] hover:text-[#E8E6E1] text-lg leading-none cursor-pointer">✕</button>
+      </div>
+
+      <input type="hidden" id="edit-gemini-key-id" />
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label for="edit-gemini-email-input" class="block font-semibold uppercase tracking-wider text-[10px] text-[#9AA0A6] mb-1">
+            Gmail ID / Account Label
+          </label>
+          <input type="text" id="edit-gemini-email-input"
+            class="w-full px-3 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none placeholder:text-[#555]"
+            placeholder="e.g. uday.work@gmail.com" />
+        </div>
+
+        <div>
+          <label for="edit-gemini-key-input" class="block font-semibold uppercase tracking-wider text-[10px] text-[#9AA0A6] mb-1">
+            Replacement API Key (Optional)
+          </label>
+          <div class="relative">
+            <input type="password" id="edit-gemini-key-input"
+              class="w-full px-3 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs font-mono text-[#E8E6E1] outline-none placeholder:text-[#555]"
+              placeholder="Leave blank to keep current key" />
+            <button type="button" onclick="toggleEditKeyVisibility()"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            </button>
+          </div>
+          <p class="text-[10px] text-[#777] mt-1">Current key: <span id="edit-gemini-current-masked" class="font-mono text-[#D9A441]">••••••••</span></p>
+        </div>
+
+        <div id="edit-gemini-feedback" class="hidden text-xs p-2.5 rounded-md border font-medium"></div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-[#2B3036]">
+        <button type="button" onclick="closeEditGeminiKeyModal()"
+          class="px-3 py-1.5 rounded-md text-xs font-medium text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#222] border border-[#2B3036] cursor-pointer">
+          Cancel
+        </button>
+        <button type="button" id="btn-save-edit-gemini-key" onclick="saveEditedGeminiKey()"
+          class="px-3.5 py-1.5 rounded-md text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] cursor-pointer active:scale-95 flex items-center gap-1.5">
+          <span>Save Changes</span>
+        </button>
+      </div>
     </div>
   </div>
 

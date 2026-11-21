@@ -1051,3 +1051,97 @@ updated: 2026-10-08T17:36:00Z
 - [x] [Plan 93.3: LLM Scoring Concurrency Calibration & Multi-Key Pool Integration](.planning/phases/93/93-PLAN.md)
 - [x] [Plan 93.4: Browser Verification & End-to-End Test Suite](.planning/phases/93/93-PLAN.md)
 ---
+
+### Phase 94: Job Card HTML Tag-Balancing & Modal Action Bar Responsive Flex Architecture
+**Status:** ✅ Complete
+**Plan:** [94-PLAN.md](.planning/phases/94/94-PLAN.md)
+**Summary:** [94-SUMMARY.md](.planning/phases/94/94-SUMMARY.md)
+**Objective:** Resolve two UI defects: (1) Fix scraped job cards where unclosed or malformed HTML descriptions (e.g. Canada Job Bank / Talent.com postings with unclosed `<span>`, `<ul>`, `<li>` or broken tags) break card DOM hierarchy and swallow the Required Stack and Action Bar buttons into the hidden drawer. (2) Fix Tailored Package modal where the download and submit action footer overflows outside the popup card due to a stray `</div>` tag; re-architect the footer with responsive flexbox across web, tablet, and mobile devices: (1) Replace regex passthrough with browser-native `DOMParser` tag balancer and sanitizer in `formatFullJobDescription` across `opportunities.js` and `custom-tailor.js`. (2) Relocate action footer inside `.app-card` and implement responsive flex layout across mobile (<640px), tablet (640px-1024px), and desktop (>1024px). (3) Invalidate stale localStorage card cache. (4) Create comprehensive test suite and verify across desktop, tablet, and mobile in browser.
+
+**Plans:**
+- [x] [Plan 94.1: Robust Native DOMParser Tag-Balancing in opportunities.js & custom-tailor.js](.planning/phases/94/94-PLAN.md)
+- [x] [Plan 94.2: Modal Action Footer Flexbox Containment & Multi-Device Responsiveness](.planning/phases/94/94-PLAN.md)
+- [x] [Plan 94.3: Automated Test Suite & Multi-Device Browser Verification](.planning/phases/94/94-PLAN.md)
+---
+
+
+
+
+### Phase 95: Synchronized CareerOps & AI-Job-Search Tailoring Pipeline, Word/PDF Parity, Per-Job Differentiation & Global Multi-Domain Adaptation
+**Status:** ✅ Complete
+**Plan:** [95-PLAN.md](.planning/phases/95/95-PLAN.md)
+**Summary:** [95-SUMMARY.md](.planning/phases/95/95-SUMMARY.md)
+**Objective:** Fix Word (`.docx`) download parity against matches/telemetry, eliminate identical resume output across jobs, and align the tailoring pipeline with `tools/career-ops` and `tools/ai-job-search` across all roles, careers, countries, and work types: (1) Fix `.skills` vs `.items` schema mismatch in `keyword-coverage.js` & `tailor-diff.js`, fresh filename/no-store download serving in `jobs.js` & `export.js`, and `commit` flag preservation in `opportunities.js`. (2) Extract JD requirements from raw `jdText` when `job.requirements` is empty, upgrade `buildDeterministicResume` to score/reorder bullets per JD and promote `supportedByResume` skills, and preserve `supportedByResume` in `tailor-fact-verifier.js`. (3) Reorder `POST /api/jobs/apply` to Draft -> Adversarial Reviewer -> Apply Part A `structuredEdits` -> Fact Gate -> Telemetry/Diff -> Render `.docx`/`.pdf` so Word/PDF and UI telemetry are 100% synchronized. (4) Add global `A4` vs `LETTER` paper size detection, multi-domain skill categories, and work-type/country adaptation. (5) Validate with a multi-country, multi-domain empirical test suite.
+
+**Plans:**
+- [ ] [Plan 95.1: Fix Word/PDF Download Staleness, Telemetry Schema & Apply-Flow Lifecycle](.planning/phases/95/95-PLAN.md)
+- [ ] [Plan 95.2: Per-Job JD-Driven Tailoring Engine & supportedByResume Promotion](.planning/phases/95/95-PLAN.md)
+- [ ] [Plan 95.3: Two-Pass Drafter -> Reviewer -> Apply-Edits -> Fact-Gate -> Render Pipeline](.planning/phases/95/95-PLAN.md)
+- [ ] [Plan 95.4: Global Multi-Country Paper Format (A4 vs LETTER) & Work-Type Adaptation](.planning/phases/95/95-PLAN.md)
+- [ ] [Plan 95.5: Empirical Verification Suite (Multi-Country, Multi-Domain)](.planning/phases/95/95-PLAN.md)
+---
+
+### Phase 96: Canonical Experience Metadata Lock (No Invented Locations/Title Truncation), Full Skill Preservation & Deeper JD Tailoring
+**Status:** ✅ Complete
+**Plan:** [96-PLAN.md](.planning/phases/96/96-PLAN.md)
+**Summary:** [96-SUMMARY.md](.planning/phases/96/96-SUMMARY.md)
+**Objective:** Ensure experience roles strictly preserve original `title`, `company`, `dates`, and `location` (never inventing `(City, Country)` on roles that had no location), preserve 100% of verified skills while prioritizing JD-matched ones first, and improve JD-aligned summary/bullet framing across all domains and countries.
+
+**Plans:**
+- [ ] [Plan 96.1: Canonical Role Metadata Lock (Zero Invented Locations, Exact Titles & Dates)](.planning/phases/96/96-PLAN.md)
+- [ ] [Plan 96.2: Full Skill Preservation & JD-First Ordering](.planning/phases/96/96-PLAN.md)
+- [ ] [Plan 96.3: Stronger JD-Aligned Summary & Bullet Framing](.planning/phases/96/96-PLAN.md)
+- [ ] [Plan 96.4: Empirical Verification on Sahana Rao D x Inizio Partners + Global Personas](.planning/phases/96/96-PLAN.md)
+---
+
+### Phase 97: Multi-Resume, Multi-Template & Multi-Domain Real-World E2E Validation Suite
+**Status:** ✅ Complete
+**Plan:** [97-PLAN.md](.planning/phases/97/97-PLAN.md)
+**Summary:** [97-SUMMARY.md](.planning/phases/97/97-SUMMARY.md)
+**Objective:** Download and test diverse real-world resumes (from `hireitpeople.com` and open multi-domain sources across multiple template styles) through the full JobRyt AI E2E workflow, validating resume parsing, target roles, area coverage, job relevance, freshness, tailoring quality, Word/PDF parity, and exports.
+
+**Plans:**
+- [ ] [Plan 97.1: Open-Source Multi-Template Resume Corpus Acquisition](.planning/phases/97/97-PLAN.md)
+- [ ] [Plan 97.2: E2E Resume Ingestion, Target Role Discovery & Area Coverage Validation](.planning/phases/97/97-PLAN.md)
+- [ ] [Plan 97.3: E2E Job Discovery, Scoring Relevance & Freshness Validation](.planning/phases/97/97-PLAN.md)
+- [ ] [Plan 97.4: E2E Tailoring, Word/PDF Download Parity & Full Feature Verification](.planning/phases/97/97-PLAN.md)
+---
+
+### Phase 98: Multi-Role Same-Employer Diff Pairing Fix, Zero Bullet Loss & Authentic JD Vocabulary Reformulation
+**Status:** ✅ Complete
+**Plan:** [98-PLAN.md](.planning/phases/98/98-PLAN.md)
+**Summary:** [98-SUMMARY.md](.planning/phases/98/98-SUMMARY.md)
+**Objective:** Fix the critical `tailor-diff.js` bug where multiple roles at the same employer (e.g. 3 roles at Wipro) all diff against Role #1's bullets (causing unrelated "Original vs Tailored" bullet pairs in the UI), prevent the LLM from silently deleting experience bullets, eliminate false reorder flags, and enforce genuine JD-aligned top-bullet reformulation and summary cliché scrubbing across all professions and countries.
+
+**Plans:**
+- [ ] [Plan 98.1: Fix Multi-Role Same-Employer Pairing & Relative Reorder Detection in tailor-diff.js](.planning/phases/98/98-PLAN.md)
+- [ ] [Plan 98.2: Prevent Silent Bullet Loss & Enforce Genuine JD-Aligned Top-Bullet Reformulation](.planning/phases/98/98-PLAN.md)
+- [ ] [Plan 98.3: Empirical Verification & Live Job Re-Tailoring](.planning/phases/98/98-PLAN.md)
+---
+
+### Phase 99: High-Speed Unified Single-Pass Tailoring Architecture (CareerOps + AI-Job-Search + HireRaft Strategy) & Legacy Slop Purge
+**Status:** ✅ Complete
+**Plan:** [99-PLAN.md](.planning/phases/99/99-PLAN.md)
+**Summary:** [99-SUMMARY.md](.planning/phases/99/99-SUMMARY.md)
+**Objective:** Reduce resume and cover letter tailoring latency from 45-90s down to ~2-4s without compromising quality by combining Resume + Cover Letter into a single unified JSON LLM pass, running CareerOps/AI-Job-Search pre-render verification gates deterministically in <15ms, skipping slow Gemma models during JSON synthesis, rendering all 4 Word/PDF artifacts concurrently via `Promise.all()`, and purging 23 obsolete historical phase test files.
+
+**Plans:**
+- [x] [Plan 99.1: Single-Pass Unified LLM Tailoring (Resume + Cover Letter in 1 JSON Call)](.planning/phases/99/99-PLAN.md)
+- [x] [Plan 99.2: Instant Deterministic Gates, Fast-Path JD Guard & Parallel 4-Doc Rendering](.planning/phases/99/99-PLAN.md)
+- [x] [Plan 99.3: Fast-First Gemini Flash Routing & 8s Fail-Fast Timeout](.planning/phases/99/99-PLAN.md)
+- [x] [Plan 99.4: Purge 23 Obsolete Historical Test Files & Live Latency Benchmark](.planning/phases/99/99-PLAN.md)
+---
+
+### Phase 100: Universal Global Market Readiness, Sub-Second Tailoring & Comprehensive Dead-Code Purge
+**Status:** ✅ Complete
+**Plan:** [100-PLAN.md](.planning/phases/100/100-PLAN.md)
+**Summary:** [100-SUMMARY.md](.planning/phases/100/100-SUMMARY.md)
+**Objective:** Make JobRyt AI 100% universal across all jobs, industries, and 20+ countries, resolve the 4 live tailoring/telemetry/diff defects, and purge all unused/stale code across the repository: (1) Sub-second Gemini Flash-Lite/Preview routing (`fastTailor`) bypassing stalled `gemini-3.6-flash` + universal top-bullet JD reformulation across all professions. (2) Non-zero Keyword Match Coverage Telemetry combining `requirements`, `key_matched_skills`, `missing_skills`, `gapAnalysis`, and dynamic `extractRoleRequirements(jdText)` + `>= 650`-char JD enrichment threshold. (3) Strict upward-promotion check (`tBIdx < bestOrigIdx`) in `tailor-diff.js` and removal of remaining 1-off Data-Analyst hacks in `resume-to-profile.js` & `local-resume-extractor.js`. (4) Purge unused/stale files (`scratch/`, `scripts/scripts_sahana/`, `scripts/core/profile-validator.js`, `scripts/engine/ats-scorer.js`, `prompts/tailor-cover-letter.txt`, `tracking/`, `.gsd/`, and 16 unused `scripts/validate-*` / `search_repo*` / `setup_search*` scripts) and build `.planning/graphs/graph.json` & `GRAPH_REPORT.md`. (5) Validate with a global multi-country, multi-career verification suite.
+
+**Plans:**
+- [x] [Plan 100.1: Sub-Second Flash-Lite Routing & Universal Top-Bullet JD Reformulation](.planning/phases/100/100-PLAN.md)
+- [x] [Plan 100.2: Universal Non-Zero Keyword Telemetry & Full JD Enrichment](.planning/phases/100/100-PLAN.md)
+- [x] [Plan 100.3: Strict Upward-Promotion Diff (tBIdx < bestOrigIdx) & Universal Parser Hygiene](.planning/phases/100/100-PLAN.md)
+- [x] [Plan 100.4: Dead-Code & Stale-File Purge + Knowledge Graph Build](.planning/phases/100/100-PLAN.md)
+- [x] [Plan 100.5: Global Multi-Country, Multi-Domain Verification & Live Job Regeneration](.planning/phases/100/100-PLAN.md)
+---

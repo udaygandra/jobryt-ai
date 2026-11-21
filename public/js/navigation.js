@@ -77,7 +77,7 @@ function selectNavTab(tab) {
   switchTab(tab);
 }
 
-function switchTab(tab) {
+function switchTab(tab, opts = {}) {
   activeTab = tab;
   try {
     localStorage.setItem('jobryt_active_tab', tab);
@@ -187,10 +187,77 @@ function switchTab(tab) {
   if (tab === 'applied') loadAppliedJobs();
   if (tab === 'config') loadSettings();
   if (typeof updateSettingsTabBadges === 'function') updateSettingsTabBadges();
+
+  // Bidirectional URL synchronization
+  if (opts.updateHash !== false && window.history && window.history.replaceState) {
+    const tabToHash = {
+      guide: '#guide',
+      feed: '#find-jobs',
+      custom: '#custom',
+      recruiters: '#recruiters',
+      applied: '#applications',
+      profile: '#profile'
+    };
+    if (tabToHash[tab]) {
+      window.history.replaceState(null, '', tabToHash[tab]);
+    } else if (tab === 'config') {
+      const curHash = window.location.hash || '';
+      if (!curHash.startsWith('#settings')) {
+        window.history.replaceState(null, '', '#settings/job-location');
+      }
+    }
+  }
+}
+
+function handleRouteFromHash() {
+  const rawHash = (window.location.hash || '').toLowerCase().trim();
+  if (!rawHash || rawHash === '#' || rawHash === '#/') return false;
+
+  // 1. Settings deep subtab routes (e.g. #settings/ai_connection, #settings/job-location)
+  if (rawHash.startsWith('#settings')) {
+    switchTab('config', { updateHash: false });
+    if (typeof getSettingsSectionFromHash === 'function' && typeof switchSettingsSection === 'function') {
+      const sectionId = getSettingsSectionFromHash() || 'targeting';
+      switchSettingsSection(sectionId, { updateHash: false, focus: false });
+    }
+    return true;
+  }
+
+  // 2. Main navigational tab routes
+  const hashMap = {
+    '#guide': 'guide',
+    '#getting-started': 'guide',
+    '#feed': 'feed',
+    '#jobs': 'feed',
+    '#find-jobs': 'feed',
+    '#opportunities': 'feed',
+    '#custom': 'custom',
+    '#tailor': 'custom',
+    '#recruiters': 'recruiters',
+    '#applied': 'applied',
+    '#applications': 'applied',
+    '#tracker': 'applied',
+    '#profile': 'profile',
+    '#resume': 'profile',
+    '#config': 'config'
+  };
+
+  const matched = hashMap[rawHash];
+  if (matched) {
+    switchTab(matched, { updateHash: false });
+    return true;
+  }
+  return false;
 }
 
 function restoreActiveTab() {
   try {
+    // Priority 1: Respect Chrome URL address bar hash
+    if (handleRouteFromHash()) {
+      return activeTab;
+    }
+
+    // Priority 2: Fall back to persistent localStorage
     const saved = localStorage.getItem('jobryt_active_tab');
     const validTabs = ['guide', 'feed', 'custom', 'recruiters', 'applied', 'profile', 'config'];
     if (saved && validTabs.includes(saved)) {
@@ -208,6 +275,12 @@ window.switchTab = switchTab;
 window.selectNavTab = selectNavTab;
 window.selectSideTab = selectSideTab;
 window.restoreActiveTab = restoreActiveTab;
+window.handleRouteFromHash = handleRouteFromHash;
+
+// Listen for browser Back/Forward navigation
+window.addEventListener('hashchange', () => {
+  handleRouteFromHash();
+});
 
 // Global Event Listeners for Navigation
 document.addEventListener('click', (e) => {

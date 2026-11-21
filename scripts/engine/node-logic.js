@@ -621,65 +621,6 @@ function computeHeuristicScore(job, profileObj = null, settingsObj = null) {
   };
 }
 
-// ── 4. Quality Assurance (Workflow 2) ───────────────────────────────────────
-function runClicheScanner(item) {
-  const text = item.json.draft || '';
-  const clicheRegex = /\b(delve|moreover|furthermore|leverage|seamless|testament to|unlock|robust|tapestry|elevate|boast)\b/gi;
-  const hits = (text.match(clicheRegex) || []).length;
-  item.json.cliche_hits = hits;
-  item.json.needs_rewrite = hits > 2;
-  return item;
-}
-
-function numericTokens(value) {
-  const s = typeof value === 'string' ? value : JSON.stringify(value || '');
-  return s.match(/\d[\d,.]*(?:%|[a-zA-Z]+)?/g) || [];
-}
-
-function multiset(arr) {
-  const m = new Map();
-  for (const x of arr) m.set(x, (m.get(x) || 0) + 1);
-  return m;
-}
-
-function runMetricVerification(originalDraft, humanizedDraft) {
-  const beforeTokens = numericTokens(originalDraft);
-  const afterTokens = numericTokens(humanizedDraft);
-
-  const a = multiset(beforeTokens);
-  const b = multiset(afterTokens);
-
-  const changed =
-    [...a.entries()].some(([k, n]) => (b.get(k) || 0) !== n) ||
-    [...b.entries()].some(([k, n]) => (a.get(k) || 0) !== n);
-
-  return {
-    passed: !changed,
-    changed,
-    beforeTokens,
-    afterTokens
-  };
-}
-
-function runAtsCoverage(item) {
-  const desc = item.json.description || '';
-  const bullets = item.json.resume_bullets || [];
-
-  const words = desc.split(/\W+/).filter(w => w.length > 4);
-  const uniqueKeywords = [...new Set(words.map(w => w.toLowerCase()))];
-
-  const resumeText = bullets.join(' ').toLowerCase();
-
-  if (uniqueKeywords.length === 0) {
-    item.json.ats_coverage_pct = 100;
-    return item;
-  }
-
-  const covered = uniqueKeywords.filter(k => resumeText.includes(k));
-  item.json.ats_coverage_pct = Math.round((covered.length / uniqueKeywords.length) * 100);
-  return item;
-}
-
 // ── LLM Parse Score ─────────────────────────────────────────────────────────
 const { extractLLMResponseText, parseLLMJsonResponse } = require('./llm-provider');
 
@@ -873,8 +814,5 @@ module.exports = {
   runGeoFilter,
   runParseScore,
   evaluateDynamicTitleFit,
-  computeHeuristicScore,
-  runClicheScanner,
-  runAtsCoverage,
-  runMetricVerification
+  computeHeuristicScore
 };

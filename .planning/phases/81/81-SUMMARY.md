@@ -9,7 +9,7 @@ Phase 81 delivered a root-cause, zero-hardcoding architectural upgrade across co
    - Implemented multi-word domain entity pre-scanning (`COMPOUND_PHRASE_RE`) before sub-token extraction.
    - Identified spans of compound entities (e.g., `Financial Statement Analysis`, `Intensive Care Unit`, `Continuous Integration`, `Supply Chain Optimization`, `Power Query`, `Spring Boot`) and completely suppressed overlapping constituent sub-tokens (e.g. isolated `Statement`, `Analysis`, `Care`, `Unit`, `Integration`, `Chain`, `Query`, `Boot`).
    - Expanded `ISOLATED_CATEGORY_NOUNS` and `REQUIREMENT_STOPWORDS` across clinical, financial, operational, and engineering vocabularies to gate generic action verbs and grammatical nouns.
-
+ 
 2. **Universal Hierarchical & Compound Subsumption Engine (`scripts/engine/requirement-extractor.js`):**
    - Upgraded `classifyRequirementsIntoBuckets` with symmetric acronym expansion (`DOMAIN_ACRONYMS` covering `AWS`, `EHR`, `GAAP`, `CPA`, `CI/CD`, `BIM`, `FEA`, `ERP`, `K8s`, `SEO`).
    - Added all-words and phrase boundary containment so broader profile competencies (e.g. `Pediatric ICU Nursing`, `GAAP Financial Reporting & SEC Filings`, `AutoCAD Civil 3D Structural Modeling`) automatically satisfy narrower JD requirements (`ICU`, `Intensive Care`, `GAAP`, `Financial Reporting`, `AutoCAD`).
