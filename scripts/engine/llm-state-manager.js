@@ -12,9 +12,13 @@
 
 const fs = require('fs');
 const path = require('path');
-const { GEMINI_WATERFALL } = require('./gemini-models');
+const { GEMINI_WATERFALL, getActiveWaterfall } = require('./gemini-models');
+const { evictDeadModelAndReplace } = require('./model-discovery');
 
-const WATERFALL = [...GEMINI_WATERFALL];
+function getWaterfall() {
+  return getActiveWaterfall();
+}
+const WATERFALL = getWaterfall();
 
 function resolveStateFilePath() {
   const dataDir = (process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : path.join(__dirname, '../../data'))).replace(/\\/g, '/');
@@ -61,7 +65,7 @@ function getLLMState() {
   for (const [kId, keyObj] of Object.entries(state.keys)) {
     if (!keyObj || typeof keyObj !== 'object') continue;
     keyObj.models = keyObj.models || {};
-    for (const m of WATERFALL) {
+    for (const m of getWaterfall()) {
       const mid = m.modelId || m.id;
       if (!keyObj.models[mid]) {
         keyObj.models[mid] = { calls_today: 0, minute: [], blocked_until: 0, day: today, blacklisted: false };
@@ -83,7 +87,7 @@ function getLLMState() {
   }
 
   // 2. Maintain legacy top-level model items for backward compatibility
-  for (const m of WATERFALL) {
+  for (const m of getWaterfall()) {
     const mid = m.modelId || m.id;
     if (!state[mid]) {
       state[mid] = { calls_today: 0, minute: [], blocked_until: 0.0, day: today, blacklisted: false };
@@ -166,7 +170,7 @@ function ensureKeyInState(state, keyItem) {
       models: {}
     };
   }
-  for (const m of WATERFALL) {
+  for (const m of getWaterfall()) {
     const mid = m.modelId || m.id;
     if (!state.keys[keyItem.id].models[mid]) {
       state.keys[keyItem.id].models[mid] = { calls_today: 0, minute: [], blocked_until: 0, day: today, blacklisted: false };
@@ -215,7 +219,7 @@ function getNextAvailableKeyAndModel({ keys = [], estTokens = 0 } = {}) {
   let fallbackChoice = null;
 
   // Iterate over models in strict waterfall priority order (Tier 1 down to Tier 10)
-  for (const m of WATERFALL) {
+  for (const m of getWaterfall()) {
     const mid = m.modelId || m.id;
     const contextMax = m.contextWindow || m.max_tokens || 1048576;
     if (estTokens > contextMax) continue;
@@ -268,8 +272,8 @@ function getNextAvailableKeyAndModel({ keys = [], estTokens = 0 } = {}) {
 
   const defaultKey = activeKeys[0] || { id: 'fallback', key: process.env.GEMINI_API_KEY || '', label: 'Default' };
   return {
-    model: fallbackChoice?.model || WATERFALL[0],
-    modelId: fallbackChoice?.model?.modelId || WATERFALL[0].modelId,
+    model: fallbackChoice?.model || getWaterfall()[0],
+    modelId: fallbackChoice?.model?.modelId || getWaterfall()[0].modelId,
     key: fallbackChoice?.key || defaultKey.key,
     keyId: fallbackChoice?.keyId || defaultKey.id,
     email: fallbackChoice?.email || defaultKey.label || '',
@@ -322,7 +326,7 @@ function recordKeyModelError(keyId, modelId, error) {
   const nowSec = Date.now() / 1000;
   const today = getPacificDateStr();
   const errMsg = (typeof error === 'string' ? error : (error?.message || '')).toLowerCase();
-  const modelConfig = WATERFALL.find(m => (m.modelId === modelId || m.id === modelId));
+  const modelConfig = getWaterfall().find(m => (m.modelId === modelId || m.id === modelId));
 
   const applyErrorToState = (s) => {
     if (errMsg.includes('429') || errMsg.includes('resource_exhausted') || errMsg.includes('quota exceeded')) {
@@ -343,6 +347,7 @@ function recordKeyModelError(keyId, modelId, error) {
       console.warn(`⚠️ Key [${keyId || 'default'}] 500/503 error on [${modelId}]. Blocked for 60s.`);
     } else if (errMsg.includes('404') || errMsg.includes('not found') || errMsg.includes('no longer available') || errMsg.includes('is not supported for this api')) {
       s.blacklisted = true;
+      evictDeadModelAndReplace(modelId);
       console.warn(`🚫 Model [${modelId}] blacklisted for key [${keyId || 'default'}] (${errMsg.slice(0, 60)}).`);
     }
   };
@@ -399,7 +404,7 @@ function isModelAvailable(m, state, estTokens = 0) {
 
 function getAvailableWaterfallModels(estTokens = 0) {
   const state = getLLMState();
-  return WATERFALL.filter(m => isModelAvailable(m, state, estTokens));
+  return getWaterfall().filter(m => isModelAvailable(m, state, estTokens));
 }
 
 function getNextWaterfallModel(estTokens = 0) {
@@ -417,9 +422,9 @@ function getNextWaterfallModel(estTokens = 0) {
   // Calculate shortest wait time across all models
   const nowSec = Date.now() / 1000;
   let minWaitSec = Infinity;
-  let fallbackModel = WATERFALL[0];
+  let fallbackModel = getWaterfall()[0];
 
-  for (const m of WATERFALL) {
+  for (const m of getWaterfall()) {
     const mid = m.modelId || m.id;
     const s = state[mid];
     if (s && !s.blacklisted && s.calls_today < m.rpd) {
@@ -455,7 +460,7 @@ function recordModelError(modelId, error) {
 function getActiveModelInfo(poolKeys = []) {
   const state = getLLMState();
   const next = getNextAvailableKeyAndModel({ keys: poolKeys });
-  const topModel = WATERFALL[0];
+  const topModel = getWaterfall()[0];
   const mid = topModel.modelId || topModel.id;
   const nowSec = Date.now() / 1000;
 

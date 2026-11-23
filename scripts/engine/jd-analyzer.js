@@ -774,10 +774,314 @@ function analyzeJobDescription(arg1 = '', arg2 = '') {
   };
 }
 
+/**
+ * Detects JD language ('en', 'fr', 'de', 'es') using high-frequency function words.
+ * Never rejects non-English JDs; preserves the detected language for vocabulary extraction.
+ */
+function detectJdLanguage(rawText = '') {
+  const text = ` ${String(rawText || '').toLowerCase()} `;
+  if (text.trim().length < 20) return 'en';
+
+  const scores = {
+    fr: (text.match(/\b(?:vous|avec|pour|dans|des|les|une|expérience|compétences|poste|missions|profil|équipes|travail|être|nous|recherchons)\b/g) || []).length,
+    de: (text.match(/\b(?:sie|und|für|mit|der|die|das|ein|eine|erfahrung|kenntnisse|aufgaben|profil|wir|suchen|ihre|unsere|bereich)\b/g) || []).length,
+    es: (text.match(/\b(?:con|para|una|los|las|experiencia|requisitos|conocimientos|puesto|funciones|equipo|buscamos|trabajo|sobre)\b/g) || []).length,
+    en: (text.match(/\b(?:the|and|with|for|you|your|experience|skills|requirements|responsibilities|team|work|will|seeking|looking)\b/g) || []).length
+  };
+
+  let bestLang = 'en';
+  let bestScore = scores.en;
+  for (const [lang, score] of Object.entries(scores)) {
+    if (lang !== 'en' && score > bestScore && score >= 3) {
+      bestLang = lang;
+      bestScore = score;
+    }
+  }
+  return bestLang;
+}
+
+const BLOCK_HEADER_PATTERNS = [
+  { type: 'similar_jobs', confidence: 0.98, re: /^(?:similar job postings?|related jobs?|people also viewed|recommended jobs?|more jobs like this)\b/i },
+  { type: 'ui_chrome', confidence: 0.95, re: /^(?:use ai to assess|show match details|tailor my resume|help me stand out|people you can reach out to|show all|save|apply|responses managed off|how to apply|application instructions|apply now|direct apply|report a problem|job market information)\b/i },
+  { type: 'non_resume_gates', confidence: 0.96, re: /^(?:security and safety|work conditions(?:\s+and\s+physical\s+capabilities)?|physical requirements|personal suitability|screening questions?|who can apply(?:\s+for\s+this\s+job)?|languages?|work authorization|conditions of employment|linguistic requirements)\b/i },
+  { type: 'legal_eeo', confidence: 0.96, re: /^(?:equal (?:opportunity|employment)|eeo|affirmative action|diversity (?:&|and) inclusion|legal notice|privacy notice|accommodations?|accessibility|disability accommodations?|employment equity|important notice|employment groups|support for (?:persons with disabilities|newcomers|youths?|indigenous|mature workers|visible minorities))\b/i },
+  { type: 'compensation', confidence: 0.95, re: /^(?:compensation|salary(?: range| and benefits| transparency)?|what we offer|what you(?:'ll)? get|perks|benefits|our benefits|total rewards|wir bieten|avantages|rémunération|beneficios)\b/i },
+  { type: 'company_blurb', confidence: 0.9, re: /^(?:about (?:us|our company|the company|the team)|who we are|what we do|company overview|our mission|our vision|our culture|why (?:join|work with) us|über uns|à propos|quiénes somos)\b/i },
+  { type: 'nice_to_have', confidence: 0.92, re: /^(?:preferred (?:qualifications|skills|experience)|nice[- ]to[- ]haves?|bonus (?:points|skills|qualifications)|desired (?:skills|experience)|assets?|plus|atouts|wünschenswert)\b/i },
+  { type: 'qualifications', confidence: 0.92, re: /^(?:minimum qualifications|education(?:\s*(?:and|&|\/)\s*training)?|credentials|licen[cs]es?|certifications?|qualifikationen|formation)\b/i },
+  { type: 'requirements', confidence: 0.92, re: /^(?:requirements|qualifications|what you(?:'ll)? need|what you bring|must[- ]haves?|skills required|who you are|essential (?:skills|criteria|requirements)|knowledge,?\s*skills,?\s*and\s*abilities|experience|anforderungen|ihr profil|profil recherché|compétences|requisitos)\b/i },
+  { type: 'tasks', confidence: 0.92, re: /^(?:responsibilities|key responsibilities|duties|what you(?:'ll)? do|day[- ]to[- ]day|core deliverables|tasks|key accountabilities|missions|aufgaben|responsabilités|funciones)\b/i }
+];
+
+const ELIGIBLE_JD_SECTIONS = new Set(['tasks', 'requirements', 'nice_to_have', 'qualifications']);
+const BOILERPLATE_SENTENCE_RE = /\b(?:\$\s*\d+(?:,\d{3})*(?:\.\d+)?\s*(?:to|-|–)?\s*(?:\$\s*\d+(?:,\d{3})*(?:\.\d+)?)?\s*(?:per|\/)\s*(?:hour|hr|year|yr|week|month|annum)|hours?\s+per\s+week|equal opportunity|reasonable accommodations?|health insurance|dental plan|group insurance|wellness programs?|paid holidays|vacation time|parental leave|similar job postings?|related jobs?|people also viewed|noc\s+\d{4,5}|vacancies\s*:|clicked apply|company alumni)\b/i;
+
+/**
+ * Segments raw JD text into confidence-scored typed blocks.
+ * Unstructured postings (no headings) are scored sentence-by-sentence so boilerplate
+ * is excluded even without explicit section headers.
+ */
+function segmentJdBlocks(rawText = '') {
+  const cleaned = cleanFormatting(rawText);
+  if (!cleaned) return [];
+
+  const lines = cleaned.split('\n').map(l => l.trim()).filter(Boolean);
+  const blocks = [];
+  let current = { type: 'unstructured', confidence: 0.5, lines: [] };
+
+  const pushCurrent = () => {
+    if (current.lines.length > 0) {
+      blocks.push({ ...current, text: current.lines.join('\n') });
+    }
+  };
+
+  for (const line of lines) {
+    const headerCandidate = line.replace(/[:#*-]+$/, '').trim();
+    const looksLikeHeader = line.length <= 75 && !/[.!?]$/.test(line);
+    let matchedHeader = null;
+    if (looksLikeHeader) {
+      for (const pat of BLOCK_HEADER_PATTERNS) {
+        if (pat.re.test(headerCandidate)) {
+          matchedHeader = pat;
+          break;
+        }
+      }
+    }
+
+    if (matchedHeader) {
+      pushCurrent();
+      current = { type: matchedHeader.type, confidence: matchedHeader.confidence, lines: [] };
+      continue;
+    }
+
+    current.lines.push(line);
+  }
+  pushCurrent();
+
+  // For unstructured blocks, classify each sentence by intent with confidence scoring
+  const refined = [];
+  for (const blk of blocks) {
+    if (blk.type !== 'unstructured') {
+      refined.push(blk);
+      continue;
+    }
+    const taskReqSentences = [];
+    for (const ln of blk.lines) {
+      if (BOILERPLATE_SENTENCE_RE.test(ln)) continue;
+      if (/\b(?:responsib|duties|require|must have|experience (?:in|with)|proficien|knowledge of|certif|licen|build|manage|analy[sz]|develop|perform|coordinate|operate|maintain|compétences|expérience|maîtrise|aufgaben|kenntnisse|erfahrung|requisitos)\b/i.test(ln)) {
+        taskReqSentences.push(ln);
+      }
+    }
+    if (taskReqSentences.length > 0) {
+      refined.push({
+        type: 'requirements',
+        confidence: 0.68,
+        lines: taskReqSentences,
+        text: taskReqSentences.join('\n')
+      });
+    } else {
+      refined.push({ ...blk, confidence: 0.35 });
+    }
+  }
+
+  return refined;
+}
+
+/**
+ * Extracts a per-JD provenance-backed vocabulary list strictly from eligible blocks
+ * (`tasks`, `requirements`, `nice_to_have`, `qualifications`) with confidence >= 0.55.
+ * Preserves multi-word phrases intact in the JD's own language.
+ */
+function extractJdVocabularyWithProvenance(rawText = '', jobTitle = '') {
+  const language = detectJdLanguage(rawText);
+  const blocks = segmentJdBlocks(rawText);
+  const vocabMap = new Map();
+  const titleLower = String(jobTitle || '').toLowerCase().trim();
+
+  const addTerm = (term, section, sentenceIndex, sentenceText, confidence) => {
+    const clean = String(term || '').replace(/^[,;:\s()]+|[,;:\s()]+$/g, '').trim();
+    if (!clean || clean.length < 2 || clean.length > 60) return;
+    if (/^\d+(?:\.\d+)?$/.test(clean)) return;
+    const norm = clean.toLowerCase();
+    if (norm === titleLower || GENERIC_FILLER_TERMS.has(norm) || ENGLISH_STOPWORDS.has(norm) || EVERYDAY_VOCABULARY_NOUNS.has(norm)) return;
+    if (BOILERPLATE_SENTENCE_RE.test(clean)) return;
+
+    const existing = vocabMap.get(norm);
+    const isHardRequirement = section === 'requirements' || section === 'qualifications';
+    if (!existing || confidence > existing.confidence) {
+      vocabMap.set(norm, {
+        term: clean,
+        normalized: norm,
+        section,
+        sentenceIndex,
+        sentenceText,
+        confidence,
+        isHardRequirement
+      });
+    }
+  };
+
+  let sentenceIdx = 0;
+  for (const blk of blocks) {
+    if (!ELIGIBLE_JD_SECTIONS.has(blk.type) || blk.confidence < 0.55) continue;
+    for (const line of blk.lines) {
+      const cleanLine = line.replace(/^[•\-–—*#\d.]+\s*/, '').trim();
+      if (!cleanLine || BOILERPLATE_SENTENCE_RE.test(cleanLine)) continue;
+      const sentences = cleanLine.split(/(?<=[.!?;])\s+/).filter(Boolean);
+      for (const sent of sentences) {
+        if (BOILERPLATE_SENTENCE_RE.test(sent)) continue;
+
+        // 1. Capitalized / CamelCase / technical / credential phrases & acronyms (language-agnostic)
+        const phraseRe = /\b(?:[A-Z][A-Za-z0-9+.#/-]*(?:\s+(?:[A-Z][A-Za-z0-9+.#/-]*|&|and|of|for|in|de|et|und)){0,3}|[A-Z]{2,}(?:\/[A-Z]{2,})?)\b/g;
+        let m;
+        while ((m = phraseRe.exec(sent)) !== null) {
+          const cand = m[0].trim();
+          const words = cand.split(/\s+/);
+          // Skip lone common sentence starters unless acronym
+          if (words.length === 1 && !/^[A-Z0-9+.#/-]{2,}$/.test(cand) && !/[+#/]/.test(cand)) continue;
+          addTerm(cand, blk.type, sentenceIdx, sent, blk.confidence);
+        }
+
+        // 2. Comma/slash/parenthetical enumerated lists (e.g. "e.g., Sigma, AWS Quicksight" or "SQL, Python, and Power BI")
+        const listChunks = sent.split(/[,;()]|\b(?:e\.g\.|such as|including|notamment|wie|como)\b/i);
+        for (const chunk of listChunks) {
+          const trimmed = chunk.replace(/^(?:and|or|et|und|y)\s+/i, '').trim();
+          const words = trimmed.split(/\s+/).filter(Boolean);
+          if (words.length >= 1 && words.length <= 4 && trimmed.length >= 2 && trimmed.length <= 42) {
+            if (!/^(?:the|a|an|with|for|to|in|of|and|or|strong|solid|experience|ability|skills|knowledge)\b/i.test(trimmed)) {
+              addTerm(trimmed, blk.type, sentenceIdx, sent, Number((blk.confidence * 0.95).toFixed(2)));
+            }
+          }
+        }
+
+        sentenceIdx++;
+      }
+    }
+  }
+
+  return {
+    language,
+    blocks,
+    vocabulary: [...vocabMap.values()]
+  };
+}
+
+/**
+ * Extracts non-resume screening gates (Requirement O) — background checks, work authorization,
+ * licenses, language, physical requirements ("Sitting"), and screening questions — to be surfaced
+ * separately as "confirm before applying", never as resume keywords or skill gaps.
+ */
+function extractNonResumeGates(rawText = '') {
+  const blocks = segmentJdBlocks(rawText);
+  const items = [];
+  const seen = new Set();
+
+  const addGate = (label, category) => {
+    const clean = String(label || '').replace(/^[•\-–—*#\d.]+\s*/, '').trim();
+    if (!clean || clean.length < 3 || clean.length > 140) return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    items.push({ label: clean, category });
+  };
+
+  for (const blk of blocks) {
+    if (blk.type === 'non_resume_gates') {
+      for (const ln of blk.lines) {
+        const clean = ln.replace(/^[•\-–—*#\d.]+\s*/, '').trim();
+        if (!clean || /^(?:do not apply if|you can apply if you are\s*:|this employer)/i.test(clean)) continue;
+        let category = 'screening';
+        if (/\b(?:criminal|background|clearance|security|vulnerable sector|drug test)\b/i.test(clean)) category = 'background_check';
+        else if (/\b(?:citizen|permanent resident|work permit|authorized|authorization|sponsorship|visa)\b/i.test(clean)) category = 'work_authorization';
+        else if (/\b(?:english|french|german|spanish|bilingual|language)\b/i.test(clean)) category = 'language';
+        else if (/\b(?:sitting|standing|lifting|pressure|tight deadlines|shift|travel|physical)\b/i.test(clean)) category = 'physical_and_conditions';
+        else if (/\b(?:licen[cs]e|ticket|certif|permit)\b/i.test(clean)) category = 'license';
+        addGate(clean, category);
+      }
+    }
+  }
+
+  return {
+    confirmBeforeApplying: items
+  };
+}
+
+/**
+ * Normalizes job metadata from raw posting + text. Missing fields stay null (never guessed).
+ */
+function normalizeJdMetadata(rawJob = {}, rawText = '') {
+  const text = cleanFormatting(rawText || rawJob.description || rawJob.snippet || '');
+  const language = detectJdLanguage(text);
+
+  const salaryMatch = text.match(/([$€£¥])\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*(?:(?:-|to|–)\s*[$€£¥]?\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?))?\s*(?:per|\/)?\s*(hour|hr|year|yr|annum|month|mo|week)?/i);
+  const currencyMap = { '$': 'USD', '€': 'EUR', '£': 'GBP', '¥': 'JPY' };
+  let salary = null;
+  if (rawJob.salary && typeof rawJob.salary === 'object') {
+    salary = rawJob.salary;
+  } else if (salaryMatch) {
+    const periodRaw = (salaryMatch[4] || '').toLowerCase();
+    const period = periodRaw.startsWith('h') ? 'hourly'
+      : periodRaw.startsWith('m') ? 'monthly'
+        : periodRaw.startsWith('w') ? 'weekly'
+          : (periodRaw ? 'annual' : null);
+    salary = {
+      min: Number(salaryMatch[2].replace(/,/g, '')),
+      max: salaryMatch[3] ? Number(salaryMatch[3].replace(/,/g, '')) : null,
+      currency: rawJob.currency || currencyMap[salaryMatch[1]] || null,
+      period,
+      basis: /\bnet\b/i.test(text) ? 'net' : (/\bgross\b/i.test(text) ? 'gross' : null)
+    };
+  }
+
+  let workModel = rawJob.work_model || rawJob.workplace_type || null;
+  if (!workModel) {
+    if (/\b(?:remote|télétravail|homeoffice)\b/i.test(text)) workModel = 'Remote';
+    else if (/\b(?:hybrid|hybride)\b/i.test(text)) workModel = 'Hybrid';
+    else if (/\b(?:on[- ]site|in[- ]person|sur site|vor ort)\b/i.test(text)) workModel = 'On-site';
+  }
+
+  const expMatch = text.match(/\b(\d+)\+?\s*(?:years?|yrs?|ans?|jahre)\s+(?:of\s+)?(?:relevant\s+|work\s+)?(?:experience|expérience|erfahrung)\b/i);
+  const eduMatch = text.match(/\b(?:bachelor|master|phd|doctorate|diploma|associate|post-secondary|b\.?sc|m\.?sc|bac\s*\+\s*\d)\b[^.\n]{0,60}/i);
+  const authMatch = text.match(/\b(?:legally authorized|right to work|work permit|work authorization|citizenship|permanent resident|security clearance|sponsorship not available|arbeitserlaubnis)\b[^.\n]{0,60}/i);
+
+  return {
+    title: rawJob.title || null,
+    company: rawJob.company || null,
+    location: rawJob.location || null,
+    language,
+    salary,
+    work_model: workModel,
+    experience_years: expMatch ? Number(expMatch[1]) : null,
+    education_req: eduMatch ? eduMatch[0].trim() : null,
+    authorization_req: authMatch ? authMatch[0].trim() : null
+  };
+}
+
+/**
+ * Strips scraped job-board boilerplate (salary/hourly lines, benefits, EEO, accessibility,
+ * similar job postings, NOC metadata, and application footers) so downstream keyword and
+ * responsibility extractors see ONLY authentic requirements and tasks.
+ */
+function stripJobBoardBoilerplate(rawText = '') {
+  if (!rawText || typeof rawText !== 'string') return '';
+  const blocks = segmentJdBlocks(rawText);
+  const eligible = blocks.filter(b => ELIGIBLE_JD_SECTIONS.has(b.type) && b.confidence >= 0.55);
+  if (eligible.length > 0) {
+    return eligible.map(b => b.text).join('\n');
+  }
+  return '';
+}
+
 module.exports = {
   analyzeJobDescription,
   cleanFormatting,
   segmentJobDescription,
+  segmentJdBlocks,
+  detectJdLanguage,
+  extractJdVocabularyWithProvenance,
+  extractNonResumeGates,
+  normalizeJdMetadata,
+  stripJobBoardBoilerplate,
   detectLanguageSupport,
   learnAcronymPairs,
   normalizeTerm,

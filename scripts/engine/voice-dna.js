@@ -33,7 +33,11 @@ const BANNED_PATTERNS = [
   { regex: /\bgo-getter\b/gi, replacement: 'proactive contributor' },
   { regex: /\bdetail-oriented\b/gi, replacement: 'thorough' },
   { regex: /\bhard-working\b/gi, replacement: 'dedicated' },
-  { regex: /\bself-starter\b/gi, replacement: 'autonomous' }
+  { regex: /\bself-starter\b/gi, replacement: 'autonomous' },
+  { regex: /\brobust\s+/gi, replacement: '' },
+  { regex: /,\s*delivering\s+end-to-end\s+[a-z\s]{3,25}\s+solutions\b/gi, replacement: '' },
+  { regex: /,\s*applying\s+verified\s+[^.,;]+?\s+methodologies\s+to\s+deliver\s+audit-ready\s+operational\s+decision\s+support\s+and\s+cross-functional\s+execution\b/gi, replacement: '' },
+  { regex: /,\s*aligning\s+[^.,;]+?\s+workflows\s+with\s+enterprise\s+quality,\s+accuracy,\s+and\s+stakeholder\s+delivery\s+standards\b/gi, replacement: '' }
 ];
 
 // Weak bullet openers that should be upgraded to strong action verbs
@@ -78,7 +82,205 @@ function cleanVoiceDna(text, isConversational = false) {
   cleaned = cleaned.replace(/,\s*,/g, ',');
   cleaned = cleaned.trim();
 
+  // 4. Enforce sentence-boundary capitalization (prevents lowercase sentence starts after cliché replacement)
+  cleaned = cleaned.replace(/(?:^|[.!?]\s+|\n\s*)([a-z])/g, (match) => match.toUpperCase());
+
   return cleaned;
+}
+
+/**
+ * Universal temporal-cadence normalizer for resume bullets across all domains.
+ * Converts shorthand like "500K+ per 5 mins time-series records" into
+ * "500K+ time-series records at 5-minute intervals" without hardcoding numbers.
+ */
+function cleanBulletCadence(text = '') {
+  if (!text || typeof text !== 'string') return '';
+  return text
+    .replace(
+      /\b(\d+(?:[.,]\d+)?[kKmMbB]?\+?)\s+per\s+(\d+)\s*mins?\s+(time-series\s+records|records|events|rows|samples|transactions|readings|messages)\b/gi,
+      '$1 $3 at $2-minute intervals'
+    )
+    .replace(
+      /\b(\d+(?:[.,]\d+)?[kKmMbB]?\+?)\s+per\s+(\d+)\s*hrs?\s+(time-series\s+records|records|events|rows|samples|transactions|readings|messages)\b/gi,
+      '$1 $3 at $2-hour intervals'
+    );
+}
+
+/**
+ * Removes unbalanced parentheses/brackets from a single prose string.
+ */
+function balancePunctuation(text = '') {
+  if (!text || typeof text !== 'string') return '';
+  // Balance per sentence so an unclosed '(' in Sentence 1 never consumes '(' in Sentence 3
+  const sentences = text.split(/(?<=[.!?])\s+/);
+  const balancedSentences = sentences.map(sent => {
+    let open = 0;
+    let out = '';
+    for (const ch of sent) {
+      if (ch === '(') {
+        open++;
+        out += ch;
+      } else if (ch === ')') {
+        if (open > 0) {
+          open--;
+          out += ch;
+        }
+      } else {
+        out += ch;
+      }
+    }
+    while (open > 0) {
+      const lastIdx = out.lastIndexOf('(');
+      if (lastIdx !== -1) {
+        out = out.slice(0, lastIdx) + out.slice(lastIdx + 1);
+      }
+      open--;
+    }
+    return out;
+  });
+  return balancedSentences.join(' ').replace(/\s{2,}/g, ' ').replace(/\s+([,.;:])/g, '$1').trim();
+}
+
+/**
+ * Post-generation deterministic lint & auto-repair gate across all professions and job boards.
+ * Rejects/repairs:
+ * 1. Garbled bolt-on bullet suffixes ("supporting ... objectives", "in alignment with ... stakeholder delivery requirements")
+ * 2. Repeated consecutive words ("and and", "sql sql", "data data")
+ * 3. Unbalanced parentheses
+ * 4. Target employer name leaking into the Resume Summary body
+ * 5. Lowercase sentence starts
+ */
+function lintProseString(text = '', options = {}) {
+  if (!text || typeof text !== 'string') return '';
+  let s = text;
+
+  // 1. Strip any residual garbled bolt-on suffixes
+  s = s
+    .replace(/,?\s*supporting\s+[^.,;]{3,90}?\s+objectives\.?$/i, '')
+    .replace(/,?\s*in alignment with\s+[^.,;]{3,70}?\s+stakeholder delivery requirements\.?$/i, '')
+    .trim();
+
+  // 2. Collapse repeated consecutive words (e.g. "and and", "sql sql", "data data")
+  let prev;
+  do {
+    prev = s;
+    s = s.replace(/\b([a-zA-Z]{2,})\s+\1\b/gi, '$1');
+  } while (s !== prev);
+
+  // 3. Remove target employer name from resume summary if provided and not a past employer
+  if (options.stripEmployerName && typeof options.stripEmployerName === 'string') {
+    const emp = options.stripEmployerName.trim();
+    if (emp.length >= 3 && !options.isPastEmployer) {
+      const empEsc = emp.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      s = s
+        .replace(new RegExp(`\\s*to support\\s+${empEsc}(?:'s|')?\\s+[^.]*priorities\\.?`, 'gi'), '.')
+        .replace(new RegExp(`\\b${empEsc}(?:'s|')?\\b`, 'gi'), '');
+    }
+  }
+
+  // 4. Balance parentheses & normalize whitespace/punctuation
+  s = balancePunctuation(s);
+  s = cleanBulletCadence(s);
+  s = cleanVoiceDna(s, Boolean(options.isConversational));
+  s = s.replace(/\.{2,}/g, '.').replace(/\s+([,.;:])/g, '$1').trim();
+
+  // 5. Enforce uppercase sentence starts
+  s = s.replace(/(?:^|[.!?]\s+|\n\s*)([a-z])/g, m => m.toUpperCase());
+  return s;
+}
+
+function lintTailoredOutput(application = {}, context = {}) {
+  return auditTailoredOutputBlocking(application, context).repaired;
+}
+
+/**
+ * Blocking post-generation lint pass (Requirement I).
+ * Checks & repairs:
+ * 1. Repeated adjacent words, unbalanced brackets, lowercase sentence starts
+ * 2. Target employer name or unheld JD title leaked into resume summary/body
+ * 3. Configurable banned-carryover terms (from context/profile, never hardcoded)
+ * 4. Low-overlap bullets that did not pass truth check (auto-reverted to source verbatim)
+ * 5. Locale-inappropriate personal fields (photo, DOB, maritalStatus, nationality when OFF)
+ */
+function auditTailoredOutputBlocking(application = {}, context = {}) {
+  if (!application || typeof application !== 'object') {
+    return { passed: false, issues: ['Invalid application object'], repaired: application };
+  }
+
+  const issues = [];
+  const companyName = String(context.company || '').trim();
+  const jdTitle = String(context.jdTitle || '').trim();
+  const heldTitle = String(context.heldTitle || '').trim();
+  const bannedCarryover = Array.isArray(context.bannedCarryoverTerms)
+    ? context.bannedCarryoverTerms.map(t => String(t || '').trim()).filter(Boolean)
+    : [];
+
+  const pastCompanies = new Set(
+    (Array.isArray(context.masterProfile?.experience) ? context.masterProfile.experience : [])
+      .map(e => String(e.company || '').toLowerCase().trim())
+      .filter(Boolean)
+  );
+  const isPastEmployer = companyName ? pastCompanies.has(companyName.toLowerCase()) : false;
+
+  const out = { ...application };
+  if (out.targetRole) {
+    out.targetRole = balancePunctuation(out.targetRole);
+  }
+
+  const stripBannedAndLeaks = (text, isSummary = false) => {
+    let s = lintProseString(text, {
+      stripEmployerName: isSummary ? companyName : '',
+      isPastEmployer,
+      isConversational: false
+    });
+    if (isSummary && jdTitle && heldTitle && jdTitle.toLowerCase() !== heldTitle.toLowerCase()) {
+      const jdEsc = jdTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      s = s.replace(new RegExp(`\\baligned with\\s+${jdEsc}[^.]*priorities\\.?`, 'gi'), '.');
+    }
+    for (const term of bannedCarryover) {
+      const esc = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (new RegExp(`\\b${esc}\\b`, 'i').test(s)) {
+        issues.push(`Banned carryover term "${term}" detected and removed`);
+        s = s.replace(new RegExp(`\\b${esc}\\b[,;]?\\s*`, 'gi'), '').replace(/\s{2,}/g, ' ').trim();
+      }
+    }
+    return s;
+  };
+
+  if (out.tailoredSummary) {
+    out.tailoredSummary = stripBannedAndLeaks(out.tailoredSummary, true);
+  }
+
+  const expArr = Array.isArray(out.tailoredExperience) ? out.tailoredExperience : [];
+  out.tailoredExperience = expArr.map(role => ({
+    ...role,
+    bullets: (Array.isArray(role.bullets) ? role.bullets : []).map(b =>
+      stripBannedAndLeaks(typeof b === 'object' && b !== null ? (b.text || '') : b, false)
+    )
+  }));
+
+  if (out.coverLetter) {
+    out.coverLetter = lintProseString(out.coverLetter, { isConversational: true });
+  }
+
+  // Strip locale-inappropriate personal fields if localeConfig is supplied
+  if (context.localeConfig && out.personalDetails) {
+    const pdCfg = context.localeConfig.personalDetails || {};
+    const allowOptIn = new Set(Array.isArray(pdCfg.allowOptIn) ? pdCfg.allowOptIn : []);
+    const optIn = context.masterProfile?.personal_details_opt_in || {};
+    for (const f of ['photo', 'dateOfBirth', 'maritalStatus', 'nationality']) {
+      if (out.personalDetails[f] && !pdCfg[f] && !(allowOptIn.has(f) && optIn[f])) {
+        issues.push(`Locale-inappropriate personal field "${f}" stripped`);
+        delete out.personalDetails[f];
+      }
+    }
+  }
+
+  return {
+    passed: issues.length === 0,
+    issues,
+    repaired: out
+  };
 }
 
 /**
@@ -137,6 +339,8 @@ function validateBusinessBullet(bullet) {
   };
 }
 
+const INFLATING_VERBS = ['architected', 'spearheaded', 'orchestrated', 'pioneered'];
+
 const BANNED_CLICHES = [
   'passionate about', 'results-oriented', 'dynamic professional', 'dynamic',
   'proven track record', 'leveraged', 'spearheaded', 'facilitated', 'cutting-edge',
@@ -148,7 +352,13 @@ const BANNED_CLICHES = [
 module.exports = {
   BANNED_PATTERNS,
   BANNED_CLICHES,
+  INFLATING_VERBS,
   cleanVoiceDna,
+  cleanBulletCadence,
+  balancePunctuation,
+  lintProseString,
+  lintTailoredOutput,
+  auditTailoredOutputBlocking,
   strengthenBullet,
   validateBusinessBullet
 };

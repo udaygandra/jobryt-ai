@@ -16,7 +16,7 @@
 'use strict';
 
 const { lockHistoricalTitles } = require('./title-guard');
-const { cleanVoiceDna } = require('./voice-dna');
+const { cleanVoiceDna, lintTailoredOutput } = require('./voice-dna');
 
 /**
  * Extracts all quantified metrics and numeric figures from a text string.
@@ -277,16 +277,21 @@ function scrubMetricFromText(text, metric) {
 
   const isValid = ungroundedMetricsList.length === 0 && unsupportedSkillsList.length === 0;
 
+  const repaired = lintTailoredOutput({
+    targetRole: draftedApplication.targetRole || masterProfile.title || 'Professional',
+    tailoredSummary: repairedSummary,
+    categorizedSkills: repairedCategories,
+    tailoredExperience: repairedExperience,
+    coverLetter: repairedCoverLetter
+  }, {
+    company: jobContext.company || '',
+    masterProfile
+  });
+
   return {
     isValid,
     findings,
-    repaired: {
-      targetRole: draftedApplication.targetRole || masterProfile.title || 'Professional',
-      tailoredSummary: repairedSummary,
-      categorizedSkills: repairedCategories,
-      tailoredExperience: repairedExperience,
-      coverLetter: repairedCoverLetter
-    }
+    repaired
   };
 }
 

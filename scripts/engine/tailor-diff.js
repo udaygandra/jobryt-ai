@@ -255,7 +255,12 @@ function generateTailoringDiff({ masterProfile = {}, tailoredResume = {}, jobCon
       let status = 'unchanged';
       let changeReason = 'Preserved exact original phrasing.';
 
-      if (bestSim >= 0.92) {
+      const stripLeadVerb = (s) => normalizeDiffText(s).replace(/^[a-z]+\s+/, '');
+      const isVerbOnlySwap = bestOrigBullet && tBullet &&
+        normalizeDiffText(bestOrigBullet) !== normalizeDiffText(tBullet) &&
+        tokenSimilarity(stripLeadVerb(bestOrigBullet), stripLeadVerb(tBullet)) >= 0.90;
+
+      if (bestSim >= 0.92 && !isVerbOnlySwap) {
         if (isPromotedUpward) {
           status = 'reordered';
           reorderedCount++;
@@ -264,9 +269,43 @@ function generateTailoringDiff({ masterProfile = {}, tailoredResume = {}, jobCon
           status = 'unchanged';
           unchangedCount++;
         }
+      } else if (isVerbOnlySwap) {
+        if (isPromotedUpward) {
+          status = 'reordered';
+          reorderedCount++;
+          changeReason = `Promoted from bullet #${bestOrigIdx + 1} to #${tBIdx + 1} (opening verb adjusted).`;
+        } else {
+          status = 'verb_adjusted';
+          unchangedCount++;
+          changeReason = 'Opening verb adjusted; core bullet content preserved.';
+        }
       } else {
-        status = 'reformulated';
-        reformulatedCount++;
+        // Requirement L: Only count as 'reformulated' if text changed to introduce a JD term (not cadence/verb-only swaps)
+        const jdTokenPool = new Set(
+          String(`${jobContext.description || ''} ${(Array.isArray(jobContext.jdTerms) ? jobContext.jdTerms.join(' ') : '')}`)
+            .toLowerCase()
+            .split(/[^a-z0-9+/.-]+/)
+            .filter(t => t.length >= 3)
+        );
+        const origSet = new Set(normalizeDiffText(bestOrigBullet).split(' ').filter(Boolean));
+        const newTokens = normalizeDiffText(tBullet).split(' ').filter(t => t && !origSet.has(t));
+        const introducedJdTerm = jdTokenPool.size === 0
+          ? newTokens.length > 0
+          : newTokens.some(t => jdTokenPool.has(t));
+
+        if (introducedJdTerm) {
+          status = 'reformulated';
+          reformulatedCount++;
+        } else if (isPromotedUpward) {
+          status = 'reordered';
+          reorderedCount++;
+          changeReason = `Promoted from bullet #${bestOrigIdx + 1} to #${tBIdx + 1} for 6-second recruiter clarity.`;
+        } else {
+          status = 'unchanged';
+          unchangedCount++;
+        }
+      }
+      if (status === 'reformulated') {
         if (isPromotedUpward) {
           reorderedCount++;
           changeReason = `Reformulated with JD terminology and promoted from #${bestOrigIdx + 1} to #${tBIdx + 1}.`;
@@ -274,6 +313,14 @@ function generateTailoringDiff({ masterProfile = {}, tailoredResume = {}, jobCon
           changeReason = 'Adapted to emphasize relevant competency alignment with original metrics locked.';
         }
       }
+
+      const reqCandidates = Array.isArray(jobContext.requirements) ? jobContext.requirements : [];
+      const tBulletLower = String(tBullet || '').toLowerCase();
+      const serves = reqCandidates
+        .map(r => String(r || '').trim())
+        .filter(r => r.length >= 2 && new RegExp(`(?:^|[^a-z0-9])${r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').toLowerCase()}(?:$|[^a-z0-9])`, 'i').test(tBulletLower))
+        .sort((a, b) => b.length - a.length)
+        .slice(0, 2);
 
       bulletDiffs.push({
         tailoredIndex: tBIdx,
@@ -283,6 +330,7 @@ function generateTailoringDiff({ masterProfile = {}, tailoredResume = {}, jobCon
         status,
         similarity: Math.round(bestSim * 100),
         metricsPreserved: metricsIntact,
+        serves,
         changeReason
       });
     }
@@ -305,12 +353,20 @@ function generateTailoringDiff({ masterProfile = {}, tailoredResume = {}, jobCon
     titlesLocked
   };
 
+  // Deterministic plain-English summary computed strictly from actual diff counts
+  const plainSummary = [];
+  if (summaryDiff.changed) plainSummary.push(`Tailored summary for ${jobContext.title || 'this role'}`);
+  if (reorderedCount > 0) plainSummary.push(`Moved ${reorderedCount} relevant ${reorderedCount === 1 ? 'bullet' : 'bullets'} up`);
+  if (reformulatedCount > 0) plainSummary.push(`Suggested ${reformulatedCount} ${reformulatedCount === 1 ? 'rewrite' : 'rewrites'} for review`);
+  if (plainSummary.length === 0) plainSummary.push('Kept your original bullets unchanged');
+
   return {
     jobContext,
     summaryDiff,
     promotedSkills,
     rolesDiff,
-    metricsSummary
+    metricsSummary,
+    plainSummary
   };
 }
 

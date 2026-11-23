@@ -1,8 +1,8 @@
 # JobRyt AI — Architecture Knowledge Graph Report (Phase 100)
 
-- **Generated At:** 2026-11-21T22:39:40.410Z
+- **Generated At:** 2026-11-22T04:45:13.647Z
 - **Active Production Nodes:** 47
-- **Verified Dependency Edges:** 117
+- **Verified Dependency Edges:** 120
 - **Orphan / Dead Modules:** 0 (All stale files, scratch dirs, and unused functions purged in Phase 100)
 
 ## Module Subsystems

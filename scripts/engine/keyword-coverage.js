@@ -17,6 +17,8 @@
 'use strict';
 
 const { canonicalizeCompetencyString, extractRoleRequirements } = require('./requirement-extractor');
+const { stripJobBoardBoilerplate } = require('./jd-analyzer');
+const { matchConceptToProfileEvidence } = require('../core/taxonomy-resolver');
 
 /**
  * Universal cross-domain synonym equivalence groups.
@@ -224,6 +226,7 @@ function extractProfileEvidenceText(profile) {
  */
 function extractJDKeywords(jdText, jdRequirements = [], masterProfile = null) {
   const keywordMap = new Map();
+  const cleanJd = stripJobBoardBoilerplate(jdText) || String(jdText || '');
 
   // 1. Ingest explicitly identified requirements
   if (Array.isArray(jdRequirements)) {
@@ -243,8 +246,8 @@ function extractJDKeywords(jdText, jdRequirements = [], masterProfile = null) {
     }
   }
 
-  // 2. Scan JD text for synonym terms and high-frequency domain markers
-  const normJD = normalizeText(jdText);
+  // 2. Scan boilerplate-free JD text for synonym terms and high-frequency domain markers
+  const normJD = normalizeText(cleanJd);
   for (const group of SYNONYMS) {
     for (const member of group) {
       if (countOccurrences(member, normJD) > 0) {
@@ -322,12 +325,88 @@ function extractJDKeywords(jdText, jdRequirements = [], masterProfile = null) {
  *
  * @returns {Object} Comprehensive coverage telemetry report.
  */
-function computeKeywordCoverage({ jdText = '', jdRequirements = [], tailoredResume = null, masterProfile = null } = {}) {
-  const jdKeywords = extractJDKeywords(jdText, jdRequirements, masterProfile);
+function computeKeywordCoverage({ jdText = '', jdRequirements = [], tailoredResume = null, masterProfile = null, taxonomy = 'NOC', gapAnalysis = null } = {}) {
   const resumeSections = extractResumeSections(tailoredResume);
   const profileText = extractProfileEvidenceText(masterProfile);
 
+  // Single Source of Truth: When authoritative gapAnalysis is supplied, use its exact buckets
+  // so Skill Match (Matched / In Experience / Missing) and Missing Skills to Confirm never diverge.
+  if (gapAnalysis && Array.isArray(gapAnalysis.existing) && Array.isArray(gapAnalysis.gap)) {
+    const matched = [];
+    const supported = [];
+    const missing = [];
+    const thin = [];
+    const itemized = [];
+    const seen = new Set();
+
+    const addBucket = (list, status) => {
+      for (const raw of (Array.isArray(list) ? list : [])) {
+        const term = String(typeof raw === 'string' ? raw : (raw?.term || raw?.skill || '')).trim();
+        if (!term) continue;
+        const norm = term.toLowerCase();
+        if (seen.has(norm)) continue;
+        seen.add(norm);
+
+        if (status === 'matched') {
+          const bulletCount = keywordCount(term, resumeSections.experience);
+          const skillCount = keywordCount(term, resumeSections.skills);
+          const effectiveCount = Math.max(1, bulletCount + skillCount);
+          const isThin = effectiveCount === 1;
+          matched.push(term);
+          if (isThin) thin.push(term);
+          itemized.push({ keyword: term, status: 'matched', frequency: effectiveCount, thin: isThin, locations: ['Resume'], isRequired: true });
+        } else if (status === 'supported') {
+          supported.push(term);
+          itemized.push({ keyword: term, status: 'supported', frequency: 0, thin: false, locations: ['Master Profile Evidence'], isRequired: true });
+        } else {
+          missing.push(term);
+          itemized.push({ keyword: term, status: 'missing', frequency: 0, thin: false, locations: [], isRequired: true });
+        }
+      }
+    };
+
+    addBucket(gapAnalysis.existing, 'matched');
+    addBucket(gapAnalysis.supportedByResume, 'supported');
+    addBucket(gapAnalysis.gap, 'missing');
+
+    const total = itemized.length;
+    const coveragePct = total > 0 ? Math.round(((matched.length + supported.length * 0.5) / total) * 100) : 100;
+    return {
+      totalKeywords: total,
+      matchedCount: matched.length,
+      partialCount: 0,
+      supportedCount: supported.length,
+      missingCount: missing.length,
+      thinCount: thin.length,
+      coveragePct,
+      baselineCoveragePct: coveragePct,
+      tailoringLiftPct: 0,
+      requiredCoveragePct: coveragePct,
+      matched,
+      partial: [],
+      supported,
+      missing,
+      thin,
+      itemized
+    };
+  }
+
+  const jdKeywords = extractJDKeywords(jdText, jdRequirements, masterProfile);
+
+  // Requirement M: Coverage score must be computed from evidence in bullets (and skills), NEVER from summary stuffing
+  const bulletAndSkillsEvidence = `${resumeSections.experience}\n${resumeSections.skills}`.trim() || resumeSections.experience;
+  const tailoredProfileProxy = tailoredResume && typeof tailoredResume === 'object'
+    ? {
+        experience: Array.isArray(tailoredResume.experience) ? tailoredResume.experience : (masterProfile?.experience || []),
+        skills_categorized: Array.isArray(tailoredResume.skills) ? tailoredResume.skills : [],
+        skills: Array.isArray(tailoredResume.skills)
+          ? tailoredResume.skills.flatMap(s => (typeof s === 'string' ? [s] : (s?.skills || s?.items || [])))
+          : []
+      }
+    : masterProfile;
+
   const matched = [];
+  const partial = [];
   const thin = [];
   const supported = [];
   const missing = [];
@@ -341,34 +420,50 @@ function computeKeywordCoverage({ jdText = '', jdRequirements = [], tailoredResu
     const isRequired = item.isRequired || item.priority === 'high';
     if (isRequired) requiredCount++;
 
-    const fullCount = keywordCount(term, resumeSections.fullText);
+    const bulletCount = keywordCount(term, resumeSections.experience);
+    const skillCount = keywordCount(term, resumeSections.skills);
+    const evidenceCount = bulletCount + skillCount;
+    const conceptHit = evidenceCount === 0
+      ? matchConceptToProfileEvidence(term, tailoredProfileProxy || {}, { taxonomy })
+      : null;
 
-    if (fullCount > 0) {
-      // Matched directly in tailored resume
+    if (evidenceCount > 0 || (conceptHit && conceptHit.status === 'matched')) {
       const locations = [];
-      if (keywordCount(term, resumeSections.summary) > 0) locations.push('Summary');
-      if (keywordCount(term, resumeSections.skills) > 0) locations.push('Skills');
-      if (keywordCount(term, resumeSections.experience) > 0) locations.push('Experience');
-      if (locations.length === 0) locations.push('Resume Body');
+      if (bulletCount > 0 || (conceptHit && conceptHit.evidencedBy?.length > 0)) locations.push('Experience');
+      if (skillCount > 0) locations.push('Skills');
+      if (locations.length === 0) locations.push('Experience');
 
-      const isThin = fullCount === 1;
+      const effectiveCount = Math.max(1, evidenceCount);
+      const isThin = effectiveCount === 1;
       matched.push(term);
       if (isThin) thin.push(term);
       if (isRequired) requiredMatchedCount++;
 
-      const record = {
+      itemized.push({
         keyword: term,
         status: 'matched',
-        frequency: fullCount,
+        frequency: effectiveCount,
         thin: isThin,
         locations,
+        evidencedBy: conceptHit ? conceptHit.evidencedBy : [term],
         isRequired
-      };
-      itemized.push(record);
+      });
+    } else if (conceptHit && conceptHit.status === 'partial') {
+      partial.push({ term, evidencedBy: conceptHit.evidencedBy });
+      itemized.push({
+        keyword: term,
+        status: 'partial',
+        frequency: 0,
+        thin: false,
+        locations: ['Partial Concept Match'],
+        evidencedBy: conceptHit.evidencedBy,
+        isRequired
+      });
     } else {
-      // Check if evidenced in candidate's master profile
+      // Check if evidenced in candidate's master profile (bullets/skills/certs)
+      const profileConcept = matchConceptToProfileEvidence(term, masterProfile || {}, { taxonomy });
       const profileCount = keywordCount(term, profileText);
-      if (profileCount > 0) {
+      if (profileCount > 0 || profileConcept.status === 'matched') {
         supported.push(term);
         itemized.push({
           keyword: term,
@@ -394,22 +489,40 @@ function computeKeywordCoverage({ jdText = '', jdRequirements = [], tailoredResu
 
   const total = jdKeywords.length;
   const matchedCount = matched.length;
+  const partialCount = partial.length;
   const supportedCount = supported.length;
   const missingCount = missing.length;
 
-  const coveragePct = total === 0 ? 100 : Math.round((matchedCount / total) * 100);
-  const readinessPct = total === 0 ? 100 : Math.round(((matchedCount + (supportedCount * 0.75)) / total) * 100);
+  const coveragePct = total === 0 ? 100 : Math.round(((matchedCount + partialCount * 0.5) / total) * 100);
+  const readinessPct = total === 0 ? 100 : Math.round(((matchedCount + partialCount * 0.5 + (supportedCount * 0.75)) / total) * 100);
   const coreSkillsPct = requiredCount === 0 ? coveragePct : Math.round((requiredMatchedCount / requiredCount) * 100);
+
+  // Measure baseline coverage on raw Master Profile bullets vs. tailored resume bullets
+  let baselineMatchedCount = 0;
+  if (masterProfile) {
+    for (const item of jdKeywords) {
+      const baseHit = matchConceptToProfileEvidence(item.term, masterProfile, { taxonomy });
+      if (baseHit.status === 'matched' || keywordCount(item.term, profileText) > 0) baselineMatchedCount++;
+    }
+  } else {
+    baselineMatchedCount = matchedCount;
+  }
+  const baselineCoveragePct = total === 0 ? 100 : Math.round((baselineMatchedCount / total) * 100);
+  const tailoringLiftPct = Math.max(0, coveragePct - baselineCoveragePct);
 
   return {
     totalKeywords: total,
     matchedCount,
+    partialCount,
     supportedCount,
     missingCount,
     coveragePct,
+    baselineCoveragePct,
+    tailoringLiftPct,
     readinessPct,
     coreSkillsPct,
     matched,
+    partial,
     thin,
     supported,
     missing,

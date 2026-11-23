@@ -39,6 +39,7 @@ const {
   isExplicitlyNegativeRemote,
 } = require('../core/geo-helper');
 const { parseWorkModes, isRemoteOnly, acceptsLocalPresence } = require('./board-requests');
+const { computeCrossSourceDedupeKey, isExpiredOrReposted } = require('./job-normalizer');
 
 const dataDir = getDataDir();
 const profileObj = readJsonFile(path.join(__dirname, '..', '..', 'data', 'profiles', 'master-profile.json'), {});
@@ -1670,13 +1671,16 @@ function deduplicateJobList(jobs) {
 
   for (const job of jobs) {
     if (!job) continue;
+    if (isExpiredOrReposted(job)) continue;
     const cleanId = String(job.id || '').trim();
     const rawUrl = String(job.redirect_url || job.job_url || job.url || '');
     const cleanUrl = rawUrl.split('?')[0].replace(/\/+$/, '').trim().toLowerCase();
     const compClean = (job.company || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const titClean = (job.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const isPlaceholderComp = !compClean || compClean.length < 3 || GENERIC_COMPANY_PLACEHOLDERS.has(compClean);
-    const cleanKey = (!isPlaceholderComp && compClean && titClean) ? `${titClean}:::${compClean}` : '';
+    const cleanKey = (!isPlaceholderComp && compClean && titClean)
+      ? (computeCrossSourceDedupeKey(job) || `${titClean}:::${compClean}`)
+      : '';
 
     if (cleanId && seenIds.has(cleanId)) continue;
     if (cleanUrl && cleanUrl.length > 15 && !cleanUrl.includes('google.com/search') && seenUrls.has(cleanUrl)) continue;

@@ -150,6 +150,27 @@ function isLegitimateCompetency(term, options = {}, profile = {}) {
     return false;
   }
 
+  // Universal ATS prose-fragment & academic-major gates
+  const ACADEMIC_MAJORS = new Set([
+    'mathematics', 'statistics', 'economics', 'physics', 'chemistry', 'biology',
+    'sociology', 'psychology', 'business administration', 'liberal arts', 'humanities'
+  ]);
+  if (ACADEMIC_MAJORS.has(lower)) return false;
+
+  if (/^(?:a|an|the|any|all|some|other|similar|related|various|multiple|diverse|relevant)\s+/i.test(lower)) {
+    return false;
+  }
+  if (/^(?:strong|advanced|excellent|proven|solid|good|great|deep|working|practical|effective|basic)\b/i.test(lower) &&
+      !/^advanced\s+cardiac\s+life\s+support$/i.test(lower)) {
+    return false;
+  }
+  if (/^(?:experience|ability|knowledge|understanding|familiarity|implementing|developing|supporting|building|creating|managing|leading|identifying|identify|analyzing|analyze|delivering|monitoring|monitor|evaluating|evaluate|maintaining|maintain|ensuring|ensure|performing|perform|conducting|conduct|collaborating|collaborate|partnering|partner|working|using|lead|oversee|coordinate|execute|design|drive|prepare|streamline|review|track|own|champion|formulate|assess|resolve)\b/i.test(lower)) {
+    return false;
+  }
+  if (/\b(?:field|discipline|environment|concepts?|initiatives?|programs?|projects?|opportunities|solutions?|techniques?|methodologies|processes|workflows?|activities|outcomes?|priorities|teams?)$/i.test(lower)) {
+    return false;
+  }
+
   // 1. Check if it's a role or target title
   if (isRoleTitle(term, options, profile)) return false;
 

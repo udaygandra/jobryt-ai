@@ -1145,3 +1145,241 @@ updated: 2026-10-08T17:36:00Z
 - [x] [Plan 100.4: Dead-Code & Stale-File Purge + Knowledge Graph Build](.planning/phases/100/100-PLAN.md)
 - [x] [Plan 100.5: Global Multi-Country, Multi-Domain Verification & Live Job Regeneration](.planning/phases/100/100-PLAN.md)
 ---
+
+### Phase 101: Universal Multi-Industry Evidence-Grounded Tailoring, Bipartite Responsibility Alignment, Category-Peer Bridging & Profile Fidelity
+**Status:** ✅ Complete
+**Research:** [101-RESEARCH.md](.planning/phases/101/101-RESEARCH.md)
+**Plan:** [101-PLAN.md](.planning/phases/101/101-PLAN.md)
+**Summary:** [101-SUMMARY.md](.planning/phases/101/101-SUMMARY.md)
+**Objective:** Upgrade resume and cover letter tailoring across all professions (Healthcare, Finance, Engineering, Supply Chain, Legal, Marketing, Hospitality, Technology) and 20+ countries with zero hardcoding: (1) IDF-weighted bipartite JD-Responsibility-to-Bullet alignment that promotes and reframes the candidate's strongest functional proof bullets while locking all structural evidence anchors (domain acronyms, parenthetical proofs, comparative analogies, and quantitative metrics) and eliminating generic AI filler. (2) Syntactic Exemplar & 16-Industry Category-Peer Bridging that positions verified peer tools in the same functional category (`<Functional Category> (<Verified Candidate Tools>)`) without claiming unverified tools. (3) Authentic multi-domain summary synthesis & Voice DNA sentence-case capitalization guard. (4) 3-Tier universal skill category routing (never dumping unmatched skills into `existingCategoryNames[0]`), global work-authorization/licensure (`profile.contact.status`) rendering in DOCX/PDF headers, and international `Degree — Institution (Dates)` normalization.
+
+**Plans:**
+- [x] [Plan 101.1: Universal Bipartite JD-Responsibility-to-Bullet Alignment & Evidence-Anchor Preservation](.planning/phases/101/101-PLAN.md)
+- [x] [Plan 101.2: Universal Syntactic Exemplar & Category-Peer Functional Bridging and Authentic Multi-Domain Summary](.planning/phases/101/101-PLAN.md)
+- [x] [Plan 101.3: Universal Skill Category Integrity, Work-Authorization Header & International Education Normalization](.planning/phases/101/101-PLAN.md)
+- [x] [Plan 101.4: 8-Country, 8-Industry Global Empirical Verification Suite](.planning/phases/101/101-PLAN.md)
+---
+
+### Phase 102: Universal Role-Identity Truth Engine, Evidence-Traced Multi-Pillar Summary Synthesis & Multi-Industry In-Place Bullet Vocabulary Translation
+**Status:** ✅ Complete
+**Research:** [102-RESEARCH.md](.planning/phases/102/102-RESEARCH.md)
+**Plan:** [102-PLAN.md](.planning/phases/102/102-PLAN.md)
+**Summary:** [102-SUMMARY.md](.planning/phases/102/102-SUMMARY.md)
+**Objective:** Upgrade tailoring across all professions (Healthcare, Finance, Engineering, Supply Chain, Legal, Marketing, Hospitality, Software/Data/BI/BA), countries, and job boards: (1) Occupational Head-Noun Verification (`resolveVerifiedCandidateIdentity`) so Sentence 1 always leads with the candidate's verified profession title and bridges to adjacent JD titles via functional specialty subtitles. (2) Evidence-Traced 3-Pillar Semicolon Summary Synthesizer (`synthesizeEvidenceTracedSummaryPillars`) that mirrors the JD's structure using concrete proofs from the candidate's experience bullets, deduplicates all tool references, filters out unrelated past-sector counterparts, and weaves shared delivery frameworks (`Agile teams (Jira, Confluence)`, `Lean Six Sigma`, `ISO 9001`, `SOX 404`). (3) Multi-Industry Evidence-Gated In-Place Bullet Vocabulary Translator (`translateBulletVocabularyInPlace`) that translates internal bullet clauses in-place into the target JD's exact functional vocabulary across all 8 global career families only where concrete evidence exists in the original bullet.
+
+**Plans:**
+- [x] [Plan 102.1: Universal Role-Identity Truth Engine & Adjacent-Role Headline Bridging](.planning/phases/102/102-PLAN.md)
+- [x] [Plan 102.2: Evidence-Traced 3-Pillar Semicolon Summary & JD-Filtered Collaboration Synthesis](.planning/phases/102/102-PLAN.md)
+- [x] [Plan 102.3: Universal Multi-Industry In-Place Bullet Vocabulary Translation Engine](.planning/phases/102/102-PLAN.md)
+- [x] [Plan 102.4: Global 8-Industry Adjacent-Role & Deep Vocabulary Verification Suite](.planning/phases/102/102-PLAN.md)
+---
+
+### Phase 103: Universal Scraped-JD Hygiene, Purge of Profile-Specific Rules, Zero-Suffix Bullet Integrity, Lint Gate & Reconciled Telemetry
+**Status:** ✅ Complete
+**Research:** [103-RESEARCH.md](.planning/phases/103/103-RESEARCH.md)
+**Plan:** [103-PLAN.md](.planning/phases/103/103-PLAN.md)
+**Summary:** [103-SUMMARY.md](.planning/phases/103/103-SUMMARY.md)
+**Objective:** Make tailoring, keyword extraction, linting, and telemetry 100% universal across all professions, job boards, and 20+ countries: (1) Strict JD section isolation (`stripJobBoardBoilerplate`) excluding salary, benefits, EEO, and similar-postings footers. (2) Purge all master-profile-specific regexes/branches from `tailor-drafter.js`, delete `"supporting ... objectives"` suffix padding, and add universal temporal-cadence normalization. (3) Remove target employer names from the resume summary, strip unbalanced parentheses, and isolate sector counterparts to boilerplate-free JD requirements. (4) Add `lintTailoredOutput` rejecting repeated words, unbalanced parentheses, employer-name leaks, and lowercase sentence starts. (5) Reconcile gap counts and keyword coverage telemetry into a single source of truth with meaningful coverage lift.
+
+**Plans:**
+- [x] [Plan 103.1: Strict JD Section Isolation & Boilerplate-Free Requirement/Clause Extraction](.planning/phases/103/103-PLAN.md)
+- [x] [Plan 103.2: Purge Profile-Specific Tailoring Rules, Delete Garbled Bullet Suffixes & Add Universal Cadence Normalization](.planning/phases/103/103-PLAN.md)
+- [x] [Plan 103.3: Universal Summary Hygiene, Employer-Name Exclusion, Balanced Parentheses & Post-Generation Lint Gate](.planning/phases/103/103-PLAN.md)
+- [x] [Plan 103.4: Single-Source-of-Truth Telemetry Reconciliation & Honest Tailoring Lift](.planning/phases/103/103-PLAN.md)
+- [x] [Plan 103.5: Global Multi-Industry Verification Suite & Active Job Artifact Regeneration](.planning/phases/103/103-PLAN.md)
+---
+
+### Phase 104: Truthful, Job-Agnostic & Locale-Driven Tailoring Rewrite + Stale Code Purge
+**Status:** ✅ Complete
+**Research:** [104-RESEARCH.md](.planning/phases/104/104-RESEARCH.md)
+**Plan:** [104-PLAN.md](.planning/phases/104/104-PLAN.md)
+**Summary:** [104-SUMMARY.md](.planning/phases/104/104-SUMMARY.md)
+**Objective:** Rewrite resume tailoring to be truthful, readable, and JD-specific for any job type in any country and language with zero hardcoded industry terms, job titles, tools, or country rules in code, while deleting stale and unused code: (1) Declarative locale config (`data/config/locales.json`) and structured master profile with per-bullet evidence tags, `approved_extra_claims`, and visible missing-input prompts. (2) Confidence-scored JD block segmentation, multilingual support, and provenance-backed vocabulary extraction. (3) Source-normalized job pulling, cross-source deduplication, expired/reposted filtering, and replay storage in `jobs.db`. (4) Clean-slate truth-checked bullet rewriting (defaulting to verbatim), fact-only 3–4 sentence summary, JD-task bullet ordering with context preservation & unrelated-role compression, category-preserving skills, and blocking lint gate. (5) Single-source-of-truth gap/coverage telemetry with hard-gate licensure flags and cover-letter gap-bridging lines.
+
+**Plans:**
+- [x] [Plan 104.1: Locale Config Data Layer & Structured Master Profile Schema](.planning/phases/104/104-PLAN.md)
+- [x] [Plan 104.2: Job-Agnostic JD Ingestion, Confidence Segmentation & Multilingual Provenance](.planning/phases/104/104-PLAN.md)
+- [x] [Plan 104.3: Job-Pulling Adapters, Cross-Source Dedupe & Replay Storage](.planning/phases/104/104-PLAN.md)
+- [x] [Plan 104.4: Clean-Slate Truth-First Rewriting, Summary, Ordering, Skills & Blocking Lint Gate](.planning/phases/104/104-PLAN.md)
+- [x] [Plan 104.5: Single-Source-of-Truth Gaps, Hard-Gate Licensure & Reconciled Telemetry](.planning/phases/104/104-PLAN.md)
+- [x] [Plan 104.6: Multi-Domain, Multi-Locale Acceptance Suite & Full Verification](.planning/phases/104/104-PLAN.md)
+---
+
+### Phase 105: Concept-Level Taxonomy Matching, Verb Policy, Bullet-Only Coverage, Context-First Ordering & Non-Resume Gates
+**Status:** ✅ Complete
+**Research:** [105-RESEARCH.md](.planning/phases/105/105-RESEARCH.md)
+**Plan:** [105-PLAN.md](.planning/phases/105/105-PLAN.md)
+**Summary:** [105-SUMMARY.md](.planning/phases/105/105-SUMMARY.md)
+**Objective:** Eliminate false taxonomy gaps, inflating/ungrounded verb swaps, summary repetition/stuffing, context-stripping bullet order, and screening-gate leakage across all job types and national taxonomies: (1) Pluggable taxonomy layer (`NOC`, `ONET`, `ESCO` + LLM fallback) mapping generic terms to concepts and profile evidence with `matched`/`partial`/`gap` states and zero duplicate matched+gap entries. (2) Same-seniority JD-backed verb policy banning inflating verbs unless in source, and labeling `reformulated` only when a JD term was introduced. (3) Tool-deduplicated summary (at most once per tool, no slot labels, no JD title), bullet-only coverage scoring, and context-first role bullet locking. (4) Non-resume screening gates (`confirmBeforeApplying`) for background checks, authorization, licenses, language, and physical requirements, never extracted as keywords.
+
+**Plans:**
+- [x] [Plan 105.1: Pluggable Taxonomy & Concept-Level Matching Layer](.planning/phases/105/105-PLAN.md)
+- [x] [Plan 105.2: Strict Verb Policy & Honest Reformulation Labeling](.planning/phases/105/105-PLAN.md)
+- [x] [Plan 105.3: Tool-Deduplicated Summary, Bullet-Only Coverage & Context-First Ordering](.planning/phases/105/105-PLAN.md)
+- [x] [Plan 105.4: Non-Resume Screening Gates ("confirm before applying") & UI Reconciliation](.planning/phases/105/105-PLAN.md)
+- [x] [Plan 105.5: CDC Durham & Multi-Taxonomy Acceptance Suite](.planning/phases/105/105-PLAN.md)
+---
+
+### Phase 106: Universal Tailored-Package State Persistence & Instant Application-Scoped Skill Confirmation
+**Status:** ✅ Complete
+**Research:** [106-RESEARCH.md](.planning/phases/106/106-RESEARCH.md)
+**Plan:** [106-PLAN.md](.planning/phases/106/106-PLAN.md)
+**Summary:** [106-SUMMARY.md](.planning/phases/106/106-SUMMARY.md)
+**Objective:** Persist full tailored resume/cover-letter/telemetry state on first **Apply & Tailor** click for any job globally, return saved state immediately on repeat clicks without re-calling AI, and make **+ Add to Skills** / **+ Confirm & Add** instantaneous (`< 200ms`, zero AI calls) while preserving all confirmed skills strictly within that job's application scope.
+
+**Plans:**
+- [x] [Plan 106.1: Cache-First Tailored-Package State Persistence](.planning/phases/106/106-PLAN.md)
+- [x] [Plan 106.2: Instant Application-Scoped Skill Confirmation](.planning/phases/106/106-PLAN.md)
+- [x] [Plan 106.3: Universal Multi-Domain Cache & Application-Scoped Isolation Tests](.planning/phases/106/106-PLAN.md)
+---
+
+### Phase 107: Job-Specific Universal Tailoring Differentiation, Fast LLM Routing & Multi-Skill Confirmation Fix
+**Status:** ✅ Complete
+**Research:** [107-RESEARCH.md](.planning/phases/107/107-RESEARCH.md)
+**Plan:** [107-PLAN.md](.planning/phases/107/107-PLAN.md)
+**Summary:** [107-SUMMARY.md](.planning/phases/107/107-SUMMARY.md)
+**Objective:** Ensure every job receives distinct, well-reformulated, JD-specific tailoring across all professions globally while preserving instant cached state on repeat clicks, and fix the multi-skill / role-gap confirmation bug so 2nd, 3rd, and Nth confirmations accumulate reliably in `<300ms`.
+
+**Plans:**
+- [x] [Plan 107.1: Universal Job-Specific Bullet Reframing & Per-Job Summary Differentiation](.planning/phases/107/107-PLAN.md)
+- [x] [Plan 107.2: Multi-Skill / Role-Gap Confirmation Bug Fix & Frontend State Sync](.planning/phases/107/107-PLAN.md)
+- [x] [Plan 107.3: Healthy Gemini Model Waterfall & Multi-Job Differentiation Verification](.planning/phases/107/107-PLAN.md)
+---
+
+### Phase 108: Live Daily Top-10 Model Discovery & Self-Healing Waterfall
+**Status:** ✅ Complete
+**Research:** [108-RESEARCH.md](.planning/phases/108/108-RESEARCH.md)
+**Plan:** [108-PLAN.md](.planning/phases/108/108-PLAN.md)
+**Summary:** [108-SUMMARY.md](.planning/phases/108/108-SUMMARY.md)
+**Objective:** Eliminate static hardcoded model lists that deprecate into 404s by introducing a live daily Top-10 model discovery engine (`models.list` + algorithmic version/tier ranking + 24h cache + 404 self-healing replacement) and surfacing the live Top-10 list in Settings.
+
+**Plans:**
+- [x] [Plan 108.1: Live Model Discovery & Algorithmic Top-10 Ranker](.planning/phases/108/108-PLAN.md)
+- [x] [Plan 108.2: Dynamic Waterfall State Manager, Daily Scheduler & Settings API](.planning/phases/108/108-PLAN.md)
+- [x] [Plan 108.3: Dynamic Discovery, 404 Self-Healing & Daily Cache Verification](.planning/phases/108/108-PLAN.md)
+---
+
+### Phase 109: Career-Ops Risk-Map Reformulation, Per-Bullet Approve/Deny (✓/✕) & Deferred DOCX/PDF Rendering
+**Status:** ✅ Complete
+**Research:** [109-RESEARCH.md](.planning/phases/109/109-RESEARCH.md)
+**Plan:** [109-PLAN.md](.planning/phases/109/109-PLAN.md)
+**Summary:** [109-SUMMARY.md](.planning/phases/109/109-SUMMARY.md)
+**Objective:** Replace 1-word verb swaps with `tools/career-ops` Recruiter-Side Risk-Map reformulation, give users per-reformulation **Approve (`✓`) / Deny (`✕`)** buttons, and defer Word (`.docx`) / PDF (`.pdf`) rendering until the user clicks Apply or Download (using a **reordered + unchanged** ATS-boosted resume when reformulations are denied).
+
+**Plans:**
+- [x] [Plan 109.1: Career-Ops Recruiter-Side Risk Map & Substantive Reformulation](.planning/phases/109/109-PLAN.md)
+- [x] [Plan 109.2: Per-Reformulation Approve (✓) / Deny (✕) Controls & Deferred DOCX/PDF Rendering](.planning/phases/109/109-PLAN.md)
+- [x] [Plan 109.3: End-to-End Approval Gate & Deferred Rendering Verification](.planning/phases/109/109-PLAN.md)
+---
+
+### Phase 110: Tailored Package Modal Simplification, Green/Red Reformulation Approval & Light/Dark Contrast Fix
+**Status:** ✅ Complete
+**Research:** [110-RESEARCH.md](.planning/phases/110/110-RESEARCH.md)
+**Plan:** [110-PLAN.md](.planning/phases/110/110-PLAN.md)
+**Summary:** [110-SUMMARY.md](.planning/phases/110/110-SUMMARY.md)
+**Objective:** Merge `Overview & Resume` and `Match & ATS Telemetry` into one minimal, clear `Resume & Match` tab (2 tabs total), fix per-bullet `✓ Approve` (green) and `✕ Deny` (red) with live visual feedback and backend persistence, and eliminate Light Mode dark-pill contrast bugs.
+
+**Plans:**
+- [x] [Plan 110.1: Merge Overview & Telemetry into One Minimal Tab (`Resume & Match`)](.planning/phases/110/110-PLAN.md)
+- [x] [Plan 110.2: Fix Per-Reformulation Approve (Green) & Deny (Red) + State Persistence](.planning/phases/110/110-PLAN.md)
+- [x] [Plan 110.3: Universal Light Mode & Dark Mode Contrast Fix](.planning/phases/110/110-PLAN.md)
+- [x] [Plan 110.4: Phase 110 Verification (`tests/test-phase110.js`)](.planning/phases/110/110-PLAN.md)
+---
+
+### Phase 111: Fix Resume Download (`<!DOCTYPE` HTML Fallback & Artifact Build Reliability)
+**Status:** ✅ Complete
+**Research:** [111-RESEARCH.md](.planning/phases/111/111-RESEARCH.md)
+**Plan:** [111-PLAN.md](.planning/phases/111/111-PLAN.md)
+**Summary:** [111-SUMMARY.md](.planning/phases/111/111-SUMMARY.md)
+**Objective:** Fix `Failed to build Word document: Unexpected token '<', "<!DOCTYPE "... is not valid JSON` by preventing `/api/*` routes from falling through to the SPA `index.html`, adding body-safe `/api/jobs/build-artifacts` & `/api/jobs/reformulations` endpoints, guarding frontend JSON parsing, and restarting the Docker `web` container.
+
+**Plans:**
+- [x] [Plan 111.1: Prevent `/api/*` SPA Fallback HTML & Add Body-Safe Artifact/Reformulation Routes](.planning/phases/111/111-PLAN.md)
+- [x] [Plan 111.2: Restart Live Docker Web Container & Verify End-to-End Download (`tests/test-phase111.js`)](.planning/phases/111/111-PLAN.md)
+---
+
+### Phase 112: Real Responsibility Reformulation Engine, Parallel Role/Cover-Letter LLM Calls, Claim-Subset Validation & Diff Honesty
+**Status:** ✅ Complete
+**Research:** [112-RESEARCH.md](.planning/phases/112/112-RESEARCH.md)
+**Plan:** [112-PLAN.md](.planning/phases/112/112-PLAN.md)
+**Summary:** [112-SUMMARY.md](.planning/phases/112/112-SUMMARY.md)
+**Objective:** Separate bullet ordering from rewrite candidate selection (2–4 high-concept/low-lexical candidates), split into parallel per-role rewrite calls + separate cover-letter call (`18s` timeout, 1 retry), remove regex rewriting on fallback with `tailoring_degraded` flag, enforce claim-subset + 60–130% length validation, align `tailor-resume.txt`, and prevent verb-only swaps from being labeled `reformulated`.
+
+**Plans:**
+- [x] [Plan 112.1: Rewrite Candidate Selection, Claim-Subset Validation & Prompt Alignment (P, S, T)](.planning/phases/112/112-PLAN.md)
+- [x] [Plan 112.2: Split Parallel LLM Calls, Honest Timeout Fallback & `tailoring_degraded` Flag (Q, R)](.planning/phases/112/112-PLAN.md)
+- [x] [Plan 112.3: Diff Honesty (`tailor-diff.js` & `voice-dna.js`) + Regression Fixtures (U, V)](.planning/phases/112/112-PLAN.md)
+---
+
+### Phase 113: Opt-In Reformulations (Pending by Default) & Zero Silent Bullet Deletion
+**Status:** ✅ Complete
+**Research:** [113-RESEARCH.md](.planning/phases/113/113-RESEARCH.md)
+**Plan:** [113-PLAN.md](.planning/phases/113/113-PLAN.md)
+**Summary:** [113-SUMMARY.md](.planning/phases/113/113-SUMMARY.md)
+**Objective:** Make reformulations strictly opt-in (`pending` until user clicks `✓ Approve`), stop silently slicing off master resume bullets, surface duplicate/out-of-scope removal suggestions for explicit user approval, and thoroughly extract full JD compound skills/gaps without half-words across all industries.
+
+**Plans:**
+- [x] [Plan 113.1: Retain All Master Bullets & Generate Optional Deletion Suggestions](.planning/phases/113/113-PLAN.md)
+- [x] [Plan 113.2: Opt-In Reformulation & Deletion Approval (`=== true` Only) + UI Controls](.planning/phases/113/113-PLAN.md)
+- [x] [Plan 113.3: Thorough Universal JD Skill & Gap Extraction (Hiring-Manager Logic, Zero Half-Words)](.planning/phases/113/113-PLAN.md)
+---
+
+### Phase 114: ATS-Grade Universal Skill & Gap Extraction (Zero Prose Fragments, Zero Non-Skills)
+**Status:** ✅ Complete
+**Research:** [114-RESEARCH.md](.planning/phases/114/114-RESEARCH.md)
+**Plan:** [114-PLAN.md](.planning/phases/114/114-PLAN.md)
+**Summary:** [114-SUMMARY.md](.planning/phases/114/114-SUMMARY.md)
+**Objective:** Rewrite skill & gap filtering and normalization to behave like a true ATS / Hiring Manager across all industries: extract only crisp hard skills, tools, platforms, certifications, and domain competencies while rejecting prose fragments, academic majors, and vague wrapper phrases.
+
+**Plans:**
+- [x] [Plan 114.1: Strict ATS Prose-Fragment & Academic-Major Gate (`term-matcher.js`)](.planning/phases/114/114-PLAN.md)
+- [x] [Plan 114.2: ATS Wrapper Normalization & Degree-Line Guard (`requirement-extractor.js` & `tailor-gap-classifier.js`)](.planning/phases/114/114-PLAN.md)
+---
+
+### Phase 115: LLM-Powered Exact Skill Extraction, Single-Source Gap Reconciliation & Qualification-Aligned Reformulation
+**Status:** ✅ Complete
+**Research:** [115-RESEARCH.md](.planning/phases/115/115-RESEARCH.md)
+**Plan:** [115-PLAN.md](.planning/phases/115/115-PLAN.md)
+**Summary:** [115-SUMMARY.md](.planning/phases/115/115-SUMMARY.md)
+**Objective:** Fix period-glued scraped JD lists and physical/suitability boilerplate, use an LLM skill extractor (with deterministic fallback) to identify exact hard skills/qualifications, unify `Skill Match` and `Missing Skills to Confirm` to a single source of truth, and align responsibility rewording with those JD qualifications.
+
+**Plans:**
+- [x] [Plan 115.1: Period-Delimiter Fix, Job-Board Boilerplate Closure & LLM Skill Extractor](.planning/phases/115/115-PLAN.md)
+- [x] [Plan 115.2: Single Source of Truth for Skill Match & Missing Skills to Confirm](.planning/phases/115/115-PLAN.md)
+---
+
+### Phase 116: E2E Tailoring Quality — Zero False Skill Confirmations, Clean Summary Grammar & Imperative-Task Filtering
+**Status:** ✅ Complete
+**Research:** [116-RESEARCH.md](.planning/phases/116/116-RESEARCH.md)
+**Plan:** [116-PLAN.md](.planning/phases/116/116-PLAN.md)
+**Summary:** [116-SUMMARY.md](.planning/phases/116/116-SUMMARY.md)
+**Objective:** Eliminate false skill confirmations for grouped/parenthetical master profile skills, fix ungrammatical `"Demonstrated background in <past-tense verb>"` summary slop, filter imperative task sentences out of gaps, and validate E2E across 5 global multi-industry personas.
+
+**Plans:**
+- [x] [Plan 116.1: Unfold Master Profile Skills in Gap Classifier & Frontend (`tailor-gap-classifier.js`, `opportunities.js`)](.planning/phases/116/116-PLAN.md)
+- [x] [Plan 116.2: Fix Summary Grammar Slop & Filter Imperative Task Clauses From Gaps (`tailor-drafter.js`, `term-matcher.js`)](.planning/phases/116/116-PLAN.md)
+---
+
+### Phase 117: Dossier-Inspired Typed Requirement Extraction, Bullet-to-Requirement Traceability & Deterministic Tailoring Summary
+**Status:** ✅ Complete
+**Research:** [117-RESEARCH.md](.planning/phases/117/117-RESEARCH.md)
+**Plan:** [117-PLAN.md](.planning/phases/117/117-PLAN.md)
+**Summary:** [117-SUMMARY.md](.planning/phases/117/117-SUMMARY.md)
+**Objective:** Catalogue `AienTech/dossier` (`tools/dossier`) and adopt typed JD requirement extraction (`skill` vs `years` vs `language`), per-bullet requirement traceability (`serves`), and code-computed plain-English `tailoringSummary`.
+
+**Plans:**
+- [x] [Plan 117.1: Typed JD Requirement Extraction (`skill` | `years` | `language` | `other`) & Non-Posting Guard](.planning/phases/117/117-PLAN.md)
+- [x] [Plan 117.2: Bullet-to-Requirement Traceability (`serves`) & Deterministic Plain-English `tailoringSummary`](.planning/phases/117/117-PLAN.md)
+- [x] [Plan 117.3: Dead-Code, Superseded Logic & Unused Test/Script Purge](.planning/phases/117/117-PLAN.md)
+---
+---
+---
+---
+---
+---
+---
+---
+---
+---
+---
+---

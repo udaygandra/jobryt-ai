@@ -14,55 +14,19 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const PDFDocument = require('pdfkit');
+const { normalizeEducationEntry } = require('./render-resume-docx');
+const {
+  resolveLocaleConfig,
+  filterPersonalDetails,
+  formatWorkAuthorization
+} = require('../core/locale-config');
 
 /**
- * Renders an ATS-optimized single-column PDF resume.
- *
- * @param {object} params
- * @param {object} params.profile - Master profile
- * @param {string} params.targetRole - Tailored target role headline
- * @param {string} params.tailoredSummary - Tailored executive summary
- * @param {Array<object>} params.categorizedSkills - Categorized skills array
- * @param {Array<object>} params.tailoredExperience - Tailored work experience
- * @param {string} params.outputPath - Output .pdf file path
- * @returns {Promise<string>}
+ * Resolves global paper format ('LETTER' vs 'A4') from declarative locale config.
+ * Zero hardcoded country lists in code.
  */
-const LETTER_COUNTRIES = new Set([
-  'US', 'USA', 'UNITED STATES', 'CA', 'CAN', 'CANADA',
-  'MX', 'MEXICO', 'PH', 'PHILIPPINES', 'CL', 'CHILE', 'CO', 'COLOMBIA',
-  'CR', 'COSTA RICA', 'GT', 'GUATEMALA', 'PA', 'PANAMA', 'PR', 'PUERTO RICO'
-]);
-
-/**
- * Resolves global paper format ('LETTER' vs 'A4') from profile preference or job/candidate country signals.
- * Mirrors CareerOps modes/pdf.md Step 6.
- */
-function resolvePageFormat(job = {}, profile = {}) {
-  const pref = String(profile?.page_format || '').trim().toUpperCase();
-  if (pref === 'A4' || pref === 'LETTER') return pref;
-
-  const rawSignals = [
-    job?.country,
-    job?.location,
-    profile?.country,
-    profile?.location
-  ].filter(Boolean).join(' | ');
-
-  if (!rawSignals) return 'LETTER';
-
-  const upper = rawSignals.toUpperCase();
-  // Check explicit Letter country names or ISO codes as whole tokens
-  for (const lc of LETTER_COUNTRIES) {
-    const escaped = lc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    if (new RegExp(`(?:^|[^A-Z])${escaped}(?:$|[^A-Z])`).test(upper)) {
-      return 'LETTER';
-    }
-  }
-  // Common US/CA state/province abbreviations after comma (e.g. "Austin, TX" or "Toronto, ON")
-  if (/,\s*(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC|ON|QC|BC|AB|MB|SK|NS|NB|NL|PE)\b/.test(upper)) {
-    return 'LETTER';
-  }
-  return 'A4';
+function resolvePageFormat(job = {}, profile = {}, options = {}) {
+  return resolveLocaleConfig(job, profile, options).pageSize;
 }
 
 function renderResumePdf({
@@ -72,14 +36,18 @@ function renderResumePdf({
   categorizedSkills,
   tailoredExperience,
   outputPath,
-  pageFormat = 'LETTER'
+  pageFormat,
+  localeConfig,
+  jdMetadata = {}
 }) {
   return new Promise((resolve, reject) => {
     try {
       if (!profile) return reject(new Error('Profile is required for PDF rendering'));
       if (!outputPath) return reject(new Error('outputPath is required'));
 
-      const normalizedFormat = String(pageFormat || 'LETTER').toUpperCase() === 'A4' ? 'A4' : 'LETTER';
+      const locale = localeConfig || resolveLocaleConfig(jdMetadata, profile, { pageFormat });
+      const normalizedFormat = String(pageFormat || locale.pageSize || 'LETTER').toUpperCase() === 'A4' ? 'A4' : 'LETTER';
+      const sectionNames = locale.sectionNames || {};
 
       // 0.6 in margin = 43.2 points
       const doc = new PDFDocument({
@@ -128,13 +96,21 @@ function renderResumePdf({
         .fillColor('#111827')
         .text((profile.name || 'Candidate').toUpperCase(), { align: 'center', width: contentWidth });
 
-      // 2. Contact Information Line
+      // 2. Contact Information Line (work auth & personal details strictly gated by locale config)
       const contactParts = [];
       if (profile.contact) {
         if (profile.contact.location) contactParts.push(profile.contact.location);
         if (profile.contact.phone) contactParts.push(profile.contact.phone);
         if (profile.contact.email) contactParts.push(profile.contact.email);
         if (profile.contact.linkedin) contactParts.push(profile.contact.linkedin);
+      }
+      const workAuth = formatWorkAuthorization(profile, locale, jdMetadata);
+      if (workAuth && !contactParts.some(p => p.toLowerCase().includes(workAuth.toLowerCase()))) {
+        contactParts.push(workAuth);
+      }
+      const allowedPersonal = filterPersonalDetails(profile, locale);
+      for (const [k, v] of Object.entries(allowedPersonal)) {
+        if (k !== 'photo' && v) contactParts.push(`${k}: ${v}`);
       }
       if (contactParts.length === 0 && profile.email) contactParts.push(profile.email);
 
@@ -156,7 +132,7 @@ function renderResumePdf({
 
       // 4. Professional Summary
       if (tailoredSummary && tailoredSummary.trim()) {
-        drawSectionHeader('Professional Summary');
+        drawSectionHeader(sectionNames.summary || 'Professional Summary');
         doc.font('Helvetica')
           .fontSize(9.5)
           .fillColor('#1F2937')
@@ -169,7 +145,7 @@ function renderResumePdf({
         : (Array.isArray(profile.skills_categorized) ? profile.skills_categorized : []);
 
       if (skillsToRender.length > 0) {
-        drawSectionHeader('Core Competencies');
+        drawSectionHeader(sectionNames.skills || 'Core Competencies');
         for (const cat of skillsToRender) {
           const catName = cat.category || 'Skills';
           const skillsList = (cat.skills || []).map(s => typeof s === 'string' ? s : (s.name || s)).join(', ');
@@ -193,7 +169,7 @@ function renderResumePdf({
         : (Array.isArray(profile.experience) ? profile.experience : []);
 
       if (expToRender.length > 0) {
-        drawSectionHeader('Professional Experience');
+        drawSectionHeader(sectionNames.experience || 'Work Experience');
 
         for (const exp of expToRender) {
           const roleTitle = exp.title || 'Role';
@@ -259,13 +235,10 @@ function renderResumePdf({
       // 7. Education
       if (Array.isArray(profile.education) && profile.education.length > 0) {
         if (doc.y > doc.page.height - 100) doc.addPage();
-        drawSectionHeader('Education');
+        drawSectionHeader(sectionNames.education || 'Education');
 
-        for (const edu of profile.education) {
-          const degree = edu.degree || edu.credential || 'Degree';
-          const institution = edu.institution || edu.school || edu.university || '';
-          const dates = edu.dates || edu.date_range || edu.year || '';
-          const gpa = edu.gpa || edu.honors || '';
+        for (const rawEdu of profile.education) {
+          const { degree, institution, dates, gpa } = normalizeEducationEntry(rawEdu);
 
           doc.font('Helvetica-Bold')
             .fontSize(9.5)
@@ -293,12 +266,16 @@ function renderResumePdf({
             doc.text('');
           }
         }
+        if (profile.flag_education_equivalency && locale.educationEquivalencyNote) {
+          doc.font('Helvetica-Oblique').fontSize(8).fillColor('#6B7280')
+            .text(locale.educationEquivalencyNote, { width: contentWidth });
+        }
       }
 
       // 8. Certifications
       if (Array.isArray(profile.certifications) && profile.certifications.length > 0) {
         if (doc.y > doc.page.height - 80) doc.addPage();
-        drawSectionHeader('Certifications & Credentials');
+        drawSectionHeader(sectionNames.certifications || 'Certifications & Credentials');
 
         for (const cert of profile.certifications) {
           const certName = typeof cert === 'string' ? cert : (cert.name || cert.title || '');

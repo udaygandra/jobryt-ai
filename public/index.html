@@ -3170,22 +3170,15 @@
         </button>
       </div>
 
-      <!-- 2. Segmented Tab Switch (Streamlined 3-Tab Architecture) -->
+      <!-- 2. Segmented Tab Switch (Clean 2-Tab Architecture: Resume & Match + Cover Letter) -->
       <div class="flex items-center gap-2 p-1 bg-[#111317] border border-[#2B3036] rounded-lg shrink-0 my-3">
         <button type="button" id="pkg-tab-btn-overview" onclick="switchPackageTab('overview')"
           class="flex-1 py-1.5 px-3 rounded text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-[#D9A441] text-[#14161A] shadow-xs cursor-pointer whitespace-nowrap">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
           </svg>
-          <span>Overview &amp; Resume</span>
-        </button>
-        <button type="button" id="pkg-tab-btn-match" onclick="switchPackageTab('match')"
-          class="flex-1 py-1.5 px-3 rounded text-xs font-medium flex items-center justify-center gap-1.5 transition-all text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer whitespace-nowrap">
-          <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-          </svg>
-          <span>Match &amp; ATS Telemetry</span>
-          <span id="pkg-modal-tab-gap-badge" class="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-sky-500/20 text-sky-300 font-bold hidden">0</span>
+          <span>Resume &amp; Match</span>
+          <span id="pkg-modal-tab-gap-badge" class="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-[#14161A]/20 font-bold hidden">0</span>
         </button>
         <button type="button" id="pkg-tab-btn-letter" onclick="switchPackageTab('letter')"
           class="flex-1 py-1.5 px-3 rounded text-xs font-medium flex items-center justify-center gap-1.5 transition-all text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer whitespace-nowrap">
@@ -3195,19 +3188,20 @@
           <span>Cover Letter</span>
         </button>
         <!-- Legacy tab button shims for backward compatibility -->
-        <button type="button" id="pkg-tab-btn-boost" onclick="switchPackageTab('match')" class="hidden"></button>
-        <button type="button" id="pkg-tab-btn-ats" onclick="switchPackageTab('match')" class="hidden"></button>
-        <button type="button" id="pkg-tab-btn-insights" onclick="switchPackageTab('match')" class="hidden"></button>
+        <button type="button" id="pkg-tab-btn-match" onclick="switchPackageTab('overview')" class="hidden"></button>
+        <button type="button" id="pkg-tab-btn-boost" onclick="switchPackageTab('overview')" class="hidden"></button>
+        <button type="button" id="pkg-tab-btn-ats" onclick="switchPackageTab('overview')" class="hidden"></button>
+        <button type="button" id="pkg-tab-btn-insights" onclick="switchPackageTab('overview')" class="hidden"></button>
         <span id="pkg-modal-tab-insights-badge" class="hidden">0%</span>
       </div>
 
-      <!-- 3. Scrollable Modal Viewport with Visual Scroll Hints -->
+      <!-- 3. Scrollable Modal Viewport -->
       <div class="flex-1 overflow-y-auto min-h-0 space-y-4 pr-1">
-        <!-- TAB 1: Overview & Resume Panel -->
+        <!-- TAB 1: Unified Resume & Match Panel -->
         <div id="pkg-tab-panel-overview" class="space-y-4">
-          <!-- Clean Document Status Card (Persistent Sticky Footer handles downloads) -->
+          <!-- Ready Resume & Match Summary Strip -->
           <div id="pkg-modal-resume-chip"
-            class="flex items-center justify-between gap-3 p-3.5 rounded-lg bg-[#111317] border border-[#2B3036] text-xs">
+            class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-lg bg-[#111317] border border-[#2B3036] text-xs">
             <div class="flex items-center gap-2.5 min-w-0">
               <div class="p-2 rounded bg-amber-500/10 border border-amber-500/20 text-[#D9A441] shrink-0">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -3216,214 +3210,114 @@
                 </svg>
               </div>
               <div class="min-w-0">
-                <div class="text-[10px] uppercase font-bold text-[#9AA0A6] tracking-wider">Ready for Application:</div>
                 <span id="pkg-modal-resume-name" class="font-semibold text-[#E8E6E1] truncate block">Resume.docx</span>
+                <span id="pkg-modal-boost-comparison" class="text-[11px] text-[#9AA0A6] block mt-0.5">Tailored for this role</span>
               </div>
             </div>
-            <div class="text-[11px] text-slate-400 font-medium hidden sm:flex items-center gap-1.5">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-              Single-Column OpenXML ATS Architecture
-            </div>
-            <!-- Hidden backward compatibility elements -->
+            <span id="pkg-modal-boost-delta-pill" class="self-start sm:self-auto px-2.5 py-0.5 rounded text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
+              Ready
+            </span>
             <select id="pkg-modal-format" class="hidden"><option value="docx" selected></option></select>
             <a id="pkg-modal-resume-preview" href="#" class="hidden"></a>
           </div>
 
-          <!-- Why You Fit & Matching Strengths Card -->
-          <div class="p-4 rounded-lg bg-[#111317] border border-[#2B3036] space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-[#E8E6E1] uppercase tracking-wider flex items-center gap-1.5">
-                <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                </svg>
-                Why You Fit This Role
-              </span>
-              <span class="text-[11px] text-emerald-400/90 font-medium">✓ Zero-Fabrication Guard Active</span>
-            </div>
-
-            <div id="pkg-modal-fit-note-box" class="hidden p-2.5 rounded bg-blue-500/10 border border-blue-500/20 text-xs text-blue-200">
-              <span id="pkg-modal-fit-note-text"></span>
-            </div>
-
-            <div id="pkg-modal-strengths-box" class="space-y-1.5">
-              <ul id="pkg-modal-strengths-list" class="space-y-1.5 text-xs text-slate-300 leading-relaxed"></ul>
-            </div>
-
-            <!-- Matched Core Competencies -->
-            <div id="pkg-modal-competencies-box" class="pt-2.5 border-t border-[#242830] space-y-1.5">
-              <span class="text-[11px] font-bold text-amber-400 uppercase tracking-wider">Included Core Competencies in Resume</span>
-              <div id="pkg-modal-competencies-cloud" class="flex flex-wrap gap-1.5 pt-1"></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- TAB 2: Match & ATS Telemetry (Unified Cockpit) -->
-        <div id="pkg-tab-panel-match" class="hidden space-y-4">
-          <!-- Live Before & After ATS Score Boost Card -->
-          <div id="pkg-modal-boost-banner" class="p-3.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div class="flex items-center gap-2">
-              <div class="p-1.5 rounded bg-emerald-500/20 text-emerald-400">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                </svg>
-              </div>
-              <div>
-                <span class="text-xs font-bold text-emerald-300 uppercase tracking-wider">ATS Score Telemetry:</span>
-                <span id="pkg-modal-boost-comparison" class="text-xs text-emerald-200 ml-1">Baseline: 83% → Boosted: 94%</span>
-              </div>
-            </div>
-            <span id="pkg-modal-boost-delta-pill" class="self-start sm:self-auto px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-              +11% Match Boost
-            </span>
+          <!-- Tailoring Degraded Notice (shown only when AI rewrite timed out / failed) -->
+          <div id="pkg-modal-degraded-banner" class="hidden p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-center gap-2">
+            <svg class="w-4 h-4 shrink-0 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86l-7.5 13A1 1 0 003.65 18h16.7a1 1 0 00.86-1.5l-7.5-13a1 1 0 00-1.72 0z" />
+            </svg>
+            <span id="pkg-modal-degraded-text">Tailoring degraded — AI rewrite timed out; showing relevance-ordered original bullets.</span>
           </div>
 
-          <!-- Keyword Match Coverage Telemetry Card -->
+          <!-- Skill Match & Gaps Card -->
           <div class="p-4 rounded-lg bg-[#111317] border border-[#2B3036] space-y-3">
             <div class="flex items-center justify-between flex-wrap gap-2">
-              <span class="text-xs font-bold text-[#E8E6E1] uppercase tracking-wider flex items-center gap-1.5">
-                <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                </svg>
-                Keyword Match Coverage Telemetry
-              </span>
+              <span class="text-xs font-bold text-[#E8E6E1] uppercase tracking-wider">Skill Match</span>
               <span id="pkg-modal-insights-coverage-pill" class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-[#1C2026] text-amber-300 border border-amber-500/30">
                 0% Match
               </span>
             </div>
 
-            <!-- Progress Bar -->
-            <div class="w-full bg-[#1C2026] rounded-full h-2.5 overflow-hidden flex">
-              <div id="pkg-modal-coverage-bar-matched" class="bg-emerald-500 h-2.5 transition-all duration-500" style="width: 0%"></div>
-              <div id="pkg-modal-coverage-bar-supported" class="bg-sky-500 h-2.5 transition-all duration-500" style="width: 0%"></div>
-              <div id="pkg-modal-coverage-bar-gap" class="bg-slate-600 h-2.5 transition-all duration-500" style="width: 100%"></div>
+            <div class="w-full bg-[#1C2026] rounded-full h-2 overflow-hidden flex">
+              <div id="pkg-modal-coverage-bar-matched" class="bg-emerald-500 h-2 transition-all duration-500" style="width: 0%"></div>
+              <div id="pkg-modal-coverage-bar-supported" class="bg-sky-500 h-2 transition-all duration-500" style="width: 0%"></div>
+              <div id="pkg-modal-coverage-bar-gap" class="bg-slate-600 h-2 transition-all duration-500" style="width: 100%"></div>
             </div>
 
             <div class="flex items-center justify-between text-[11px] text-[#9AA0A6] flex-wrap gap-2">
-              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Matched in Resume: <b id="pkg-modal-cov-matched-count" class="text-[#E8E6E1]">0</b></span>
-              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-500"></span> Evidenced in Background: <b id="pkg-modal-cov-supported-count" class="text-[#E8E6E1]">0</b></span>
-              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-600"></span> Honest Gaps: <b id="pkg-modal-cov-gap-count" class="text-[#E8E6E1]">0</b></span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Matched: <b id="pkg-modal-cov-matched-count" class="text-[#E8E6E1]">0</b></span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-500"></span> In Your Experience: <b id="pkg-modal-cov-supported-count" class="text-[#E8E6E1]">0</b></span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-500"></span> Missing: <b id="pkg-modal-cov-gap-count" class="text-[#E8E6E1]">0</b></span>
             </div>
 
-            <div class="pt-2 border-t border-[#242830]/60 space-y-2">
-              <div class="text-[11px] font-bold text-[#9AA0A6] uppercase tracking-wider">Matched Competencies &amp; Tools:</div>
-              <div id="pkg-modal-insights-keywords-cloud" class="flex flex-wrap gap-1.5"></div>
-            </div>
+            <div id="pkg-modal-insights-keywords-cloud" class="flex flex-wrap gap-1.5 pt-2 border-t border-[#242830]/60"></div>
           </div>
 
-          <!-- Interactive Skill Confirmation Cards (Evidenced & Gaps) -->
+          <!-- Skills & Gaps Confirmation Card -->
           <div class="p-4 rounded-lg bg-[#111317] border border-[#2B3036] space-y-4">
-            <!-- 1. Evidenced in Your Experience (supportedByResume) -->
+            <!-- 1. Skills Found in Your Experience -->
             <div id="pkg-modal-skills-box" class="space-y-2">
               <div class="flex items-center justify-between">
                 <div>
-                  <div class="text-xs font-bold text-sky-400 uppercase tracking-wider flex items-center gap-1.5">
-                    <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    Evidenced in Your Experience
-                  </div>
-                  <p class="text-[11px] text-[#9AA0A6] mt-0.5">Found in your background bullets — 1-click to promote to your tailored skills:</p>
+                  <div class="text-xs font-bold text-sky-400 uppercase tracking-wider">Skills Found in Your Experience</div>
+                  <p class="text-[11px] text-[#9AA0A6] mt-0.5">Add any of these to your tailored skills list:</p>
                 </div>
-                <span id="pkg-modal-skills-count" class="text-[10px] text-[#9AA0A6] font-mono">0 keywords</span>
+                <span id="pkg-modal-skills-count" class="text-[10px] text-[#9AA0A6] font-mono">0 skills</span>
               </div>
               <div id="pkg-modal-skills-list" class="space-y-2 pt-1"></div>
             </div>
 
-            <!-- 2. Role Gaps to Confirm (hardGap) -->
+            <!-- 2. Missing Skills to Confirm -->
             <div id="pkg-modal-unmatched-box" class="space-y-2 pt-3 border-t border-[#242830]">
               <div class="flex items-center justify-between">
                 <div>
-                  <div class="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
-                    <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                    </svg>
-                    Role Gaps to Confirm
-                  </div>
-                  <p class="text-[11px] text-[#9AA0A6] mt-0.5">Posting qualifications not yet evidenced — confirm if you have practical competency:</p>
+                  <div class="text-xs font-bold text-amber-400 uppercase tracking-wider">Missing Skills to Confirm</div>
+                  <p class="text-[11px] text-[#9AA0A6] mt-0.5">Confirm if you have experience with these skills:</p>
                 </div>
-                <span id="pkg-modal-unmatched-count" class="text-[10px] text-[#9AA0A6] font-mono">0 keywords</span>
+                <span id="pkg-modal-unmatched-count" class="text-[10px] text-[#9AA0A6] font-mono">0 skills</span>
               </div>
               <ul id="pkg-modal-unmatched-list" class="space-y-1.5 text-slate-300 text-xs"></ul>
             </div>
 
-            <!-- 3. Metric Prompts -->
+            <!-- 3. Quantified Metric Prompts -->
             <div id="pkg-modal-metrics-box" class="space-y-2 pt-3 border-t border-[#242830]">
-              <div class="text-xs font-bold text-emerald-400 uppercase tracking-wider">Quantified Metric Prompts</div>
-              <p class="text-[11px] text-[#9AA0A6]">Supplying measurable numbers makes resume bullets stand out to hiring managers:</p>
+              <div class="text-xs font-bold text-emerald-400 uppercase tracking-wider">Add Measurable Numbers (Optional)</div>
               <ul id="pkg-modal-metrics-list" class="space-y-1.5 text-slate-300 text-xs pt-1"></ul>
             </div>
           </div>
 
-          <!-- Structured Before/After Diff Card -->
+          <!-- Resume Updates (Approve or Deny) -->
           <div class="p-4 rounded-lg bg-[#111317] border border-[#2B3036] space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-[#E8E6E1] uppercase tracking-wider flex items-center gap-1.5">
-                <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                </svg>
-                Structured Before / After Transformation Diff
-              </span>
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <span class="text-xs font-bold text-[#E8E6E1] uppercase tracking-wider">Resume Updates</span>
               <span id="pkg-modal-diff-metrics-pill" class="text-[11px] text-[#9AA0A6] font-mono">
-                0 reordered • 0 reformulated
+                0 reordered • 0 updated
               </span>
             </div>
 
             <div id="pkg-modal-diff-summary-box" class="p-3 rounded bg-[#1C2026] border border-[#2B3036] space-y-2 text-xs">
-              <div class="font-bold text-[#E8E6E1] flex items-center gap-1">
-                <span>Professional Summary Transformation:</span>
-              </div>
+              <div class="font-bold text-[#E8E6E1]">Summary Update</div>
               <div class="space-y-1.5 text-slate-300">
                 <div class="p-2 rounded bg-[#14161A] border border-red-500/20 text-red-200">
-                  <span class="text-[10px] uppercase font-bold text-red-400 block mb-0.5">Master Profile (Before):</span>
+                  <span class="text-[10px] uppercase font-bold text-red-400 block mb-0.5">Original:</span>
                   <span id="pkg-modal-diff-summary-before" class="text-slate-300"></span>
                 </div>
                 <div class="p-2 rounded bg-[#14161A] border border-emerald-500/20 text-emerald-200">
-                  <span class="text-[10px] uppercase font-bold text-emerald-400 block mb-0.5">Tailored Resume (After):</span>
+                  <span class="text-[10px] uppercase font-bold text-emerald-400 block mb-0.5">Updated:</span>
                   <span id="pkg-modal-diff-summary-after" class="text-slate-300"></span>
                 </div>
               </div>
             </div>
 
-            <!-- Experience Bullets Reordering & Reformulation -->
-            <div id="pkg-modal-diff-roles-container" class="space-y-3 pt-2"></div>
+            <div id="pkg-modal-diff-roles-container" class="space-y-3 pt-1"></div>
           </div>
 
-          <!-- Adversarial Hiring Manager Reviewer Card -->
-          <div class="p-4 rounded-lg bg-[#111317] border border-[#2B3036] space-y-3">
-            <div class="flex items-center justify-between flex-wrap gap-2">
-              <span class="text-xs font-bold text-[#E8E6E1] uppercase tracking-wider flex items-center gap-1.5">
-                <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                </svg>
-                Hiring Manager Reviewer Audit
-              </span>
-              <span id="pkg-modal-reviewer-score-pill" class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-[#1C2026] text-emerald-400 border border-emerald-500/30">
-                Readiness: 0 / 100
-              </span>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <div class="p-2.5 rounded bg-[#1C2026] border border-[#2B3036] text-center">
-                <div class="text-[10px] text-[#9AA0A6] uppercase font-medium">Interview Backtrack</div>
-                <div id="pkg-modal-check-backtrack" class="text-xs font-bold text-emerald-400 mt-0.5">PASS</div>
-              </div>
-              <div class="p-2.5 rounded bg-[#1C2026] border border-[#2B3036] text-center">
-                <div class="text-[10px] text-[#9AA0A6] uppercase font-medium">Factual Grounding</div>
-                <div id="pkg-modal-check-grounding" class="text-xs font-bold text-emerald-400 mt-0.5">PASS</div>
-              </div>
-              <div class="p-2.5 rounded bg-[#1C2026] border border-[#2B3036] text-center">
-                <div class="text-[10px] text-[#9AA0A6] uppercase font-medium">Voice DNA &amp; Clichés</div>
-                <div id="pkg-modal-check-voicedna" class="text-xs font-bold text-emerald-400 mt-0.5">PASS</div>
-              </div>
-            </div>
-
-            <div id="pkg-modal-reviewer-tips-box" class="space-y-1.5 pt-1">
-              <div class="text-[11px] font-bold text-sky-400 uppercase tracking-wider">Interview Defense Guidance:</div>
-              <ul id="pkg-modal-reviewer-tips-list" class="space-y-1 text-xs text-slate-300 list-disc list-inside"></ul>
-            </div>
-          </div>
-
-          <!-- Hidden backward-compatibility elements for ATS panel -->
+          <!-- Hidden backward-compatibility shims -->
+          <div id="pkg-tab-panel-match" class="hidden"></div>
+          <div id="pkg-modal-boost-banner" class="hidden"></div>
+          <div id="pkg-modal-fit-note-box" class="hidden"><span id="pkg-modal-fit-note-text"></span></div>
+          <div id="pkg-modal-strengths-box" class="hidden"><ul id="pkg-modal-strengths-list"></ul></div>
+          <div id="pkg-modal-competencies-box" class="hidden"><div id="pkg-modal-competencies-cloud"></div></div>
           <div id="pkg-tab-panel-ats" class="hidden">
             <span id="pkg-modal-ats-ceiling-badge" class="hidden"></span>
             <div id="pkg-modal-ats-meters" class="hidden"></div>
@@ -3431,7 +3325,6 @@
             <div id="pkg-modal-ats-adjacent-cloud" class="hidden"></div>
             <div id="pkg-modal-ats-missing-cloud" class="hidden"></div>
           </div>
-          <!-- Hidden backward-compatibility shims for separate boost & insights panels -->
           <div id="pkg-tab-panel-boost" class="hidden"></div>
           <div id="pkg-tab-panel-insights" class="hidden"></div>
         </div>

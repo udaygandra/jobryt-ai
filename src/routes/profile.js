@@ -9,6 +9,7 @@ const path = require('path');
 const fs = require('fs');
 const { getDataDir, readJsonFile } = require('../../scripts/core/common-utils');
 const { atomizeExperienceBullets } = require('../../scripts/engine/resume-to-profile');
+const { resolveLocaleConfig, detectMissingProfileInputs } = require('../../scripts/core/locale-config');
 
 const dataDir = getDataDir();
 const profilesDir = path.join(dataDir, 'profiles');
@@ -50,6 +51,11 @@ function getMasterProfile() {
         exp.bullets = atomizeExperienceBullets(exp.bullets);
       }
     });
+  }
+
+  if (profileData) {
+    const localeCfg = resolveLocaleConfig({}, profileData);
+    profileData.missing_inputs = detectMissingProfileInputs(profileData, localeCfg);
   }
 
   return profileData;

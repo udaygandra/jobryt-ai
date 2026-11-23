@@ -170,6 +170,11 @@ app.use('/api/recruiters', recruitersRoutes.router);
 app.use('/api/export', exportRoutes.router);
 app.use('/api/resume', exportRoutes.router);
 
+// 4.5. Explicit JSON 404 for unmatched /api/* routes (never fall through to SPA HTML)
+app.use('/api', (req, res) => {
+  res.status(404).json({ success: false, error: `API endpoint not found: ${req.method} ${req.originalUrl}` });
+});
+
 // 5. SPA Fallback
 app.use((req, res) => {
   res.sendFile(path.join(rootDir, 'public', 'index.html'));

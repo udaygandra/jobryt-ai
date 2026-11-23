@@ -851,4 +851,42 @@ router.post('/llm-key', async (req, res) => {
 });
 
 
+// GET /api/settings/models — Returns live daily Top-10 model waterfall
+router.get('/models', (req, res) => {
+  try {
+    const { getActiveWaterfall } = require('../../scripts/engine/gemini-models');
+    const { readLiveModelsCache } = require('../../scripts/engine/model-discovery');
+    const cache = readLiveModelsCache();
+    const models = getActiveWaterfall();
+    res.json({
+      success: true,
+      source: cache?.source || 'seed',
+      updatedAt: cache?.updatedAt || null,
+      expiresAt: cache?.expiresAt || null,
+      models
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/settings/models/refresh — Forces live discovery of Top-10 models from Google AI Studio
+router.post('/models/refresh', async (req, res) => {
+  try {
+    const { GEMINI_WATERFALL } = require('../../scripts/engine/gemini-models');
+    const { refreshDailyTop10 } = require('../../scripts/engine/model-discovery');
+    const pool = settingsHelper.getGeminiKeysPool ? settingsHelper.getGeminiKeysPool() : [];
+    const activeKeyObj = pool.find(k => k && k.is_active !== false && k.key);
+    const apiKey = req.body?.apiKey || activeKeyObj?.key || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
+    const result = await refreshDailyTop10({
+      apiKey,
+      forceRefresh: true,
+      seedModels: GEMINI_WATERFALL
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 module.exports = { router };

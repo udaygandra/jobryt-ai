@@ -1023,9 +1023,21 @@ function extractResumeLocallyFromText(rawText) {
         curEdu.degree = curEdu.institution;
         curEdu.institution = '';
       }
+      let deg = curEdu.degree
+        .replace(/([A-Za-z])(\([A-Za-z.\s]{2,20}\))/g, '$1 $2')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+      let inst = curEdu.institution.replace(/\.\s*$/, '').trim();
+      if (!inst && deg) {
+        const splitMatch = deg.match(/^((?:Bachelor|Master|Doctor|Ph\.?D|B\.?S\.?|M\.?S\.?|B\.?Tech|M\.?Tech|B\.?E\.?|M\.?E\.?|B\.?A\.?|M\.?A\.?|B\.?B\.?A|M\.?B\.?A|B\.?Sc|M\.?Sc|B\.?Com|LL\.?B\.?|LL\.?M\.?|Associate|Diploma|Post-Secondary)[^,\n]*?(?:\([A-Za-z.\s]{2,15}\))?(?:\s+in\s+[A-Za-z\s&]+?)?)\s+(?=(?:[A-Z][A-Za-z&.'\s-]*?\s+)?\b(?:University|Institute|College|School|Polytechnic|Academy|Universität|Université|Universidad|Universidade|Hochschule|Conservatory|Seminary|Faculty)\b)(.+)$/i);
+        if (splitMatch) {
+          deg = splitMatch[1].replace(/[,—–\-\s]+$/, '').trim();
+          inst = splitMatch[2].replace(/\.\s*$/, '').trim();
+        }
+      }
       educationList.push({
-        degree: curEdu.degree.trim(),
-        institution: curEdu.institution.trim(),
+        degree: deg,
+        institution: inst,
         dates: curEdu.dates.trim(),
         year: curEdu.dates.trim()
       });

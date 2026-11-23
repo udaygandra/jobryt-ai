@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-11-21T22:39:40.410Z",
+  "generated_at": "2026-11-22T04:45:13.647Z",
   "phase": 100,
   "node_count": 47,
-  "edge_count": 117,
+  "edge_count": 120,
   "zero_orphan_modules": true,
   "nodes": [
     {
@@ -603,6 +603,11 @@
       "type": "imports"
     },
     {
+      "source": "scripts/engine/keyword-coverage.js",
+      "target": "scripts/engine/jd-analyzer.js",
+      "type": "imports"
+    },
+    {
       "source": "scripts/engine/llm-provider.js",
       "target": "scripts/engine/llm-provider.js",
       "type": "imports"
@@ -698,6 +703,11 @@
       "type": "imports"
     },
     {
+      "source": "scripts/engine/render-resume-pdf.js",
+      "target": "scripts/engine/render-resume-docx.js",
+      "type": "imports"
+    },
+    {
       "source": "scripts/engine/requirement-extractor.js",
       "target": "scripts/engine/term-matcher.js",
       "type": "imports"
@@ -780,6 +790,11 @@
     {
       "source": "scripts/engine/tailor-drafter.js",
       "target": "scripts/engine/requirement-extractor.js",
+      "type": "imports"
+    },
+    {
+      "source": "scripts/engine/tailor-drafter.js",
+      "target": "scripts/engine/jd-analyzer.js",
       "type": "imports"
     },
     {

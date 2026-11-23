@@ -23,6 +23,42 @@ const {
   AlignmentType,
   BorderStyle
 } = require('docx');
+const {
+  resolveLocaleConfig,
+  filterPersonalDetails,
+  formatWorkAuthorization
+} = require('../core/locale-config');
+
+/**
+ * Universal international education entry normalizer:
+ * 1. Inserts clean space before parenthetical degree abbreviations ("Bachelor of Technology(B.Tech)" -> "Bachelor of Technology (B.Tech)").
+ * 2. Splits concatenated degree + institution strings when institution is empty so only the degree/discipline is bolded.
+ */
+function normalizeEducationEntry(edu = {}) {
+  let degree = String(edu.degree || edu.credential || 'Degree')
+    .replace(/([A-Za-z])(\([A-Za-z.\s]{2,20}\))/g, '$1 $2')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  let institution = String(edu.institution || edu.school || edu.university || '').trim();
+  const field = String(edu.field || edu.major || edu.discipline || '').trim();
+  const dates = String(edu.dates || edu.date_range || edu.year || '').trim();
+  const gpa = String(edu.gpa || edu.honors || '').trim();
+
+  if (!institution && degree) {
+    // Detect where a degree title ends and an institution name begins
+    const splitMatch = degree.match(/^((?:Bachelor|Master|Doctor|Ph\.?D|B\.?S\.?|M\.?S\.?|B\.?Tech|M\.?Tech|B\.?E\.?|M\.?E\.?|B\.?A\.?|M\.?A\.?|B\.?B\.?A|M\.?B\.?A|B\.?Sc|M\.?Sc|B\.?Com|LL\.?B\.?|LL\.?M\.?|Associate|Diploma|Post-Secondary)[^,\n]*?(?:\([A-Za-z.\s]{2,15}\))?(?:\s+in\s+[A-Za-z\s&]+?)?)\s+(?=(?:[A-Z][A-Za-z&.'\s-]*?\s+)?\b(?:University|Institute|College|School|Polytechnic|Academy|Universität|Université|Universidad|Universidade|Hochschule|Conservatory|Seminary|Faculty)\b)(.+)$/i);
+    if (splitMatch) {
+      degree = splitMatch[1].replace(/[,—–\-\s]+$/, '').trim();
+      institution = splitMatch[2].replace(/\.\s*$/, '').trim();
+    }
+  }
+
+  if (field && !degree.toLowerCase().includes(field.toLowerCase())) {
+    degree = `${degree} in ${field}`;
+  }
+
+  return { degree, institution, dates, gpa };
+}
 
 /**
  * Creates a clean section heading for ATS parsers.
@@ -70,11 +106,16 @@ async function renderResumeDocx({
   categorizedSkills,
   tailoredExperience,
   outputPath,
-  pageFormat = 'LETTER'
+  pageFormat,
+  localeConfig,
+  jdMetadata = {}
 }) {
   if (!profile) throw new Error('Profile is required for DOCX resume rendering');
   if (!outputPath) throw new Error('outputPath is required');
 
+  const locale = localeConfig || resolveLocaleConfig(jdMetadata, profile, { pageFormat });
+  const resolvedPageFormat = String(pageFormat || locale.pageSize || 'LETTER').toUpperCase() === 'A4' ? 'A4' : 'LETTER';
+  const sectionNames = locale.sectionNames || {};
   const children = [];
 
   // 1. Candidate Name (Header)
@@ -94,13 +135,21 @@ async function renderResumeDocx({
     })
   );
 
-  // 2. Contact Information Line
+  // 2. Contact Information Line (work auth & personal details strictly gated by locale config)
   const contactParts = [];
   if (profile.contact) {
     if (profile.contact.location) contactParts.push(profile.contact.location);
     if (profile.contact.phone) contactParts.push(profile.contact.phone);
     if (profile.contact.email) contactParts.push(profile.contact.email);
     if (profile.contact.linkedin) contactParts.push(profile.contact.linkedin);
+  }
+  const workAuth = formatWorkAuthorization(profile, locale, jdMetadata);
+  if (workAuth && !contactParts.some(p => p.toLowerCase().includes(workAuth.toLowerCase()))) {
+    contactParts.push(workAuth);
+  }
+  const allowedPersonal = filterPersonalDetails(profile, locale);
+  for (const [k, v] of Object.entries(allowedPersonal)) {
+    if (k !== 'photo' && v) contactParts.push(`${k}: ${v}`);
   }
   if (contactParts.length === 0 && profile.email) contactParts.push(profile.email);
 
@@ -141,7 +190,7 @@ async function renderResumeDocx({
 
   // 4. Professional Summary
   if (tailoredSummary && tailoredSummary.trim()) {
-    children.push(createSectionHeading('Professional Summary'));
+    children.push(createSectionHeading(sectionNames.summary || 'Professional Summary'));
     children.push(
       new Paragraph({
         spacing: { after: 120, line: 260 },
@@ -163,7 +212,7 @@ async function renderResumeDocx({
     : (Array.isArray(profile.skills_categorized) ? profile.skills_categorized : []);
 
   if (skillsToRender.length > 0) {
-    children.push(createSectionHeading('Core Competencies'));
+    children.push(createSectionHeading(sectionNames.skills || 'Core Competencies'));
     for (const cat of skillsToRender) {
       const catName = cat.category || 'Technical Skills';
       const skillsList = (cat.skills || []).map(s => typeof s === 'string' ? s : (s.name || s)).join(', ');
@@ -198,7 +247,7 @@ async function renderResumeDocx({
     : (Array.isArray(profile.experience) ? profile.experience : []);
 
   if (expToRender.length > 0) {
-    children.push(createSectionHeading('Professional Experience'));
+    children.push(createSectionHeading(sectionNames.experience || 'Work Experience'));
 
     for (const exp of expToRender) {
       const roleTitle = exp.title || 'Role';
@@ -265,12 +314,9 @@ async function renderResumeDocx({
 
   // 7. Education
   if (Array.isArray(profile.education) && profile.education.length > 0) {
-    children.push(createSectionHeading('Education'));
-    for (const edu of profile.education) {
-      const degree = edu.degree || edu.credential || 'Degree';
-      const institution = edu.institution || edu.school || edu.university || '';
-      const dates = edu.dates || edu.date_range || edu.year || '';
-      const gpa = edu.gpa || edu.honors || '';
+    children.push(createSectionHeading(sectionNames.education || 'Education'));
+    for (const rawEdu of profile.education) {
+      const { degree, institution, dates, gpa } = normalizeEducationEntry(rawEdu);
 
       children.push(
         new Paragraph({
@@ -309,7 +355,7 @@ async function renderResumeDocx({
 
   // 8. Certifications
   if (Array.isArray(profile.certifications) && profile.certifications.length > 0) {
-    children.push(createSectionHeading('Certifications & Credentials'));
+    children.push(createSectionHeading(sectionNames.certifications || 'Certifications & Credentials'));
     for (const cert of profile.certifications) {
       const certName = typeof cert === 'string' ? cert : (cert.name || cert.title || '');
       if (!certName) continue;
@@ -333,7 +379,7 @@ async function renderResumeDocx({
   }
 
   // Build and write Document
-  const isA4 = String(pageFormat || 'LETTER').toUpperCase() === 'A4';
+  const isA4 = resolvedPageFormat === 'A4';
   const doc = new Document({
     sections: [
       {
@@ -360,25 +406,7 @@ async function renderResumeDocx({
   return outputPath;
 }
 
-/**
- * Generates a Word (.docx) resume and returns its binary Buffer.
- */
-async function generateResumeDocx(profile, targetJob = {}) {
-  const tempPath = path.join(os.tmpdir(), `temp_resume_${Date.now()}_${Math.random().toString(36).substring(7)}.docx`);
-  await renderResumeDocx({
-    profile,
-    targetJob,
-    categorizedSkills: profile.categorizedSkills || profile.skills_categorized,
-    tailoredSummary: profile.summary || profile.tailoredSummary,
-    tailoredExperience: profile.experience || profile.tailoredExperience,
-    outputPath: tempPath
-  });
-  const buffer = fs.readFileSync(tempPath);
-  try { fs.unlinkSync(tempPath); } catch (_) { }
-  return buffer;
-}
-
 module.exports = {
   renderResumeDocx,
-  generateResumeDocx
+  normalizeEducationEntry
 };

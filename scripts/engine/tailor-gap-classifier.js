@@ -14,6 +14,8 @@
 'use strict';
 
 const { canonicalizeCompetencyString } = require('./requirement-extractor');
+const { isLegitimateCompetency } = require('./term-matcher');
+const { matchConceptToProfileEvidence } = require('../core/taxonomy-resolver');
 
 /**
  * Escapes regex special characters.
@@ -25,12 +27,50 @@ function escapeRegex(str) {
 /**
  * Normalizes a competency string for canonical token comparison.
  */
+const SOFT_SKILL_RE = /\b(?:communication|teamwork|collaboration|collaborative|leadership|interpersonal|problem[- ]solving|time management|attention to detail|adaptability|self[- ]starter|work ethic|fast[- ]paced|organizational skills|people skills|stakeholder management)\b/i;
+const HARD_GATE_LICENSE_RE = /\b(?:licen[cs]e|licensure|certif|ticket|permit|clearance|registration|rn\b|lpn\b|cpa\b|cfa\b|pmp\b|cdl\b|forklift|osha|whmis|red seal|p\.?eng)\b/i;
+
+function classifyGapTerm(term = '') {
+  const clean = String(term || '').trim();
+  if (!clean) return { type: 'soft', isHardGateLicense: false };
+  if (SOFT_SKILL_RE.test(clean)) return { type: 'soft', isHardGateLicense: false };
+  return { type: 'hard', isHardGateLicense: HARD_GATE_LICENSE_RE.test(clean) };
+}
+
 function normalizeSkillToken(str) {
   return String(str || '')
     .toLowerCase()
-    .replace(/[._/\\-]+/g, ' ')
+    .replace(/[()[\]{}.,;_/\\-]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/**
+ * Unfolds grouped master profile skill entries like "US GAAP (ASC 606, SOX)" or
+ * "Ventilator Management, Triage" into individual normalized candidate tokens.
+ */
+function expandCandidateSkillTokens(rawSkill) {
+  const s = String(rawSkill || '').trim();
+  if (!s) return [];
+  const results = new Set([normalizeSkillToken(s)]);
+  const parenMatch = s.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+  const splitList = (str) => str.replace(/\b([A-Za-z0-9]{1,4})\/([A-Za-z0-9]{1,4})\b/g, '$1__SLASH__$2')
+    .split(/[,;/|]+/)
+    .map(p => p.replace(/__SLASH__/g, '/'));
+  if (parenMatch) {
+    const head = normalizeSkillToken(parenMatch[1]);
+    if (head) results.add(head);
+    for (const part of splitList(parenMatch[2])) {
+      const p = normalizeSkillToken(part);
+      if (p) results.add(p);
+    }
+  } else if (/[,;/|]/.test(s)) {
+    for (const part of splitList(s)) {
+      const p = normalizeSkillToken(part);
+      if (p) results.add(p);
+    }
+  }
+  return [...results].filter(Boolean);
 }
 
 /**
@@ -146,7 +186,11 @@ function classifyCompetencyGaps(arg1, arg2, options = {}) {
 
   const existing = [];
   const supportedByResume = [];
+  const partial = [];
   const gap = [];
+  const seenNormTerms = new Set();
+  const taxonomyName = options.taxonomy || 'NOC';
+  const confirmedList = extraConfirmed;
 
   for (const rawReq of requirements) {
     if (!rawReq || typeof rawReq !== 'string') continue;
@@ -160,14 +204,17 @@ function classifyCompetencyGaps(arg1, arg2, options = {}) {
     for (const term of nominalTerms) {
       const cleanTerm = term.trim();
       if (!cleanTerm || cleanTerm.length < 2) continue;
+      if (!isLegitimateCompetency(cleanTerm, options, profile)) continue;
 
       const normTerm = normalizeSkillToken(cleanTerm);
+      if (seenNormTerms.has(normTerm)) continue;
+      seenNormTerms.add(normTerm);
 
       // Check Bucket 1: Direct Existing Skill (or Application-Scoped Confirmed Skill)
       let isExisting = false;
       for (const candSkill of candidateDirectSkills) {
-        const normCand = normalizeSkillToken(candSkill);
-        if (satisfiesSkillSubsumption(normTerm, normCand)) {
+        const expandedCandTokens = expandCandidateSkillTokens(candSkill);
+        if (expandedCandTokens.some(normCand => satisfiesSkillSubsumption(normTerm, normCand))) {
           isExisting = true;
           break;
         }
@@ -178,7 +225,7 @@ function classifyCompetencyGaps(arg1, arg2, options = {}) {
         continue;
       }
 
-      // Check Bucket 2: Supported By Resume Experience / Certifications
+      // Check Bucket 2: Supported By Resume Experience / Certifications (literal OR concept-level taxonomy match)
       const cleanEsc = escapeRegex(cleanTerm);
       const cleanRegex = new RegExp(`(?:^|[^a-zA-Z0-9])${cleanEsc}(?:$|[^a-zA-Z0-9])`, 'i');
       const normEsc = escapeRegex(normTerm);
@@ -195,25 +242,79 @@ function classifyCompetencyGaps(arg1, arg2, options = {}) {
         continue;
       }
 
-      // Check Bucket 3: True Gap
+      // Concept-level taxonomy match (NOC / O*NET / ESCO + partial match support)
+      const conceptMatch = matchConceptToProfileEvidence(cleanTerm, profile, {
+        taxonomy: taxonomyName,
+        confirmedSkills: confirmedList,
+        llmConceptMatches: options.llmConceptMatches
+      });
+
+      if (conceptMatch.status === 'matched') {
+        if (!existing.includes(cleanTerm) && !supportedByResume.includes(cleanTerm)) {
+          supportedByResume.push(cleanTerm);
+        }
+        continue;
+      }
+
+      if (conceptMatch.status === 'partial') {
+        if (!partial.some(p => p.term === cleanTerm)) {
+          partial.push({ term: cleanTerm, conceptId: conceptMatch.conceptId, evidencedBy: conceptMatch.evidencedBy });
+        }
+        continue;
+      }
+
+      // Check Bucket 3: Hard vs Soft classification (soft skills are evidenced/excluded, never counted as gaps)
+      const gapMeta = classifyGapTerm(cleanTerm);
+      if (gapMeta.type === 'soft') {
+        if (!supportedByResume.includes(cleanTerm) && !existing.includes(cleanTerm)) {
+          supportedByResume.push(cleanTerm);
+        }
+        continue;
+      }
+
       if (!gap.includes(cleanTerm) && !existing.includes(cleanTerm) && !supportedByResume.includes(cleanTerm)) {
         gap.push(cleanTerm);
       }
     }
   }
 
-  const total = existing.length + supportedByResume.length + gap.length;
-  const coveragePct = total > 0 ? Math.round(((existing.length + supportedByResume.length) / total) * 100) : 100;
+  // Maximal-span suppression: never emit a half-word if its parent compound or slash-joined competency exists
+  const allMultiWord = [...existing, ...supportedByResume, ...gap]
+    .filter(t => t.includes(' ') || t.includes('/'))
+    .map(t => t.toLowerCase().split(/[\s/]+/));
+  const suppressHalfWords = (arr) => arr.filter(t => {
+    if (t.includes(' ') || t.includes('/')) return true;
+    const tl = t.toLowerCase();
+    return !allMultiWord.some(words => words.includes(tl));
+  });
+  const cleanSupported = suppressHalfWords(supportedByResume);
+  const cleanGap = suppressHalfWords(gap);
+
+  const hardGateLicenses = cleanGap.filter(g => classifyGapTerm(g).isHardGateLicense);
+  const gapBridgingLines = cleanGap.slice(0, 3).map(g =>
+    classifyGapTerm(g).isHardGateLicense
+      ? `Note regarding ${g}: I do not currently list this credential on my resume and would welcome discussing formal certification/licensing requirements.`
+      : `Regarding ${g}: while not listed as a primary tool in my prior roles, my verified experience provides a strong foundation to ramp up quickly.`
+  );
+
+  const total = existing.length + cleanSupported.length + partial.length + cleanGap.length;
+  const coveragePct = total > 0 ? Math.round(((existing.length + cleanSupported.length + partial.length * 0.5) / total) * 100) : 100;
 
   return {
     existing,
-    supportedByResume,
-    gap,
+    supportedByResume: cleanSupported,
+    partial,
+    gap: cleanGap,
+    hardGaps: cleanGap,
+    hardGateLicenses,
+    gapBridgingLines,
     stats: {
       total,
       existingCount: existing.length,
-      supportedCount: supportedByResume.length,
-      gapCount: gap.length,
+      supportedCount: cleanSupported.length,
+      partialCount: partial.length,
+      gapCount: cleanGap.length,
+      hardGateCount: hardGateLicenses.length,
       coveragePct
     }
   };
@@ -221,6 +322,7 @@ function classifyCompetencyGaps(arg1, arg2, options = {}) {
 
 module.exports = {
   classifyCompetencyGaps,
+  classifyGapTerm,
   satisfiesSkillSubsumption,
   normalizeSkillToken
 };

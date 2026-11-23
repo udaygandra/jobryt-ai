@@ -93,9 +93,10 @@ async function run() {
     assert.strictEqual(finalApp.tailoredExperience[0].title, 'Data Analyst II — Power Trading & Market Analytics');
     assert.strictEqual(finalApp.tailoredExperience[1].title, 'Data Analyst — Healthcare Data Analytics');
 
-    // Clean possessive ("Inizio Partners'" not "Inizio Partners's")
-    assert.ok(finalApp.tailoredSummary.includes("Inizio Partners'"), `Expected "Inizio Partners'", got: ${finalApp.tailoredSummary}`);
-    assert.ok(!finalApp.tailoredSummary.includes("Partners's"), 'Must not contain Partners\'s');
+    // Clean possessive ("Inizio Partners'" not "Inizio Partners's") in cover letter, and employer name excluded from resume summary
+    assert.ok(finalApp.coverLetter.includes("Inizio Partners'"), `Expected "Inizio Partners'" in cover letter, got: ${finalApp.coverLetter}`);
+    assert.ok(!finalApp.coverLetter.includes("Partners's"), 'Must not contain Partners\'s');
+    assert.ok(!finalApp.tailoredSummary.includes('Inizio Partners'), 'Resume summary must NOT name target employer');
 
     // 100% of verified skills preserved
     const allFinalSkills = finalApp.categorizedSkills.flatMap(c => c.skills);

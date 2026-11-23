@@ -4,12 +4,32 @@
 
 ## Current Position
 - **Milestone**: v1.2-Polish-and-Optimization
-- **Phase**: Phase 100: Universal Global Market Readiness, Sub-Second Tailoring & Comprehensive Dead-Code Purge
+- **Phase**: Phase 117: Dossier-Inspired Typed Requirement Extraction, Bullet-to-Requirement Traceability & Deterministic Tailoring Summary
 - **Status**: ✅ Complete
-- **Plan File**: [.planning/phases/100/100-PLAN.md](.planning/phases/100/100-PLAN.md)
-- **Summary File**: [.planning/phases/100/100-SUMMARY.md](.planning/phases/100/100-SUMMARY.md)
+- **Research File**: [.planning/phases/117/117-RESEARCH.md](.planning/phases/117/117-RESEARCH.md)
+- **Plan File**: [.planning/phases/117/117-PLAN.md](.planning/phases/117/117-PLAN.md)
+- **Summary File**: [.planning/phases/117/117-SUMMARY.md](.planning/phases/117/117-SUMMARY.md)
 
 ## Completed Plans & Phases
+- [x] **Phase 117: Dossier-Inspired Typed Requirement Extraction, Bullet-to-Requirement Traceability & Deterministic Tailoring Summary** (Milestone v1.2)
+- [x] **Phase 116: E2E Tailoring Quality — Zero False Skill Confirmations, Clean Summary Grammar & Imperative-Task Filtering** (Milestone v1.2)
+- [x] **Phase 115: LLM-Powered Exact Skill Extraction, Single-Source Gap Reconciliation & Qualification-Aligned Reformulation** (Milestone v1.2)
+- [x] **Phase 114: ATS-Grade Universal Skill & Gap Extraction (Zero Prose Fragments, Zero Non-Skills)** (Milestone v1.2)
+- [x] **Phase 113: Opt-In Reformulations, Zero Silent Bullet Deletion & Thorough Universal JD Gap Extraction** (Milestone v1.2)
+- [x] **Phase 112: Real Responsibility Reformulation Engine, Parallel Role/Cover-Letter LLM Calls, Claim-Subset Validation & Diff Honesty** (Milestone v1.2)
+- [x] **Phase 111: Fix Resume Download (`<!DOCTYPE` HTML Fallback & Artifact Build Reliability)** (Milestone v1.2)
+- [x] **Phase 110: Tailored Package Modal Simplification, Green/Red Reformulation Approval & Light/Dark Contrast Fix** (Milestone v1.2)
+- [x] **Phase 109: Career-Ops Risk-Map Reformulation, Per-Bullet Approve/Deny (✓/✕) & Deferred DOCX/PDF Rendering** (Milestone v1.2)
+- [x] **Phase 108: Live Daily Top-10 Model Discovery & Self-Healing Waterfall** (Milestone v1.2)
+- [x] **Phase 107: Job-Specific Universal Tailoring Differentiation, Fast LLM Routing & Multi-Skill Confirmation Fix** (Milestone v1.2)
+- [x] **Phase 106: Universal Tailored-Package State Persistence & Instant Application-Scoped Skill Confirmation** (Milestone v1.2)
+- [x] **Phase 106: Universal Tailored-Package State Persistence & Instant Application-Scoped Skill Confirmation** (Milestone v1.2)
+- [x] **Phase 105: Concept-Level Taxonomy Matching, Verb Policy, Bullet-Only Coverage, Context-First Ordering & Non-Resume Gates** (Milestone v1.2)
+- [x] **Phase 105: Concept-Level Taxonomy Matching, Verb Policy, Bullet-Only Coverage, Context-First Ordering & Non-Resume Gates** (Milestone v1.2)
+- [x] **Phase 104: Truthful, Job-Agnostic & Locale-Driven Tailoring Rewrite + Stale Code Purge** (Milestone v1.2)
+- [x] **Phase 103: Universal Scraped-JD Hygiene, Zero-Suffix Bullet Integrity, Post-Generation Lint Gate & Reconciled Telemetry** (Milestone v1.2)
+- [x] **Phase 102: Universal Role-Identity Truth Engine, Evidence-Traced Multi-Pillar Summary Synthesis & Multi-Industry In-Place Bullet Vocabulary Translation (Occupational head-noun verification locking Summary Sentence 1 to the candidate's verified profession title and bridging adjacent JD titles via specialty subtitles, evidence-traced 3-pillar semicolon summary synthesis mirroring JD sections with strict tool deduplication, JD-sector counterpart filtering eliminating cross-industry leaks and weaving shared Agile/Lean/ISO/SOX frameworks, two-sided evidence-gated in-place bullet vocabulary translation across all 8 global career families, and 100% pass across all regression suites)** (Milestone v1.2)
+- [x] **Phase 101: Universal Multi-Industry Evidence-Grounded Tailoring, Bipartite Responsibility Alignment, Category-Peer Bridging & Profile Fidelity (IDF-weighted bipartite JD-Responsibility-to-Bullet alignment promoting functional proof bullets across all professions, structural evidence-anchor lock preserving 100% of domain acronyms/comparative hooks/metrics with zero generic filler, syntactic exemplar & 16-industry category-peer functional bridging, authentic multi-domain summary synthesis with Voice DNA sentence-case guard, 3-tier skill category routing preventing cross-category leakage, global work-authorization header rendering in DOCX/PDF, international Degree — Institution normalization, and 100% pass across 8-country 8-industry verification matrix)** (Milestone v1.2)
 - [x] **Phase 100: Universal Global Market Readiness, Sub-Second Tailoring & Comprehensive Dead-Code Purge (Sub-second Gemini Flash-Lite/Preview routing bypassing stalled gemini-3.6-flash, universal top-bullet JD reformulation with 100% metric preservation across all professions, non-zero Keyword Match Coverage Telemetry combining requirements/key_matched_skills/gapAnalysis/profile-intersection/extractRoleRequirements, strict upward-only promotion diff `tBIdx < bestOrigIdx`, complete removal of hardcoded company/school/city/SQL hacks, purge of 27 unused files/dirs and dead wrapper functions, generation of `.planning/graphs/graph.json` & `GRAPH_REPORT.md`, and 100% pass across 6-country multi-industry verification suites)** (Milestone v1.2)
 - [x] **Phase 94: Job Card HTML Tag-Balancing & Modal Action Bar Responsive Flex Architecture (Resolved unclosed scraped HTML tag-swallowing via native DOMParser in opportunities.js, eliminated stray closing div in index.html to contain modal action footer inside .app-card, engineered responsive flexbox across web, tablet, and mobile devices, purged legacy cache to jobryt_cached_pending_html_v2, and passed 100% of test suites)** (Milestone v1.2)
 - [x] **Phase 93: Fix Run Scan Button Syntax Breakage, Enable Instant Real-Time Job Streaming & Calibrate LLM Scoring Rate Limits (Resolved fatal duplicate variable SyntaxError unblocking global button handlers, implemented instant progressive streaming deck dynamic hydration with animated scan banner, calibrated Gemini LLM scoring concurrency to 2 with 300ms inter-batch pacing to prevent HTTP 429 quota exhaustion, added automatic tab-switch to feed on scan trigger from any tab, and validated with 100% test pass rate across unit, pipeline, and browser automation)** (Milestone v1.2)

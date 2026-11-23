@@ -91,6 +91,8 @@ const GEMINI_WATERFALL = [
   }
 ];
 
+const { getActiveWaterfall: _getActiveWaterfall } = require('./model-discovery');
+
 // Dual-property normalizer ensuring both .modelId / .id and .contextWindow / .max_tokens are defined
 const NORMALIZED_WATERFALL = GEMINI_WATERFALL.map(m => ({
   ...m,
@@ -98,7 +100,12 @@ const NORMALIZED_WATERFALL = GEMINI_WATERFALL.map(m => ({
   max_tokens: m.contextWindow || 1048576
 }));
 
+function getActiveWaterfall() {
+  return _getActiveWaterfall(NORMALIZED_WATERFALL);
+}
+
 module.exports = {
   GEMINI_WATERFALL: NORMALIZED_WATERFALL,
-  RAW_GEMINI_WATERFALL: GEMINI_WATERFALL
+  RAW_GEMINI_WATERFALL: GEMINI_WATERFALL,
+  getActiveWaterfall
 };

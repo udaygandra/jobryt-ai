@@ -158,6 +158,12 @@ function getDb() {
   try { dbInstance.exec('ALTER TABLE applied_jobs ADD COLUMN tailored_resume_json TEXT;'); } catch (_) { }
   try { dbInstance.exec('ALTER TABLE applied_jobs ADD COLUMN pdf_base64 TEXT;'); } catch (_) { }
   try { dbInstance.exec('ALTER TABLE applied_jobs ADD COLUMN notes TEXT;'); } catch (_) { }
+  try { dbInstance.exec('ALTER TABLE applied_jobs ADD COLUMN raw_jd_text TEXT;'); } catch (_) { }
+  try { dbInstance.exec('ALTER TABLE applied_jobs ADD COLUMN segmented_sections_json TEXT;'); } catch (_) { }
+  try { dbInstance.exec('ALTER TABLE applied_jobs ADD COLUMN jd_vocabulary_json TEXT;'); } catch (_) { }
+  try { dbInstance.exec('ALTER TABLE pending_jobs ADD COLUMN raw_jd_text TEXT;'); } catch (_) { }
+  try { dbInstance.exec('ALTER TABLE pending_jobs ADD COLUMN segmented_sections_json TEXT;'); } catch (_) { }
+  try { dbInstance.exec('ALTER TABLE pending_jobs ADD COLUMN jd_vocabulary_json TEXT;'); } catch (_) { }
   try { dbInstance.exec('ALTER TABLE applied_jobs ADD COLUMN scanned_at TEXT;'); } catch (_) { }
   try { dbInstance.exec('ALTER TABLE applied_jobs ADD COLUMN payload_json TEXT;'); } catch (_) { }
 
@@ -905,6 +911,40 @@ function clearAllTrackingData() {
   }
 }
 
+function saveJdReplaySnapshot(jobId, rawText = null, segmentedSections = [], vocabulary = []) {
+  if (!jobId) return false;
+  try {
+    const db = getDb();
+    const secJson = JSON.stringify(Array.isArray(segmentedSections) ? segmentedSections : []);
+    const vocJson = JSON.stringify(Array.isArray(vocabulary) ? vocabulary : []);
+    db.prepare('UPDATE pending_jobs SET raw_jd_text = COALESCE(?, raw_jd_text), segmented_sections_json = ?, jd_vocabulary_json = ? WHERE job_id = ? OR id = ?')
+      .run(rawText, secJson, vocJson, String(jobId), String(jobId));
+    db.prepare('UPDATE applied_jobs SET raw_jd_text = COALESCE(?, raw_jd_text), segmented_sections_json = ?, jd_vocabulary_json = ? WHERE job_id = ? OR id = ?')
+      .run(rawText, secJson, vocJson, String(jobId), String(jobId));
+    return true;
+  } catch (err) {
+    console.error('saveJdReplaySnapshot error:', err.message);
+    return false;
+  }
+}
+
+function getJdReplaySnapshot(jobId) {
+  if (!jobId) return null;
+  try {
+    const db = getDb();
+    const row = db.prepare('SELECT raw_jd_text, segmented_sections_json, jd_vocabulary_json FROM applied_jobs WHERE job_id = ? OR id = ? LIMIT 1').get(String(jobId), String(jobId))
+      || db.prepare('SELECT raw_jd_text, segmented_sections_json, jd_vocabulary_json FROM pending_jobs WHERE job_id = ? OR id = ? LIMIT 1').get(String(jobId), String(jobId));
+    if (!row) return null;
+    return {
+      raw_jd_text: row.raw_jd_text || null,
+      segmented_sections: row.segmented_sections_json ? JSON.parse(row.segmented_sections_json) : [],
+      jd_vocabulary: row.jd_vocabulary_json ? JSON.parse(row.jd_vocabulary_json) : []
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
 module.exports = {
   getDb,
   getDbPath,
@@ -935,7 +975,9 @@ module.exports = {
   clearSeenJobs,
   clearRejectedJobs,
   clearPipelineData,
-  clearAllTrackingData
+  clearAllTrackingData,
+  saveJdReplaySnapshot,
+  getJdReplaySnapshot
 };
 
 

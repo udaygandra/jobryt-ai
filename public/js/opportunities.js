@@ -854,7 +854,7 @@ function filterOpportunities(syncBoards = true) {
   const totalItems = filtered.length;
   const pageSize = window.oppPageSize === 'all' ? totalItems || 1 : (Number(window.oppPageSize) || 10);
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-  
+
   if (window.oppCurrentPage > totalPages) {
     window.oppCurrentPage = totalPages;
   }
@@ -1033,7 +1033,7 @@ async function checkScanStatus() {
     // refresh the job card deck dynamically without flashing skeletons.
     const currentQualified = (data.stats && typeof data.stats.qualifiedCount === 'number') ? data.stats.qualifiedCount : 0;
     const renderedCount = (window.allLoadedPendingJobs && window.allLoadedPendingJobs.length) || 0;
-    
+
     // Update live scan banner qualified counter
     const bannerQualCount = document.getElementById('opp-scan-banner-qualified-count');
     if (bannerQualCount) {
@@ -1694,11 +1694,10 @@ function extractCleanSkillString(item, targetRole = '') {
   return str;
 }
 
-window.switchPackageTab = function(tabName) {
-  if (tabName === 'fit') tabName = 'overview';
-  if (tabName === 'boost' || tabName === 'ats' || tabName === 'insights') tabName = 'match';
+window.switchPackageTab = function (tabName) {
+  if (tabName !== 'letter') tabName = 'overview';
 
-  const tabs = ['overview', 'match', 'letter'];
+  const tabs = ['overview', 'letter'];
   tabs.forEach(t => {
     const btn = document.getElementById(`pkg-tab-btn-${t}`);
     const panel = document.getElementById(`pkg-tab-panel-${t}`);
@@ -1715,49 +1714,174 @@ window.switchPackageTab = function(tabName) {
       }
     }
   });
+};
 
-  // Backward compatibility for legacy elements if present
-  const oldFitBtn = document.getElementById('pkg-tab-btn-fit');
-  const oldFitPanel = document.getElementById('pkg-tab-panel-fit');
-  if (oldFitBtn && oldFitPanel) {
-    if (tabName === 'overview') {
-      oldFitPanel.classList.remove('hidden');
-      oldFitBtn.className = 'flex-1 py-1.5 px-3 rounded text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-[#D9A441] text-[#14161A] shadow-xs cursor-pointer';
-    } else if (tabName === 'letter') {
-      oldFitPanel.classList.add('hidden');
-      oldFitBtn.className = 'flex-1 py-1.5 px-3 rounded text-xs font-medium flex items-center justify-center gap-1.5 transition-all text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer';
+window.ensureModalArtifactsBuilt = async function () {
+  if (!currentModalJob) return null;
+  const targetId = currentModalJob.id || currentModalJob.jobId;
+  if (!targetId) return currentModalJob;
+  if (currentModalJob.artifactsGenerated && currentModalJob.docx_filename && currentModalJob.pdf_filename && !window._reformulationApprovalDirty) {
+    return currentModalJob;
+  }
+  const res = await fetch('/api/jobs/build-artifacts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      jobId: targetId,
+      approvedReformulations: window.currentApprovedReformulations || {},
+      approvedDeletions: window.currentApprovedDeletions || {},
+      commit: Boolean(currentModalOpts?.committed),
+      job: currentModalJob
+    })
+  });
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error(`Unexpected non-JSON response (HTTP ${res.status}). Please refresh or restart the server.`);
+  }
+  const data = await res.json();
+  if (!res.ok || !data || !data.success) {
+    throw new Error((data && data.error) || `Failed to build resume artifacts (HTTP ${res.status})`);
+  }
+  if (data.appliedJob) {
+    currentModalJob = { ...currentModalJob, ...data.appliedJob, docx_filename: data.docx_filename, pdf_filename: data.pdf_filename, artifactsGenerated: true };
+    window._reformulationApprovalDirty = false;
+  }
+  return currentModalJob;
+};
+
+window.downloadModalDocx = async function () {
+  try {
+    showToast('Preparing Word (.docx) with your selected reformulations...', 'info');
+    const updated = await window.ensureModalArtifactsBuilt();
+    const docx = updated?.docx_filename;
+    if (docx) {
+      window.location.href = `/api/resume/download/${encodeURIComponent(docx)}`;
+    } else {
+      showToast('Word resume document not found', 'error');
+    }
+  } catch (err) {
+    showToast('Failed to build Word document: ' + err.message, 'error');
+  }
+};
+
+window.downloadModalPdf = async function () {
+  try {
+    showToast('Preparing PDF (.pdf) with your selected reformulations...', 'info');
+    const updated = await window.ensureModalArtifactsBuilt();
+    const pdf = updated?.pdf_filename;
+    if (pdf) {
+      window.location.href = `/api/resume/download/${encodeURIComponent(pdf)}`;
+    } else {
+      showToast('PDF resume document not found', 'error');
+    }
+  } catch (err) {
+    showToast('Failed to build PDF document: ' + err.message, 'error');
+  }
+};
+
+window.toggleReformulationApproval = async function (key, approved) {
+  const isApproved = Boolean(approved);
+  window.currentApprovedReformulations = window.currentApprovedReformulations || {};
+  window.currentApprovedReformulations[key] = isApproved;
+  window._reformulationApprovalDirty = true;
+  if (typeof currentModalJob !== 'undefined' && currentModalJob) {
+    currentModalJob.approved_reformulations = { ...window.currentApprovedReformulations };
+  }
+
+  const card = document.querySelector(`[data-reform-key="${key}"]`);
+  if (card) {
+    const appBtn = card.querySelector('.btn-approve-reform');
+    const denBtn = card.querySelector('.btn-deny-reform');
+    const statusPill = card.querySelector('.reform-status-pill');
+    const tailoredBox = card.querySelector('.reform-tailored-box');
+    if (appBtn && denBtn) {
+      appBtn.className = `btn-approve-reform px-2.5 py-0.5 rounded text-[10px] font-semibold border cursor-pointer transition-colors ${isApproved ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20'}`;
+      denBtn.className = `btn-deny-reform px-2.5 py-0.5 rounded text-[10px] font-semibold border cursor-pointer transition-colors ${!isApproved ? 'bg-rose-600 text-white border-rose-600 shadow-xs' : 'bg-rose-500/10 text-rose-400 border-rose-500/30 hover:bg-rose-500/20'}`;
+    }
+    if (statusPill) {
+      statusPill.className = `reform-status-pill px-2 py-0.5 rounded text-[10px] font-medium border ${isApproved ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' : 'bg-rose-500/15 text-rose-400 border-rose-500/30'}`;
+      statusPill.textContent = isApproved ? '✓ Approved' : '✕ Denied — Kept Original';
+    }
+    if (tailoredBox) {
+      tailoredBox.className = `reform-tailored-box pl-2 border-l-2 text-[11px] transition-opacity ${isApproved ? 'text-[#E8E6E1] border-emerald-500' : 'text-slate-400 border-rose-500/40 line-through opacity-55'}`;
     }
   }
-};
 
-window.downloadModalDocx = function() {
-  const docx = currentModalJob?.docx_filename;
-  if (docx) {
-    window.location.href = `/api/resume/download/${encodeURIComponent(docx)}`;
-  } else {
-    showToast('Word resume document not found', 'error');
+  const targetId = typeof currentModalJob !== 'undefined' && currentModalJob ? (currentModalJob.id || currentModalJob.jobId) : null;
+  if (targetId) {
+    try {
+      await fetch('/api/jobs/reformulations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jobId: targetId, approvedReformulations: window.currentApprovedReformulations })
+      });
+    } catch (_) {
+      // Non-blocking: local state remains updated for next artifact build
+    }
+  }
+  if (typeof showToast === 'function') {
+    showToast(isApproved ? 'Reformulation approved' : 'Reformulation denied — original bullet kept', isApproved ? 'success' : 'info');
   }
 };
 
-window.downloadModalPdf = function() {
-  const pdf = currentModalJob?.pdf_filename;
-  if (pdf) {
-    window.location.href = `/api/resume/download/${encodeURIComponent(pdf)}`;
-  } else {
-    showToast('PDF resume document not found', 'error');
+window.toggleDeletionApproval = async function (key, removeApproved) {
+  const shouldRemove = Boolean(removeApproved);
+  window.currentApprovedDeletions = window.currentApprovedDeletions || {};
+  window.currentApprovedDeletions[key] = shouldRemove;
+  window._reformulationApprovalDirty = true;
+  if (typeof currentModalJob !== 'undefined' && currentModalJob) {
+    currentModalJob.approved_deletions = { ...window.currentApprovedDeletions };
+  }
+
+  const card = document.querySelector(`[data-reform-key="${key}"]`);
+  if (card) {
+    const remBtn = card.querySelector('.btn-approve-delete');
+    const keepBtn = card.querySelector('.btn-keep-delete');
+    const delPill = card.querySelector('.delete-status-pill');
+    const tailoredBox = card.querySelector('.reform-tailored-box');
+    if (remBtn && keepBtn) {
+      remBtn.className = `btn-approve-delete px-2.5 py-0.5 rounded text-[10px] font-semibold border cursor-pointer transition-colors ${shouldRemove ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20'}`;
+      keepBtn.className = `btn-keep-delete px-2.5 py-0.5 rounded text-[10px] font-semibold border cursor-pointer transition-colors ${!shouldRemove ? 'bg-rose-600 text-white border-rose-600 shadow-xs' : 'bg-rose-500/10 text-rose-400 border-rose-500/30 hover:bg-rose-500/20'}`;
+    }
+    if (delPill) {
+      delPill.className = `delete-status-pill px-2 py-0.5 rounded text-[10px] font-medium border ${shouldRemove ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' : 'bg-rose-500/15 text-rose-400 border-rose-500/30'}`;
+      delPill.textContent = shouldRemove ? '✓ Will Remove' : '✕ Kept in Resume';
+    }
+    if (tailoredBox) {
+      tailoredBox.className = `reform-tailored-box pl-2 border-l-2 text-[11px] transition-opacity ${shouldRemove ? 'text-slate-400 border-rose-500/40 line-through opacity-55' : 'text-[#E8E6E1] border-emerald-500'}`;
+    }
+  }
+
+  const targetId = typeof currentModalJob !== 'undefined' && currentModalJob ? (currentModalJob.id || currentModalJob.jobId) : null;
+  if (targetId) {
+    try {
+      await fetch('/api/jobs/reformulations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jobId: targetId, approvedDeletions: window.currentApprovedDeletions })
+      });
+    } catch (_) { }
+  }
+  if (typeof showToast === 'function') {
+    showToast(shouldRemove ? 'Bullet marked for removal' : 'Bullet kept in tailored resume', 'info');
   }
 };
 
-window.confirmModalSkill = async function(btn, rawSkill, jobId) {
-  const skillName = extractCleanSkillString(rawSkill);
+window.confirmModalSkill = async function (btn, rawSkill, jobId) {
+  const effectiveSkill = rawSkill !== undefined ? rawSkill : (btn && btn.dataset ? btn.dataset.skill : '');
+  const effectiveJobId = jobId !== undefined ? jobId : (btn && btn.dataset ? btn.dataset.jobId : '');
+  const skillName = extractCleanSkillString(effectiveSkill);
   if (!skillName) return;
 
-  const targetJobId = jobId || (currentModalJob && (currentModalJob.id || currentModalJob.jobId));
+  const targetJobId = effectiveJobId || (currentModalJob && (currentModalJob.id || currentModalJob.jobId));
+  const keepCommitted = Boolean(currentModalOpts?.committed);
 
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = `<span class="inline-block animate-spin mr-1">↻</span> Adding...`;
-    btn.className = 'px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-300 font-sans cursor-wait';
+    if (btn.tagName !== 'INPUT') {
+      btn.innerHTML = `<span class="inline-block animate-spin mr-1">↻</span> Adding...`;
+      btn.className = 'px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-300 font-sans cursor-wait';
+    }
   }
 
   try {
@@ -1770,14 +1894,24 @@ window.confirmModalSkill = async function(btn, rawSkill, jobId) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           jobId: targetJobId,
-          forceReTailor: true,
-          commit: Boolean(currentModalOpts?.committed),
+          job: currentModalJob || undefined,
+          skipLlm: true,
+          commit: keepCommitted,
           confirmedSkill: skillName
         })
       });
       const applyData = await applyRes.json();
       if (applyData && applyData.success && applyData.appliedJob) {
-        showApplicationPrompt(applyData.appliedJob, { jobId: targetJobId });
+        // Sync updated job into in-memory lists so sequential clicks & re-opens stay consistent
+        if (Array.isArray(window.pendingJobs)) {
+          const idx = window.pendingJobs.findIndex(j => String(j.id) === String(targetJobId));
+          if (idx !== -1) window.pendingJobs[idx] = { ...window.pendingJobs[idx], ...applyData.appliedJob };
+        }
+        if (Array.isArray(window.appliedJobs)) {
+          const idx = window.appliedJobs.findIndex(j => String(j.id) === String(targetJobId));
+          if (idx !== -1) window.appliedJobs[idx] = { ...window.appliedJobs[idx], ...applyData.appliedJob };
+        }
+        showApplicationPrompt(applyData.appliedJob, { jobId: targetJobId, committed: keepCommitted });
         if (typeof window.switchPackageTab === 'function') {
           window.switchPackageTab('match');
         }
@@ -1902,6 +2036,15 @@ function showApplicationPrompt(appliedJob, opts = {}) {
   if (nameEl) nameEl.textContent = displayName;
   if (chipEl) chipEl.classList.remove('hidden');
 
+  const degradedBanner = document.getElementById('pkg-modal-degraded-banner');
+  if (degradedBanner) {
+    if (appliedJob.tailoring_degraded) {
+      degradedBanner.classList.remove('hidden');
+    } else {
+      degradedBanner.classList.add('hidden');
+    }
+  }
+
   // Live Before & After ATS Score Boost Telemetry
   const boostComparison = document.getElementById('pkg-modal-boost-comparison');
   const boostDeltaPill = document.getElementById('pkg-modal-boost-delta-pill');
@@ -1911,12 +2054,27 @@ function showApplicationPrompt(appliedJob, opts = {}) {
   const baseline = appliedJob.baseline_score != null ? appliedJob.baseline_score : (appliedJob.score || 82);
   const boosted = appliedJob.boosted_score != null ? appliedJob.boosted_score : (appliedJob.match_score || appliedJob.ats_keyword_fit || scoreVal);
   const delta = Math.max(0, boosted - baseline);
+  const covTelemetry = appliedJob.keyword_coverage || appliedJob.keywordCoverage;
 
   if (boostComparison) {
-    boostComparison.textContent = `Baseline: ${baseline}% → Boosted: ${boosted}%`;
+    if (delta > 0 || (Array.isArray(appliedJob.confirmed_skills) && appliedJob.confirmed_skills.length > 0)) {
+      boostComparison.textContent = `Baseline: ${baseline}% → Boosted: ${boosted}%`;
+    } else if (covTelemetry && covTelemetry.baselineCoveragePct != null) {
+      boostComparison.textContent = `Verified Match: ${baseline}% • Keyword Coverage: ${covTelemetry.baselineCoveragePct}% → ${covTelemetry.coveragePct}%`;
+    } else {
+      boostComparison.textContent = `Verified Match: ${baseline}% (Confirm skills below to boost)`;
+    }
   }
   if (boostDeltaPill) {
-    boostDeltaPill.textContent = `+${delta}% Match Boost`;
+    if (delta > 0) {
+      boostDeltaPill.textContent = `+${delta}% Match Boost`;
+    } else if (covTelemetry && covTelemetry.tailoringLiftPct > 0) {
+      boostDeltaPill.textContent = `+${covTelemetry.tailoringLiftPct}% Coverage Lift`;
+    } else if (covTelemetry && covTelemetry.coveragePct != null) {
+      boostDeltaPill.textContent = `${covTelemetry.coveragePct}% Coverage`;
+    } else {
+      boostDeltaPill.textContent = `${baseline}% Verified`;
+    }
   }
   if (boostBadge && boostText) {
     if (delta > 0 || (Array.isArray(appliedJob.confirmed_skills) && appliedJob.confirmed_skills.length > 0)) {
@@ -1941,7 +2099,9 @@ function showApplicationPrompt(appliedJob, opts = {}) {
     if (appliedJob.tailored_role_title) {
       strengths.push(`Experience and technical scope verified for target title: ${appliedJob.tailored_role_title}.`);
     }
-    strengths.push('Zero-fabrication alignment: all career history, employers, and dates locked from master profile.');
+    if (appliedJob.truthCheckPassed === true || (typeof result !== 'undefined' && result?.truthCheckPassed === true)) {
+      strengths.push('Zero-fabrication alignment: all career history, employers, and dates locked from master profile.');
+    }
   }
   if (strengthsList && strengthsBox) {
     strengthsList.innerHTML = strengths.map(s => `
@@ -2098,7 +2258,7 @@ function showApplicationPrompt(appliedJob, opts = {}) {
           return `
           <span class="px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-sky-500/10 text-sky-300 border border-sky-500/25 flex items-center gap-1.5">
             <span>${escapeHtml(adjLabel)}</span>
-            <button type="button" onclick="confirmModalSkill(this, '${escapeHtml(adjLabel)}', '${jobId}')"
+            <button type="button" data-skill="${escapeHtml(adjLabel)}" data-job-id="${escapeHtml(jobId)}" onclick="confirmModalSkill(this)"
               class="px-1 py-0.2 rounded text-[9px] bg-sky-500/20 hover:bg-sky-500/40 text-sky-200 font-sans cursor-pointer transition-colors" title="Confirm you have this skill">
               + Confirm
             </button>
@@ -2143,20 +2303,32 @@ function showApplicationPrompt(appliedJob, opts = {}) {
   const modalTargetRole = (appliedJob && (appliedJob.target_role || (appliedJob.job_brief && (appliedJob.job_brief.cleanTitle || appliedJob.job_brief.title)) || appliedJob.title)) || '';
   const unmatchedCountEl = document.getElementById('pkg-modal-unmatched-count');
 
-  // Extract all candidate declared skills to avoid presenting redundant existing competencies
+  // Extract all candidate declared skills (unfolding parenthetical/comma groups) to avoid redundant confirmations
   const declaredSkillsIndex = new Set();
+  const addDeclaredSkill = (raw) => {
+    const s = String(raw || '').trim();
+    if (!s) return;
+    declaredSkillsIndex.add(s.toLowerCase());
+    const paren = s.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+    if (paren) {
+      if (paren[1].trim()) declaredSkillsIndex.add(paren[1].trim().toLowerCase());
+      paren[2].split(/[,;/|]+/).forEach(p => { if (p.trim()) declaredSkillsIndex.add(p.trim().toLowerCase()); });
+    } else if (/[,;/|]/.test(s)) {
+      s.split(/[,;/|]+/).forEach(p => { if (p.trim()) declaredSkillsIndex.add(p.trim().toLowerCase()); });
+    }
+  };
   if (Array.isArray(appliedJob.categorized_skills)) {
     for (const cat of appliedJob.categorized_skills) {
       const sList = cat.skills || cat.items || [];
       for (const s of sList) {
         const sName = typeof s === 'string' ? s : (s && s.name ? s.name : '');
-        if (sName) declaredSkillsIndex.add(sName.toLowerCase().trim());
+        addDeclaredSkill(sName);
       }
     }
   }
   if (Array.isArray(appliedJob.core_competencies)) {
     for (const s of appliedJob.core_competencies) {
-      if (typeof s === 'string') declaredSkillsIndex.add(s.toLowerCase().trim());
+      if (typeof s === 'string') addDeclaredSkill(s);
     }
   }
 
@@ -2228,7 +2400,7 @@ function showApplicationPrompt(appliedJob, opts = {}) {
             </div>
             ${evText ? `<div class="text-[11px] text-[#9AA0A6] truncate mt-0.5 italic">"${escapeHtml(evText)}"</div>` : ''}
           </div>
-          <button type="button" onclick="confirmModalSkill(this, '${escapeHtml(itemLabel)}', '${jobId}')"
+          <button type="button" data-skill="${escapeHtml(itemLabel)}" data-job-id="${escapeHtml(jobId)}" onclick="confirmModalSkill(this)"
             class="px-2.5 py-1 rounded text-[11px] bg-sky-500/25 hover:bg-sky-500/45 text-sky-200 font-semibold cursor-pointer transition-colors shrink-0 whitespace-nowrap shadow-xs" title="1-click add to skills">
             + Add to Skills
           </button>
@@ -2240,19 +2412,34 @@ function showApplicationPrompt(appliedJob, opts = {}) {
     }
   }
 
-  // Render Role Gaps to Confirm
+  // Render Role Gaps to Confirm (never offer Confirm & Add for already-evidenced or partial concepts)
+  const matchedAndEvidencedSet = new Set([
+    ...(Array.isArray(appliedJob.key_matched_skills) ? appliedJob.key_matched_skills : []),
+    ...(Array.isArray(appliedJob.supported_by_resume) ? appliedJob.supported_by_resume : [])
+  ].map(s => String(s || '').toLowerCase().trim()));
+  const filteredHardGaps = hardGapItems.filter(g => !matchedAndEvidencedSet.has(String(g || '').toLowerCase().trim()));
+  const confirmGates = Array.isArray(appliedJob.confirmBeforeApplying)
+    ? appliedJob.confirmBeforeApplying
+    : (typeof result !== 'undefined' && Array.isArray(result?.confirmBeforeApplying) ? result.confirmBeforeApplying : []);
+  const gatesHtml = confirmGates.length > 0
+    ? `<li class="p-2.5 rounded bg-[#16191E] border border-[#2B3036] text-[#9AA0A6] text-xs space-y-1">
+        <div class="font-semibold text-[#E8E6E1]">Confirm Before Applying:</div>
+        <div class="text-[11px] text-[#9AA0A6]">${confirmGates.map(g => escapeHtml(g.label || g)).join(' • ')}</div>
+      </li>`
+    : '';
+
   if (unmatchedList && unmatchedBox) {
-    if (hardGapItems.length > 0) {
+    if (filteredHardGaps.length > 0) {
       unmatchedBox.classList.remove('hidden');
-      unmatchedList.innerHTML = hardGapItems.map((itemLabel, idx) => {
+      unmatchedList.innerHTML = gatesHtml + filteredHardGaps.map((itemLabel, idx) => {
         return `
         <li class="flex items-center justify-between gap-2 p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-amber-200">
           <div class="flex items-center gap-2.5 min-w-0">
-            <input type="checkbox" id="gap-chk-${idx}" onchange="if(this.checked){ confirmModalSkill(this, '${escapeHtml(itemLabel)}', '${jobId}'); }"
+            <input type="checkbox" id="gap-chk-${idx}" data-skill="${escapeHtml(itemLabel)}" data-job-id="${escapeHtml(jobId)}" onchange="if(this.checked){ confirmModalSkill(this); }"
               class="rounded border-amber-500/40 text-amber-500 focus:ring-amber-400 cursor-pointer h-4 w-4 bg-[#14161A] shrink-0" />
             <label for="gap-chk-${idx}" class="text-xs truncate cursor-pointer font-medium">${escapeHtml(itemLabel)}</label>
           </div>
-          <button type="button" onclick="confirmModalSkill(this, '${escapeHtml(itemLabel)}', '${jobId}')"
+          <button type="button" data-skill="${escapeHtml(itemLabel)}" data-job-id="${escapeHtml(jobId)}" onclick="confirmModalSkill(this)"
             class="px-2 py-0.5 rounded text-[10px] bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 font-semibold cursor-pointer transition-colors shrink-0 whitespace-nowrap">
             + Confirm &amp; Add
           </button>
@@ -2260,13 +2447,24 @@ function showApplicationPrompt(appliedJob, opts = {}) {
       `;
       }).join('');
     } else {
+      const guardLabel = (appliedJob.truthCheckPassed === true || (typeof result !== 'undefined' && result?.truthCheckPassed === true))
+        ? ' (Zero-Fabrication Guard Verified)'
+        : '';
+      const missingList = Array.isArray(appliedJob.missingInputs) ? appliedJob.missingInputs : (typeof result !== 'undefined' && Array.isArray(result?.missingInputs) ? result.missingInputs : []);
+      const missingHtml = missingList.map(mi => `
+        <li class="flex items-center gap-2 p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs">
+          <span>⚠ Missing input (${escapeHtml(mi.field || 'profile')}): ${escapeHtml(mi.message || '')}</span>
+        </li>
+      `).join('');
       unmatchedBox.classList.remove('hidden');
       unmatchedList.innerHTML = `
+        ${gatesHtml}
+        ${missingHtml}
         <li class="flex items-center gap-2 p-2.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 font-medium">
           <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
           </svg>
-          <span>✓ 100% Core Requirements Evidenced in Verified Profile (Zero-Fabrication Guard Active)</span>
+          <span>✓ 100% Core Requirements Evidenced in Verified Profile${guardLabel}</span>
         </li>
       `;
     }
@@ -2325,13 +2523,13 @@ function showApplicationPrompt(appliedJob, opts = {}) {
     const cSupported = document.getElementById('pkg-modal-cov-supported-count');
     const cGap = document.getElementById('pkg-modal-cov-gap-count');
     if (cMatched) cMatched.textContent = String(covData.matchedCount || 0);
-    if (cSupported) cSupported.textContent = String(covData.supportedCount || 0);
-    if (cGap) cGap.textContent = String(covData.missingCount || 0);
+    if (cSupported) cSupported.textContent = String(Math.max(covData.supportedCount || 0, supportedItems.length));
+    if (cGap) cGap.textContent = String(Math.max(covData.missingCount || 0, hardGapItems.length));
 
     const kwCloud = document.getElementById('pkg-modal-insights-keywords-cloud');
     if (kwCloud && Array.isArray(covData.itemized)) {
       kwCloud.innerHTML = covData.itemized.map(item => {
-        let badgeClass = 'bg-slate-800 text-slate-300 border-slate-700';
+        let badgeClass = 'bg-slate-500/10 text-slate-400 border-slate-500/30';
         let icon = '•';
         if (item.status === 'matched') {
           badgeClass = 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
@@ -2390,35 +2588,83 @@ function showApplicationPrompt(appliedJob, opts = {}) {
     if (sumBefore) sumBefore.textContent = diffData.summaryDiff?.before || 'Original master profile summary.';
     if (sumAfter) sumAfter.textContent = diffData.summaryDiff?.after || appliedJob.tailored_summary || 'Tailored summary.';
 
+    window.currentApprovedReformulations = { ...(appliedJob.approved_reformulations || {}) };
+    window.currentApprovedDeletions = { ...(appliedJob.approved_deletions || {}) };
+    window._reformulationApprovalDirty = false;
+    const suggestedDeletionsList = Array.isArray(appliedJob.suggested_deletions) ? appliedJob.suggested_deletions : [];
+    const deletionSuggestionMap = new Map(suggestedDeletionsList.map(d => [d.key || `${d.roleIdx}:${d.bulletIdx}`, d]));
     const rolesContainer = document.getElementById('pkg-modal-diff-roles-container');
     if (rolesContainer && Array.isArray(diffData.rolesDiff)) {
-      rolesContainer.innerHTML = diffData.rolesDiff.map(role => {
-        const bulletsHtml = (role.bullets || []).map(b => {
-          let badgeColor = 'bg-slate-700/50 text-slate-300 border-slate-600';
+      rolesContainer.innerHTML = diffData.rolesDiff.map((role, rIdx) => {
+        const bulletsHtml = (role.bullets || []).map((b, bIdx) => {
+          let badgeColor = 'bg-slate-500/10 text-slate-400 border-slate-500/30';
+          let statusLabel = 'Unchanged';
           let icon = '✔';
           if (b.status === 'reordered') {
-            badgeColor = 'bg-amber-500/20 text-amber-300 border-amber-500/30';
-            icon = '🔄';
+            badgeColor = 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+            statusLabel = 'Moved Up';
+            icon = '↑';
           } else if (b.status === 'reformulated') {
-            badgeColor = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
-            icon = '✏️';
+            badgeColor = 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+            statusLabel = 'Suggested Rewrite';
+            icon = '✎';
           }
+          const reformKey = `${rIdx}:${bIdx}`;
+          const rawApproval = window.currentApprovedReformulations[reformKey]; // undefined = Pending Review (opt-in!)
+          const isApproved = rawApproval === true;
+          const isDenied = rawApproval === false;
+          const statusPillText = isApproved ? '✓ Approved' : (isDenied ? '✕ Denied — Kept Original' : 'Pending Review');
+          const statusPillClass = isApproved
+            ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+            : (isDenied ? 'bg-rose-500/15 text-rose-400 border-rose-500/30' : 'bg-slate-500/10 text-slate-400 border-slate-500/30');
+
+          const approveControls = b.status === 'reformulated'
+            ? `<div class="flex items-center gap-1.5 flex-wrap">
+                <span class="reform-status-pill px-2 py-0.5 rounded text-[10px] font-medium border ${statusPillClass}">${statusPillText}</span>
+                <button type="button" onclick="toggleReformulationApproval('${reformKey}', true)" class="btn-approve-reform px-2.5 py-0.5 rounded text-[10px] font-semibold border cursor-pointer transition-colors ${isApproved ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20'}" title="Approve this rewrite">✓ Approve</button>
+                <button type="button" onclick="toggleReformulationApproval('${reformKey}', false)" class="btn-deny-reform px-2.5 py-0.5 rounded text-[10px] font-semibold border cursor-pointer transition-colors ${isDenied ? 'bg-rose-600 text-white border-rose-600 shadow-xs' : 'bg-rose-500/10 text-rose-400 border-rose-500/30 hover:bg-rose-500/20'}" title="Deny and keep original bullet">✕ Deny</button>
+              </div>`
+            : '';
+
+          const delSuggestion = deletionSuggestionMap.get(reformKey);
+          const rawDel = window.currentApprovedDeletions[reformKey];
+          const isDelApproved = rawDel === true;
+          const isDelKept = rawDel === false;
+          const delControls = delSuggestion
+            ? `<div class="flex items-center gap-1.5 flex-wrap">
+                <span class="delete-status-pill px-2 py-0.5 rounded text-[10px] font-medium border ${isDelApproved ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' : 'bg-amber-500/10 text-amber-300 border-amber-500/30'}">${isDelApproved ? '✓ Will Remove' : 'Optional Removal: ' + escapeHtml(delSuggestion.reason || 'Low relevance / duplicate')}</span>
+                <button type="button" onclick="toggleDeletionApproval('${reformKey}', true)" class="btn-approve-delete px-2.5 py-0.5 rounded text-[10px] font-semibold border cursor-pointer transition-colors ${isDelApproved ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20'}" title="Remove this bullet from tailored resume">✓ Remove</button>
+                <button type="button" onclick="toggleDeletionApproval('${reformKey}', false)" class="btn-keep-delete px-2.5 py-0.5 rounded text-[10px] font-semibold border cursor-pointer transition-colors ${isDelKept ? 'bg-rose-600 text-white border-rose-600 shadow-xs' : 'bg-rose-500/10 text-rose-400 border-rose-500/30 hover:bg-rose-500/20'}" title="Keep this bullet">✕ Keep</button>
+              </div>`
+            : '';
+
+          const tailoredBoxClass = (b.status === 'reformulated' && isDenied) || isDelApproved
+            ? 'reform-tailored-box pl-2 border-l-2 text-[11px] transition-opacity text-slate-400 border-rose-500/40 line-through opacity-55'
+            : 'reform-tailored-box pl-2 border-l-2 text-[11px] transition-opacity text-[#E8E6E1] border-emerald-500';
           return `
-            <div class="p-2.5 rounded bg-[#14161A] border border-[#2B3036] space-y-1.5 text-xs">
-              <div class="flex items-center justify-between">
-                <span class="px-2 py-0.5 rounded text-[10px] font-mono border flex items-center gap-1 ${badgeColor}">
-                  <span>${icon}</span> <span class="uppercase font-bold">${b.status}</span>
-                </span>
-                <span class="text-[10px] text-[#9AA0A6]">${b.changeReason || ''}</span>
+            <div data-reform-key="${reformKey}" class="p-2.5 rounded bg-[#14161A] border border-[#2B3036] space-y-1.5 text-xs">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded text-[10px] font-mono border flex items-center gap-1 ${badgeColor}">
+                    <span>${icon}</span> <span class="uppercase font-bold">${statusLabel}</span>
+                  </span>
+                  ${(b.status !== 'unchanged' && Array.isArray(b.serves) && b.serves.length > 0)
+              ? `<span class="px-2 py-0.5 rounded text-[10px] bg-sky-500/10 text-sky-300 border border-sky-500/25">Covers: ${b.serves.map(s => escapeHtml(s)).join(', ')}</span>`
+              : ''}
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  ${approveControls}
+                  ${delControls}
+                </div>
               </div>
               ${b.status !== 'unchanged' ? `
-                <div class="text-slate-400 pl-2 border-l-2 border-slate-700 text-[11px]">
+                <div class="text-slate-400 pl-2 border-l-2 border-slate-500/40 text-[11px]">
                   <span class="text-[9px] uppercase font-bold text-slate-500 block">Original:</span>
                   ${b.originalText || ''}
                 </div>
               ` : ''}
-              <div class="text-[#E8E6E1] pl-2 border-l-2 border-emerald-500 text-[11px]">
-                <span class="text-[9px] uppercase font-bold text-emerald-400 block">${b.status !== 'unchanged' ? 'Tailored:' : 'Preserved:'}</span>
+              <div class="${tailoredBoxClass}">
+                <span class="text-[9px] uppercase font-bold text-emerald-400 block">${b.status !== 'unchanged' ? 'Updated:' : 'Kept:'}</span>
                 ${b.tailoredText || ''}
               </div>
             </div>
@@ -2492,7 +2738,13 @@ function showApplicationPrompt(appliedJob, opts = {}) {
         } catch (_) { }
       }
 
-      // 2. Download selected resume format
+      // 2. Build artifacts on demand with user-approved (✓) vs denied (✕) reformulations, then download
+      try {
+        const builtJob = await window.ensureModalArtifactsBuilt();
+        if (builtJob) appliedJob = builtJob;
+      } catch (buildErr) {
+        console.warn('Artifact build fallback:', buildErr);
+      }
       const isDocx = selectedFormat === 'docx';
       const targetFile = isDocx ? (appliedJob.docx_filename || `${jobId}_Resume.docx`) : (appliedJob.pdf_filename || `${jobId}_Resume.pdf`);
       const downloadFilename = targetFile.split('/').pop().split('\\').pop();
