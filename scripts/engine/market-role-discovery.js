@@ -9,7 +9,7 @@
  *   Works universally for ANY skillset, industry, or discipline globally.
  */
 
-const BANNED_TITLE_REGEX = /\b(?:ninja|guru|rockstar|wizard)\b|^(?:employee|professional|staff|worker|confidential)$/i;
+const BANNED_TITLE_REGEX = /\b(?:ninja|guru|rockstar|wizard)\b|^(?:employee|professional|professional\s+role|staff|worker|confidential)$/i;
 
 function cleanTitle(str) {
   if (!str || typeof str !== 'string') return '';

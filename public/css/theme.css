@@ -1048,6 +1048,26 @@ body {
 }
 
 /* ── Light Mode Overrides for Phase 38 Filter Bars & Pagination ────────────── */
+[data-theme="light"] .exp-card,
+[data-theme="light"] .proj-card,
+[data-theme="light"] .cert-card,
+[data-theme="light"] .edu-card,
+[data-theme="light"] .custom-sec-card {
+  background-color: #FFFFFF !important;
+  border-color: #E2E8F0 !important;
+}
+
+[data-theme="light"] .custom-sec-card .custom-sec-card-title {
+  color: #0F172A !important;
+}
+
+[data-theme="light"] .custom-sec-card input,
+[data-theme="light"] .custom-sec-card textarea {
+  background-color: #F8FAFC !important;
+  border-color: #CBD5E1 !important;
+  color: #0F172A !important;
+}
+
 [data-theme="light"] #opp-filter-bar,
 [data-theme="light"] #applied-filter-bar,
 [data-theme="light"] #opp-pagination-container,

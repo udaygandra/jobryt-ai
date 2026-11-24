@@ -182,6 +182,16 @@ function classifyCompetencyGaps(arg1, arg2, options = {}) {
       evidenceCorpus.push(typeof cert === 'string' ? cert : (cert.name || ''));
     }
   }
+  if (Array.isArray(profile?.languages) && profile.languages.length > 0) {
+    evidenceCorpus.push(...profile.languages.map(l => String(l || '').trim()).filter(Boolean));
+  }
+  if (Array.isArray(profile?.custom_sections)) {
+    for (const sec of profile.custom_sections) {
+      if (!sec) continue;
+      if (sec.heading) evidenceCorpus.push(sec.heading);
+      if (Array.isArray(sec.items)) evidenceCorpus.push(...sec.items.map(i => String(i || '').trim()).filter(Boolean));
+    }
+  }
   const fullEvidenceText = evidenceCorpus.join(' \n ');
 
   const existing = [];

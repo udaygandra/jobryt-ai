@@ -4,13 +4,15 @@
 
 ## Current Position
 - **Milestone**: v1.2-Polish-and-Optimization
-- **Phase**: Phase 117: Dossier-Inspired Typed Requirement Extraction, Bullet-to-Requirement Traceability & Deterministic Tailoring Summary
+- **Phase**: Phase 119: Clean Universal Master Profile, Custom Sections CRUD, AI Evidence Wiring & Zero-Empty-Subheading Rendering
 - **Status**: ✅ Complete
-- **Research File**: [.planning/phases/117/117-RESEARCH.md](.planning/phases/117/117-RESEARCH.md)
-- **Plan File**: [.planning/phases/117/117-PLAN.md](.planning/phases/117/117-PLAN.md)
-- **Summary File**: [.planning/phases/117/117-SUMMARY.md](.planning/phases/117/117-SUMMARY.md)
+- **Research File**: [.planning/phases/119/119-RESEARCH.md](.planning/phases/119/119-RESEARCH.md)
+- **Plan File**: [.planning/phases/119/119-PLAN.md](.planning/phases/119/119-PLAN.md)
+- **Summary File**: [.planning/phases/119/119-SUMMARY.md](.planning/phases/119/119-SUMMARY.md)
 
 ## Completed Plans & Phases
+- [x] **Phase 119: Clean Universal Master Profile, Custom Sections CRUD, AI Evidence Wiring & Zero-Empty-Subheading Rendering** (Milestone v1.2)
+- [x] **Phase 118: Universal Resume-to-Master-Profile Engine, Additive Global Fields & Downstream Verification** (Milestone v1.2)
 - [x] **Phase 117: Dossier-Inspired Typed Requirement Extraction, Bullet-to-Requirement Traceability & Deterministic Tailoring Summary** (Milestone v1.2)
 - [x] **Phase 116: E2E Tailoring Quality — Zero False Skill Confirmations, Clean Summary Grammar & Imperative-Task Filtering** (Milestone v1.2)
 - [x] **Phase 115: LLM-Powered Exact Skill Extraction, Single-Source Gap Reconciliation & Qualification-Aligned Reformulation** (Milestone v1.2)

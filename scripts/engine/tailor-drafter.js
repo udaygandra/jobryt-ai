@@ -1176,11 +1176,19 @@ function buildDeterministicResume(profile, job, gapAnalysis, confirmedSkills = [
 
   const lockedExperience = lockHistoricalTitles(tailoredExperience, masterExperience);
 
+  const customSections = Array.isArray(profile.custom_sections)
+    ? profile.custom_sections
+      .filter(s => s && typeof s.heading === 'string' && s.heading.trim() && Array.isArray(s.items) && s.items.some(i => String(i || '').trim()))
+      .map(s => ({ heading: s.heading.trim(), items: s.items.map(i => String(i || '').trim()).filter(Boolean) }))
+    : [];
+
   return {
     targetRole: targetHeadline,
     tailoredSummary: cleanVoiceDna(tailoredSummary, false),
     categorizedSkills,
     tailoredExperience: lockedExperience,
+    projects: Array.isArray(profile.projects) ? profile.projects.filter(p => p && (p.name || p.title || p.description)) : [],
+    custom_sections: customSections,
     suggestedDeletions,
     peerBridges,
     missingInputs: detectMissingProfileInputs(profile, locale, job),
@@ -1493,11 +1501,16 @@ async function draftTailoredApplication(profile, job, options = {}) {
     }
   });
 
-  const coverLetterSystemPrompt = 'You are JobRyt AI. Draft a concise 4-paragraph cover letter under 320 words grounded strictly in the provided verified experience and peer bridges. Return plain text only.';
+  const customContextLines = Array.isArray(tailoredResume.custom_sections) && tailoredResume.custom_sections.length > 0
+    ? tailoredResume.custom_sections.map(s => `${s.heading}: ${s.items.join('; ')}`).join('\n')
+    : 'None';
+
+  const coverLetterSystemPrompt = 'You are JobRyt AI. Draft a concise 4-paragraph cover letter under 320 words grounded strictly in the provided verified experience, custom profile sections, and peer bridges. Return plain text only.';
   const coverLetterUserPrompt = [
     `TARGET ROLE: ${job.title || 'Role'} at ${job.company || 'Company'}`,
     `SUMMARY: ${tailoredResume.tailoredSummary}`,
     `EXPERIENCE HIGHLIGHTS: ${tailoredResume.tailoredExperience.slice(0, 2).map(r => `${r.title} @ ${r.company}: ${(r.bullets || []).slice(0, 2).join(' ')}`).join('\n')}`,
+    `ADDITIONAL PROFILE DETAILS: ${customContextLines}`,
     `PEER BRIDGES: ${peerBridges.join('; ') || 'None'}`,
     `JD EXCERPT: ${jdText.slice(0, 1500)}`
   ].join('\n\n');
@@ -1569,6 +1582,8 @@ function finalizeDraftedApplication(tailoredResume, coverLetter, profile, job, g
 
   return {
     ...audit.repaired,
+    projects: tailoredResume.projects || [],
+    custom_sections: tailoredResume.custom_sections || [],
     lintReport: { passed: audit.passed, issues: audit.issues },
     missingInputs,
     confirmBeforeApplying: gates.confirmBeforeApplying || [],

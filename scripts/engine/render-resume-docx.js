@@ -142,6 +142,8 @@ async function renderResumeDocx({
     if (profile.contact.phone) contactParts.push(profile.contact.phone);
     if (profile.contact.email) contactParts.push(profile.contact.email);
     if (profile.contact.linkedin) contactParts.push(profile.contact.linkedin);
+    if (profile.contact.portfolio) contactParts.push(profile.contact.portfolio);
+    if (profile.contact.github) contactParts.push(profile.contact.github);
   }
   const workAuth = formatWorkAuthorization(profile, locale, jdMetadata);
   if (workAuth && !contactParts.some(p => p.toLowerCase().includes(workAuth.toLowerCase()))) {
@@ -206,31 +208,34 @@ async function renderResumeDocx({
     );
   }
 
-  // 5. Core Competencies / Skills
-  const skillsToRender = Array.isArray(categorizedSkills) && categorizedSkills.length > 0
+  // 5. Core Competencies / Skills (strictly omit heading if no non-empty skills exist)
+  const rawSkillsToRender = Array.isArray(categorizedSkills) && categorizedSkills.length > 0
     ? categorizedSkills
     : (Array.isArray(profile.skills_categorized) ? profile.skills_categorized : []);
+
+  const skillsToRender = rawSkillsToRender
+    .map(cat => {
+      const items = (cat.skills || cat.items || []).map(s => (typeof s === 'string' ? s : (s?.name || '')).trim()).filter(Boolean);
+      return items.length > 0 ? { category: cat.category || 'Technical Skills', items } : null;
+    })
+    .filter(Boolean);
 
   if (skillsToRender.length > 0) {
     children.push(createSectionHeading(sectionNames.skills || 'Core Competencies'));
     for (const cat of skillsToRender) {
-      const catName = cat.category || 'Technical Skills';
-      const skillsList = (cat.skills || []).map(s => typeof s === 'string' ? s : (s.name || s)).join(', ');
-      if (!skillsList) continue;
-
       children.push(
         new Paragraph({
           spacing: { after: 60, line: 240 },
           children: [
             new TextRun({
-              text: `${catName}: `,
+              text: `${cat.category}: `,
               bold: true,
               size: 20,
               font: 'Calibri',
               color: '111827'
             }),
             new TextRun({
-              text: skillsList,
+              text: cat.items.join(', '),
               size: 20,
               font: 'Calibri',
               color: '374151'
@@ -241,10 +246,13 @@ async function renderResumeDocx({
     }
   }
 
-  // 6. Professional Experience
-  const expToRender = Array.isArray(tailoredExperience) && tailoredExperience.length > 0
+  // 6. Professional Experience (strictly omit heading if empty)
+  const rawExpToRender = Array.isArray(tailoredExperience) && tailoredExperience.length > 0
     ? tailoredExperience
     : (Array.isArray(profile.experience) ? profile.experience : []);
+  const expToRender = rawExpToRender.filter(exp =>
+    exp && ((exp.title || exp.role || '').trim() || (exp.company || exp.organization || '').trim() || (Array.isArray(exp.bullets) && exp.bullets.some(b => String(b || '').trim().length >= 10)))
+  );
 
   if (expToRender.length > 0) {
     children.push(createSectionHeading(sectionNames.experience || 'Work Experience'));
@@ -312,11 +320,46 @@ async function renderResumeDocx({
     }
   }
 
-  // 7. Education
-  if (Array.isArray(profile.education) && profile.education.length > 0) {
+  // 7. Projects & Initiatives (strictly omit heading if empty)
+  const validProjects = (Array.isArray(profile.projects) ? profile.projects : [])
+    .filter(p => p && ((p.name || p.title || '').trim() || (p.description || '').trim()));
+  if (validProjects.length > 0) {
+    children.push(createSectionHeading(sectionNames.projects || 'Projects & Initiatives'));
+    for (const proj of validProjects) {
+      const pName = (proj.name || proj.title || '').trim();
+      const pTech = Array.isArray(proj.technologies) && proj.technologies.length > 0 ? ` (${proj.technologies.join(', ')})` : '';
+      const pDesc = (proj.description || '').trim();
+      if (pName) {
+        children.push(
+          new Paragraph({
+            spacing: { before: 60, after: pDesc ? 20 : 40 },
+            children: [
+              new TextRun({ text: pName, bold: true, size: 20, font: 'Calibri', color: '111827' }),
+              ...(pTech ? [new TextRun({ text: pTech, size: 19, font: 'Calibri', color: '6B7280' })] : [])
+            ]
+          })
+        );
+      }
+      if (pDesc) {
+        children.push(
+          new Paragraph({
+            bullet: { level: 0 },
+            spacing: { after: 40, line: 240 },
+            children: [new TextRun({ text: pDesc, size: 20, font: 'Calibri', color: '1F2937' })]
+          })
+        );
+      }
+    }
+  }
+
+  // 8. Education (strictly omit heading if empty)
+  const validEducation = (Array.isArray(profile.education) ? profile.education : [])
+    .filter(rawEdu => typeof rawEdu === 'string' ? rawEdu.trim().length > 0 : (rawEdu && ((rawEdu.degree || rawEdu.title || '').trim() || (rawEdu.institution || rawEdu.school || '').trim())))
+    .map(normalizeEducationEntry)
+    .filter(e => (e.degree || '').trim() || (e.institution || '').trim());
+  if (validEducation.length > 0) {
     children.push(createSectionHeading(sectionNames.education || 'Education'));
-    for (const rawEdu of profile.education) {
-      const { degree, institution, dates, gpa } = normalizeEducationEntry(rawEdu);
+    for (const { degree, institution, dates, gpa } of validEducation) {
 
       children.push(
         new Paragraph({
@@ -353,21 +396,52 @@ async function renderResumeDocx({
     }
   }
 
-  // 8. Certifications
-  if (Array.isArray(profile.certifications) && profile.certifications.length > 0) {
+  // 9. Certifications (strictly omit heading if empty)
+  const validCerts = (Array.isArray(profile.certifications) ? profile.certifications : [])
+    .map(cert => ({
+      name: (typeof cert === 'string' ? cert : (cert?.name || cert?.title || '')).trim(),
+      issuer: (typeof cert === 'object' && cert?.issuer) ? cert.issuer.trim() : ''
+    }))
+    .filter(c => c.name);
+  if (validCerts.length > 0) {
     children.push(createSectionHeading(sectionNames.certifications || 'Certifications & Credentials'));
-    for (const cert of profile.certifications) {
-      const certName = typeof cert === 'string' ? cert : (cert.name || cert.title || '');
-      if (!certName) continue;
-      const issuer = typeof cert === 'object' && cert.issuer ? ` (${cert.issuer})` : '';
-
+    for (const cert of validCerts) {
+      const issuer = cert.issuer ? ` (${cert.issuer})` : '';
       children.push(
         new Paragraph({
           bullet: { level: 0 },
           spacing: { after: 40 },
           children: [
             new TextRun({
-              text: `${certName}${issuer}`,
+              text: `${cert.name}${issuer}`,
+              size: 20,
+              font: 'Calibri',
+              color: '1F2937'
+            })
+          ]
+        })
+      );
+    }
+  }
+
+  // 10. Custom Sections (strictly omit heading if empty)
+  const validCustomSections = (Array.isArray(profile.custom_sections) ? profile.custom_sections : [])
+    .map(sec => ({
+      heading: (sec?.heading || sec?.title || '').trim(),
+      items: Array.isArray(sec?.items) ? sec.items.map(i => String(i || '').trim()).filter(Boolean) : []
+    }))
+    .filter(sec => sec.heading && sec.items.length > 0);
+
+  for (const sec of validCustomSections) {
+    children.push(createSectionHeading(sec.heading));
+    for (const itemText of sec.items) {
+      children.push(
+        new Paragraph({
+          bullet: { level: 0 },
+          spacing: { after: 40, line: 240 },
+          children: [
+            new TextRun({
+              text: itemText,
               size: 20,
               font: 'Calibri',
               color: '1F2937'

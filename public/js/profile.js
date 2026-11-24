@@ -132,6 +132,12 @@ function removeProfileSkill(idx) {
   }
 }
 
+function clearAllProfileSkills() {
+  window.profileSkillsList = [];
+  renderProfileSkillsTags();
+  syncFormToJson();
+}
+
 function populateProfileForm(prof) {
   if (!prof) prof = {};
   currentProfile = prof;
@@ -143,6 +149,7 @@ function populateProfileForm(prof) {
   if (document.getElementById('prof-status')) document.getElementById('prof-status').value = (prof.contact && prof.contact.status) || '';
   if (document.getElementById('prof-linkedin')) document.getElementById('prof-linkedin').value = (prof.contact && prof.contact.linkedin) || '';
   if (document.getElementById('prof-github')) document.getElementById('prof-github').value = (prof.contact && prof.contact.github) || '';
+  if (document.getElementById('prof-portfolio')) document.getElementById('prof-portfolio').value = (prof.contact && prof.contact.portfolio) || '';
   const currentRole = prof.role || (Array.isArray(prof.target_titles) && prof.target_titles[0]) || (Array.isArray(prof.target_roles) && prof.target_roles[0]) || '';
   if (document.getElementById('prof-current-role')) document.getElementById('prof-current-role').value = currentRole;
   if (document.getElementById('prof-target-roles')) document.getElementById('prof-target-roles').value = currentRole;
@@ -169,6 +176,7 @@ function populateProfileForm(prof) {
   renderProjectCards(prof.projects || []);
   renderCertificationCards(prof.certifications || []);
   renderEducationCards(prof.education || []);
+  renderCustomSectionCards(prof.custom_sections || []);
   updateProfileCounters();
 
   // Sync tags in Search Preferences
@@ -555,11 +563,123 @@ function updateEduCardHeader(input) {
   if (title) title.innerText = degree;
 }
 
+// Additional Custom Sections (User-Defined Heading + Multiple Full-Width Textarea Items)
+function renderCustomSectionCards(list) {
+  const container = document.getElementById('prof-custom-sections-container');
+  if (!container) return;
+  container.innerHTML = '';
+  if (!list || list.length === 0) {
+    container.innerHTML = `
+      <div class="empty-custom-hint p-3 rounded-md border border-dashed border-[#2B3036] text-center text-xs text-[#9AA0A6]">
+        No custom sections added yet. Click <b>"Add Section"</b> to add Availability, Languages, Publications, or any extra heading.
+      </div>
+    `;
+    return;
+  }
+  list.forEach(item => {
+    container.appendChild(createCustomSectionCardElement(item));
+  });
+}
+
+function createCustomSectionItemRow(itemText = '') {
+  const row = document.createElement('div');
+  row.className = 'custom-sec-item-row flex items-start gap-2';
+  row.innerHTML = `
+    <textarea rows="2" oninput="syncFormToJson();" class="custom-sec-item w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] leading-relaxed placeholder:text-[#5F6B76] outline-none" placeholder="Write details for this item (e.g., Available Monday–Friday 8am–6pm EST, Bilingual English/French, Peer-reviewed publication, etc.)">${escapeHtml(itemText || '')}</textarea>
+    <button type="button" onclick="removeCustomSectionItem(this)" title="Delete Item" aria-label="Delete Item" class="shrink-0 text-xs text-[#9AA0A6] hover:text-rose-400 p-1.5 rounded hover:bg-[#242830] transition-colors cursor-pointer">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+    </button>
+  `;
+  return row;
+}
+
+function createCustomSectionCardElement(sec = {}) {
+  const card = document.createElement('div');
+  card.className = 'custom-sec-card p-3.5 rounded-md bg-[#1C1F24] border border-[#2B3036] space-y-2.5 relative';
+  const heading = sec.heading || sec.title || '';
+  const items = Array.isArray(sec.items) && sec.items.length > 0 ? sec.items : [''];
+
+  card.innerHTML = `
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-2 h-2 rounded-full bg-[#D9A441] shrink-0"></span>
+        <span class="text-xs font-semibold uppercase tracking-wider text-[#E8E6E1] custom-sec-card-title truncate">${escapeHtml(heading || 'New Custom Section')}</span>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" onclick="addCustomSectionItem(this)" class="px-2 py-1 text-[11px] font-medium rounded bg-[#242830] hover:bg-[#2B3036] text-[#D9A441] border border-[#2B3036] flex items-center gap-1 cursor-pointer">
+          <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+          <span>Add Item</span>
+        </button>
+        <button type="button" onclick="removeCustomSectionCard(this)" title="Delete Section" aria-label="Delete Section" class="text-xs text-[#9AA0A6] hover:text-rose-400 p-1 rounded hover:bg-[#242830] transition-colors cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+        </button>
+      </div>
+    </div>
+    <div>
+      <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Section Heading</label>
+      <input type="text" value="${escapeHtml(heading)}" oninput="updateCustomSecHeader(this); syncFormToJson();" class="custom-sec-heading w-full px-3 py-1.5 rounded bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] outline-none" placeholder="e.g. Available Timings / Availability, Spoken Languages, Publications, Awards, Volunteer Work">
+    </div>
+    <div class="custom-sec-items-container space-y-2"></div>
+  `;
+
+  const itemsContainer = card.querySelector('.custom-sec-items-container');
+  items.forEach(itemText => {
+    itemsContainer.appendChild(createCustomSectionItemRow(itemText));
+  });
+  return card;
+}
+
+function addCustomSectionCard(data = { heading: '', items: [''] }) {
+  const container = document.getElementById('prof-custom-sections-container');
+  if (!container) return;
+  const hint = container.querySelector('.empty-custom-hint');
+  if (hint) hint.remove();
+  container.appendChild(createCustomSectionCardElement(data));
+  syncFormToJson();
+}
+
+function removeCustomSectionCard(btn) {
+  const card = btn.closest('.custom-sec-card');
+  if (card) card.remove();
+  const container = document.getElementById('prof-custom-sections-container');
+  if (container && container.querySelectorAll('.custom-sec-card').length === 0) {
+    container.innerHTML = `
+      <div class="empty-custom-hint p-3 rounded-md border border-dashed border-[#2B3036] text-center text-xs text-[#9AA0A6]">
+        No custom sections added yet. Click <b>"Add Section"</b> to add Availability, Languages, Publications, or any extra heading.
+      </div>
+    `;
+  }
+  syncFormToJson();
+}
+
+function addCustomSectionItem(btn, itemText = '') {
+  const card = btn.closest('.custom-sec-card');
+  const itemsContainer = card?.querySelector('.custom-sec-items-container');
+  if (!itemsContainer) return;
+  itemsContainer.appendChild(createCustomSectionItemRow(itemText));
+  syncFormToJson();
+}
+
+function removeCustomSectionItem(btn) {
+  const row = btn.closest('.custom-sec-item-row');
+  if (row) row.remove();
+  syncFormToJson();
+}
+
+function updateCustomSecHeader(input) {
+  const card = input.closest('.custom-sec-card');
+  if (!card) return;
+  const heading = card.querySelector('.custom-sec-heading')?.value.trim() || 'New Custom Section';
+  const title = card.querySelector('.custom-sec-card-title');
+  if (title) title.innerText = heading;
+}
+
 function updateProfileCounters() {
   const expCount = (currentProfile.experience || []).length;
   const projCount = (currentProfile.projects || []).length;
   const certCount = (currentProfile.certifications || []).length;
   const eduCount = (currentProfile.education || []).length;
+  const customCount = (currentProfile.custom_sections || []).length;
 
   const elExp = document.getElementById('prof-exp-count');
   if (elExp) elExp.innerText = `${expCount} role${expCount === 1 ? '' : 's'}`;
@@ -572,6 +692,9 @@ function updateProfileCounters() {
 
   const elEdu = document.getElementById('prof-edu-count');
   if (elEdu) elEdu.innerText = `${eduCount} degree${eduCount === 1 ? '' : 's'}`;
+
+  const elCustom = document.getElementById('prof-custom-count');
+  if (elCustom) elCustom.innerText = `${customCount} section${customCount === 1 ? '' : 's'}`;
 
   const elYears = document.getElementById('prof-years-badge');
   if (elYears) {
@@ -597,6 +720,9 @@ function syncFormToJson() {
   }
   if (document.getElementById('prof-github')) {
     profile.contact.github = (document.getElementById('prof-github')?.value || '').trim();
+  }
+  if (document.getElementById('prof-portfolio')) {
+    profile.contact.portfolio = (document.getElementById('prof-portfolio')?.value || '').trim();
   }
   if (profile.contact.location) {
     profile.locations = [profile.contact.location];
@@ -698,6 +824,23 @@ function syncFormToJson() {
     }
   });
   profile.education = education;
+
+  // Custom sections
+  const customCards = document.querySelectorAll('#prof-custom-sections-container .custom-sec-card');
+  const customSections = [];
+  customCards.forEach(card => {
+    const heading = (card.querySelector('.custom-sec-heading')?.value || '').trim();
+    const itemEls = card.querySelectorAll('.custom-sec-item');
+    const items = [];
+    itemEls.forEach(el => {
+      const val = (el.value || '').trim();
+      if (val) items.push(val);
+    });
+    if (heading && items.length > 0) {
+      customSections.push({ heading, items });
+    }
+  });
+  profile.custom_sections = customSections;
 
   currentProfile = profile;
   const jsonEl = document.getElementById('prof-json');
@@ -999,7 +1142,7 @@ async function handleResumeFileSelected(event) {
               }
             }
           }
-        } catch (_) {}
+        } catch (_) { }
       }
     } else {
       const errDetail = data.message || data.error || 'Format or resume is not correct please fill the below master profile from UI.';
@@ -1156,7 +1299,7 @@ window.addEventListener('beforeunload', () => {
     try {
       const blob = new Blob([JSON.stringify(currentProfile)], { type: 'application/json' });
       navigator.sendBeacon('/api/profile', blob);
-    } catch (_) {}
+    } catch (_) { }
   }
 });
 

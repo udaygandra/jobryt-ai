@@ -547,6 +547,37 @@ function normalizeProfileFields(parsedProfile) {
   c.status = (c.status || '').trim();
   c.linkedin = (c.linkedin || '').trim();
   c.github = (c.github || '').trim();
+  c.portfolio = (c.portfolio || '').trim();
+
+  // Additive Custom Sections (user-defined headings + full-width items)
+  parsedProfile.custom_sections = Array.isArray(parsedProfile.custom_sections)
+    ? parsedProfile.custom_sections
+      .map(sec => {
+        if (!sec || typeof sec !== 'object') return null;
+        const heading = cleanDocxAndMarkdownArtifacts(String(sec.heading || sec.title || '')).trim();
+        const items = Array.isArray(sec.items)
+          ? sec.items.map(i => cleanDocxAndMarkdownArtifacts(String(i || '')).trim()).filter(Boolean)
+          : (typeof sec.items === 'string' && sec.items.trim() ? [cleanDocxAndMarkdownArtifacts(sec.items).trim()] : []);
+        return (heading && items.length > 0) ? { heading, items } : null;
+      })
+      .filter(Boolean)
+    : [];
+  parsedProfile.languages = Array.isArray(parsedProfile.languages)
+    ? [...new Set(parsedProfile.languages.map(l => cleanDocxAndMarkdownArtifacts(String(l)).trim()).filter(Boolean))]
+    : [];
+  parsedProfile.seniority_level = typeof parsedProfile.seniority_level === 'string' ? parsedProfile.seniority_level.trim() : '';
+  parsedProfile.industry_domains = Array.isArray(parsedProfile.industry_domains)
+    ? [...new Set(parsedProfile.industry_domains.map(d => cleanDocxAndMarkdownArtifacts(String(d)).trim()).filter(Boolean))]
+    : [];
+  const rawWp = (parsedProfile.work_preferences && typeof parsedProfile.work_preferences === 'object') ? parsedProfile.work_preferences : {};
+  parsedProfile.work_preferences = {
+    workplace_preference: (rawWp.workplace_preference || '').trim(),
+    willing_to_relocate: (rawWp.willing_to_relocate || '').trim(),
+    notice_period: (rawWp.notice_period || '').trim(),
+    sponsorship_required: (rawWp.sponsorship_required || '').trim(),
+    desired_salary: (rawWp.desired_salary || '').toString().trim(),
+    salary_currency: (rawWp.salary_currency || '').trim().toUpperCase()
+  };
 
   // Locations
   if (!Array.isArray(parsedProfile.locations) || parsedProfile.locations.length === 0) {
@@ -560,13 +591,21 @@ function normalizeProfileFields(parsedProfile) {
   if (!parsedProfile.country_code) {
     try {
       const { detectTargetCountryScope } = require('../core/geo-helper');
-      const detected = detectTargetCountryScope([
-        parsedProfile.country,
-        c.location,
-        ...(Array.isArray(parsedProfile.locations) ? parsedProfile.locations : [])
-      ].filter(Boolean));
-      if (detected && detected !== 'GLOBAL') {
-        parsedProfile.country_code = detected;
+      const eduInsts = Array.isArray(parsedProfile.education) ? [...parsedProfile.education].reverse().map(e => e?.institution).filter(Boolean) : [];
+      const expLocs = Array.isArray(parsedProfile.experience) ? parsedProfile.experience.map(e => e?.location).filter(Boolean) : [];
+      const signalTiers = [
+        [parsedProfile.country, c.location, ...(Array.isArray(parsedProfile.locations) ? parsedProfile.locations : [])].filter(Boolean),
+        c.status ? [c.status] : [],
+        ...expLocs.map(l => [l]),
+        ...eduInsts.map(i => [i])
+      ];
+      for (const tier of signalTiers) {
+        if (!tier.length) continue;
+        const detected = detectTargetCountryScope(tier);
+        if (detected && detected !== 'GLOBAL') {
+          parsedProfile.country_code = detected;
+          break;
+        }
       }
     } catch (_) { }
   }
@@ -652,7 +691,8 @@ function normalizeProfileFields(parsedProfile) {
       }
 
       if (role || company !== 'Direct Employer' || bullets.length > 0) {
-        const syncedTitle = role || 'Professional Role';
+        const fallbackRole = Array.isArray(parsedProfile.target_titles) && parsedProfile.target_titles[0] ? parsedProfile.target_titles[0] : (parsedProfile.role || '');
+        const syncedTitle = (role && !/^professional\s+role$/i.test(role)) ? role : fallbackRole;
         normExp.push({
           role: syncedTitle,
           title: syncedTitle,
@@ -683,7 +723,7 @@ function normalizeProfileFields(parsedProfile) {
 
   const seen = new Set();
   const cleanTitles = [];
-  const bannedTitleRegex = /\b(?:ninja|guru|rockstar|wizard)\b|^(?:employee|professional|staff|worker|confidential)$/i;
+  const bannedTitleRegex = /\b(?:ninja|guru|rockstar|wizard)\b|^(?:employee|professional|professional\s+role|staff|worker|confidential)$/i;
 
   for (const t of rawTitles) {
     if (!t || typeof t !== 'string') continue;

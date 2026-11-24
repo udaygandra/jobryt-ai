@@ -29,7 +29,9 @@ CRITICAL RULES — ZERO FABRICATION & COMPLETE FIDELITY:
    - Extract `total_experience_stated`: If the resume states a total years of experience verbatim in the summary or profile (e.g. "8+ years", "over 6 years"), extract that exact phrase into `total_experience_stated`. If not explicitly stated, use "". Do NOT infer or calculate it.
    - Preserve experience order as listed in the resume.
    - Extract all education and certifications with dates/institutions when available.
-   - Extract contact information completely: name, email, phone, location, work authorization / residency status (e.g. "Permanent Resident of Canada"), linkedin, github/portfolio when present.
+   - Extract contact information completely: name, email, phone, location, work authorization / residency status (e.g. "Permanent Resident of Canada"), linkedin, github, portfolio/website when present.
+   - Extract spoken/working languages (e.g. "English (Native)", "French (B2)") into `languages` when explicitly listed; otherwise [].
+   - Extract `seniority_level` (e.g. "Entry", "Mid-Level", "Senior", "Lead / Staff", "Executive / Director") and `industry_domains` (e.g. ["Healthcare", "Finance"]) strictly from explicit resume evidence; otherwise "" and [].
    - STANDARDIZED LOCATION & COUNTRY EXTRACTION:
      * Extract candidate's location into `contact.location` and target locations into `locations`.
      * Always format extracted locations as standardized `City, ST, Country` (e.g. "Redwood City, CA, USA", "Toronto, ON, Canada", "Austin, TX, USA", "London, UK", "Bengaluru, KA, India"). If the resume specifies Remote, include "Remote". Avoid ambiguous single-word names.
@@ -68,10 +70,14 @@ RETURN ONLY VALID JSON MATCHING THIS EXACT SCHEMA:
     "country_code": "",
     "linkedin": "",
     "github": "",
+    "portfolio": "",
     "status": ""
   },
   "summary": "",
   "total_experience_stated": "",
+  "seniority_level": "",
+  "industry_domains": [],
+  "languages": [],
   "skills": [],
   "skills_familiar": [],
   "all_skills": [],

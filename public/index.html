@@ -2082,8 +2082,7 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Current Resident
-                  City / Location</label>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Current Resident City / Location</label>
                 <input type="text" id="prof-location" oninput="syncFormToJson()"
                   class="w-full px-3.5 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none"
                   placeholder="e.g. New York, Toronto, London, Berlin, Sydney, Singapore, Tokyo, Austin">
@@ -2097,17 +2096,21 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">LinkedIn
-                  Profile</label>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">LinkedIn Profile</label>
                 <input type="text" id="prof-linkedin" oninput="syncFormToJson()"
                   class="w-full px-3.5 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] font-mono placeholder:text-[#5F6B76] outline-none"
                   placeholder="https://linkedin.com/in/username">
               </div>
               <div>
-                <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">GitHub /
-                  Portfolio</label>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Portfolio / Website (Optional)</label>
+                <input type="text" id="prof-portfolio" oninput="syncFormToJson()"
+                  class="w-full px-3.5 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] font-mono placeholder:text-[#5F6B76] outline-none"
+                  placeholder="https://yourportfolio.com">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">GitHub / Repo (Optional)</label>
                 <input type="text" id="prof-github" oninput="syncFormToJson()"
                   class="w-full px-3.5 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] font-mono placeholder:text-[#5F6B76] outline-none"
                   placeholder="https://github.com/username">
@@ -2116,8 +2119,7 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Current Role /
-                  Professional Title</label>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1">Current Role / Professional Title</label>
                 <input type="text" id="prof-current-role" oninput="syncFormToJson()"
                   class="w-full px-3.5 py-2 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#D9A441] text-xs text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none"
                   placeholder="e.g. Data Analyst / Financial Controller / Registered Nurse / Project Manager / Mechanical Engineer / Marketing Director">
@@ -2155,9 +2157,13 @@
                   <p class="text-[11px] text-[#9AA0A6] mt-0.5">Add and manage technical & domain skills used to match
                     jobs and tailor resumes.</p>
                 </div>
-                <span id="prof-skills-count"
-                  class="text-[11px] font-mono text-[#D9A441] font-bold px-2 py-0.5 rounded bg-[#D9A441]/10 border border-[#D9A441]/20">0
-                  skills</span>
+                <div class="flex items-center gap-2">
+                  <span id="prof-skills-count"
+                    class="text-[11px] font-mono text-[#D9A441] font-bold px-2 py-0.5 rounded bg-[#D9A441]/10 border border-[#D9A441]/20">0
+                    skills</span>
+                  <button type="button" onclick="clearAllProfileSkills()" title="Clear all skills"
+                    class="text-[11px] text-[#9AA0A6] hover:text-rose-400 px-2 py-0.5 rounded border border-[#2B3036] hover:border-rose-400/40 transition-colors cursor-pointer">Clear All</button>
+                </div>
               </div>
 
               <!-- Workday-Style Inline Skill Adder -->
@@ -2206,11 +2212,11 @@
             </div>
           </div>
 
-          <!-- Detailed Section 2: Projects -->
+          <!-- Detailed Section 2: Notable Projects & Initiatives -->
           <div class="pt-4 border-t border-[#2B3036] space-y-3">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2">
-                <h3 class="text-xs font-bold uppercase tracking-wider text-[#E8E6E1]">Key Projects</h3>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-[#E8E6E1]">Notable Projects &amp; Initiatives</h3>
                 <span id="prof-proj-count"
                   class="text-[10px] px-2 py-0.5 rounded font-mono bg-[#242830] text-[#9AA0A6] border border-[#2B3036]">0
                   projects</span>
@@ -2269,6 +2275,31 @@
             </div>
             <div id="prof-education-container" class="space-y-3">
               <!-- Dynamically rendered education cards -->
+            </div>
+          </div>
+
+          <!-- Detailed Section 5: Custom Sections (User-Defined Headings & Full-Width Items) -->
+          <div class="pt-4 border-t border-[#2B3036] space-y-3">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-[#E8E6E1]">Additional Custom Sections</h3>
+                  <span id="prof-custom-count"
+                    class="text-[10px] px-2 py-0.5 rounded font-mono bg-[#242830] text-[#9AA0A6] border border-[#2B3036]">0
+                    sections</span>
+                </div>
+                <p class="text-[11px] text-[#9AA0A6] mt-0.5">Add any extra subheading (e.g., Availability / Timings, Spoken Languages, Publications, Awards, Volunteer Work) — only shown in tailored resumes when filled.</p>
+              </div>
+              <button type="button" id="btn-add-custom-section" onclick="addCustomSectionCard()"
+                class="shrink-0 px-2.5 py-1 text-xs font-medium rounded-md bg-[#242830] hover:bg-[#2B3036] text-[#D9A441] border border-[#2B3036] flex items-center gap-1 active:scale-[0.98] cursor-pointer">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                </svg>
+                <span>Add Section</span>
+              </button>
+            </div>
+            <div id="prof-custom-sections-container" class="space-y-3">
+              <!-- Dynamically rendered custom section cards -->
             </div>
           </div>
         </div>

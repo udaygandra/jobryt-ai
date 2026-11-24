@@ -343,19 +343,27 @@ router.post('/upload-resume', async (req, res) => {
       const { normalizeProfileFields } = require('../../scripts/engine/resume-to-profile');
       parsed = normalizeProfileFields(parsed);
 
-      // Auto-detect candidate country code from profile location / raw text
+      // Auto-detect candidate country code from prioritized structured signals first, then raw text
       if (!parsed.country_code) {
         try {
           const { detectTargetCountryScope } = require('../../scripts/core/geo-helper');
-          const candidateLocs = [
-            parsed.country,
-            parsed.contact?.location,
-            ...(Array.isArray(parsed.locations) ? parsed.locations : []),
-            (rawText || '').slice(0, 1000)
-          ].filter(Boolean);
-          const detected = detectTargetCountryScope(candidateLocs);
-          if (detected && detected !== 'GLOBAL') {
-            parsed.country_code = detected;
+          const signalTiers = [
+            [parsed.country, parsed.contact?.location, ...(Array.isArray(parsed.locations) ? parsed.locations : [])].filter(Boolean),
+            parsed.contact?.status ? [parsed.contact.status] : [],
+            ...(Array.isArray(parsed.experience) ? parsed.experience.map(e => e?.location ? [e.location] : []).filter(a => a.length) : []),
+            ...(Array.isArray(parsed.education) ? [...parsed.education].reverse().map(e => e?.institution ? [e.institution] : []).filter(a => a.length) : []),
+            rawText ? [(rawText || '').slice(0, 600)] : []
+          ];
+          for (const tier of signalTiers) {
+            if (!tier.length) continue;
+            const detected = detectTargetCountryScope(tier);
+            if (detected && detected !== 'GLOBAL') {
+              parsed.country_code = detected;
+              if (parsed.contact && !parsed.contact.country_code) {
+                parsed.contact.country_code = detected;
+              }
+              break;
+            }
           }
         } catch (_) { }
       }

@@ -434,6 +434,10 @@ function computeHeuristicScore(job, profileObj = null, settingsObj = null) {
     flatSkillsList = Object.values(rawSkills).flatMap(v => Array.isArray(v) ? v : (typeof v === 'string' ? [v] : []));
   }
   const candidateSkills = flatSkillsList.map(s => String(s).toLowerCase()).filter(Boolean);
+  const supplementalEvidence = [
+    ...(Array.isArray(profile.projects) ? profile.projects.map(p => `${p?.name || ''} ${Array.isArray(p?.technologies) ? p.technologies.join(' ') : ''} ${p?.description || ''}`) : []),
+    ...(Array.isArray(profile.custom_sections) ? profile.custom_sections.map(s => `${s?.heading || ''} ${Array.isArray(s?.items) ? s.items.join(' ') : ''}`) : [])
+  ].join(' ').toLowerCase();
 
   const targetTitles = profile.target_titles || settings.target_roles || (profile.basics?.title ? [profile.basics.title] : []);
   const locations = profile.locations || settings.target_locations || (profile.basics?.location ? [profile.basics.location] : []);
@@ -468,7 +472,8 @@ function computeHeuristicScore(job, profileObj = null, settingsObj = null) {
   });
 
   const missingTechFromJob = jobMentionedTech.filter(tech =>
-    !matchedSkills.some(ms => ms.includes(tech) || tech.includes(ms))
+    !matchedSkills.some(ms => ms.includes(tech) || tech.includes(ms)) &&
+    !(supplementalEvidence && (tech.length <= 3 ? new RegExp(`\\b${tech.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(supplementalEvidence) : supplementalEvidence.includes(tech)))
   );
 
   const totalJobDemands = Math.max(matchedSkills.length + missingTechFromJob.length, matchedSkills.length);

@@ -215,7 +215,17 @@ function extractProfileEvidenceText(profile) {
     parts.push(profile.certifications.map(c => (typeof c === 'object' ? `${c.name || ''} ${c.issuer || ''}` : String(c))).join(' '));
   }
   if (Array.isArray(profile.projects)) {
-    parts.push(profile.projects.map(p => `${p.name || ''} ${p.description || ''}`).join(' '));
+    parts.push(profile.projects.map(p => `${p.name || ''} ${Array.isArray(p.technologies) ? p.technologies.join(' ') : ''} ${p.description || ''}`).join(' '));
+  }
+  if (Array.isArray(profile.languages) && profile.languages.length > 0) {
+    parts.push(profile.languages.join(' '));
+  }
+  if (Array.isArray(profile.custom_sections)) {
+    for (const sec of profile.custom_sections) {
+      if (!sec) continue;
+      if (sec.heading) parts.push(sec.heading);
+      if (Array.isArray(sec.items)) parts.push(sec.items.join(' '));
+    }
   }
 
   return parts.filter(Boolean).join('\n\n');
