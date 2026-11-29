@@ -187,6 +187,14 @@ const server = app.listen(PORT, HOST, () => {
   console.log(`⚡ Standalone mode: 100% native Node.js & SQLite`);
   console.log(`================================================================`);
   schedulerRoutes.initCronScheduler(pipelineRoutes.executePipelineScan);
+
+  // Autonomous daily live Gemini model discovery (startup + 24h refresh)
+  const { GEMINI_WATERFALL } = require('./scripts/engine/gemini-models');
+  const { ensureFreshLiveModels, CACHE_TTL_MS } = require('./scripts/engine/model-discovery');
+  ensureFreshLiveModels({ seedModels: GEMINI_WATERFALL }).catch(() => { });
+  setInterval(() => {
+    ensureFreshLiveModels({ seedModels: GEMINI_WATERFALL }).catch(() => { });
+  }, CACHE_TTL_MS).unref();
 });
 server.setTimeout(300000);
 server.keepAliveTimeout = 65000;

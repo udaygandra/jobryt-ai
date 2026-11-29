@@ -4,13 +4,15 @@
 
 ## Current Position
 - **Milestone**: v1.2-Polish-and-Optimization
-- **Phase**: Phase 119: Clean Universal Master Profile, Custom Sections CRUD, AI Evidence Wiring & Zero-Empty-Subheading Rendering
+- **Phase**: Phase 123: Task-Aware Dual-Track Gemini Waterfall, TPM-Aware Multi-Key Scaling & Autonomous Live Discovery
 - **Status**: ✅ Complete
-- **Research File**: [.planning/phases/119/119-RESEARCH.md](.planning/phases/119/119-RESEARCH.md)
-- **Plan File**: [.planning/phases/119/119-PLAN.md](.planning/phases/119/119-PLAN.md)
-- **Summary File**: [.planning/phases/119/119-SUMMARY.md](.planning/phases/119/119-SUMMARY.md)
+- **Plan File**: [.planning/phases/123/123-PLAN.md](.planning/phases/123/123-PLAN.md)
 
 ## Completed Plans & Phases
+- [x] **Phase 123: Task-Aware Dual-Track Gemini Waterfall, TPM-Aware Multi-Key Scaling & Autonomous Live Discovery** (Milestone v1.2)
+- [x] **Phase 122: Transparent AI vs Heuristic Scoring Logs, Reason Telemetry & UI Badges** (Milestone v1.2)
+- [x] **Phase 121: Universal Zero-Hardcoding Architecture (Any Job, Any Skill, Any Experience Level, Any Location)** (Milestone v1.2)
+- [x] **Phase 120: Layout-Agnostic DOCX & PDF Contact/Name Extraction** (Milestone v1.2)
 - [x] **Phase 119: Clean Universal Master Profile, Custom Sections CRUD, AI Evidence Wiring & Zero-Empty-Subheading Rendering** (Milestone v1.2)
 - [x] **Phase 118: Universal Resume-to-Master-Profile Engine, Additive Global Fields & Downstream Verification** (Milestone v1.2)
 - [x] **Phase 117: Dossier-Inspired Typed Requirement Extraction, Bullet-to-Requirement Traceability & Deterministic Tailoring Summary** (Milestone v1.2)

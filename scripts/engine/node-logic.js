@@ -35,16 +35,16 @@ function detectContractType(rawJob) {
 
   // 1. Check raw explicit properties from upstream APIs
   const rawType = String(
-    rawJob.contractType || 
-    rawJob.contract_time || 
-    rawJob.contract_type || 
-    rawJob.job_type || 
-    rawJob.employment_type || 
-    rawJob.jobType || 
-    rawJob.arbeitszeit || 
-    rawJob.tipo_contrato || 
-    rawJob.work_type || 
-    rawJob.UserArea?.Details?.WorkType || 
+    rawJob.contractType ||
+    rawJob.contract_time ||
+    rawJob.contract_type ||
+    rawJob.job_type ||
+    rawJob.employment_type ||
+    rawJob.jobType ||
+    rawJob.arbeitszeit ||
+    rawJob.tipo_contrato ||
+    rawJob.work_type ||
+    rawJob.UserArea?.Details?.WorkType ||
     ''
   ).trim();
 
@@ -383,7 +383,7 @@ function evaluateDynamicTitleFit(jobTitle, targetTitles = []) {
     if (typeof verifyRoleCategoryRelevance === 'function' && !verifyRoleCategoryRelevance(jobTitle, '', targetTitles)) {
       return 15;
     }
-  } catch (_) {}
+  } catch (_) { }
   return 85;
 }
 
@@ -402,19 +402,8 @@ function getMasterProfile() {
   return {};
 }
 
-// Technical and domain skill catalog for estimating posting skill demands
-const TECH_SKILL_CATALOG = [
-  'sql', 'python', 'r', 'excel', 'power bi', 'tableau', 'looker', 'aws', 'azure', 'gcp',
-  'snowflake', 'databricks', 'spark', 'hadoop', 'kafka', 'airflow', 'dbt', 'docker', 'kubernetes',
-  'terraform', 'git', 'ci/cd', 'scala', 'java', 'c++', 'c#', '.net', 'javascript', 'typescript',
-  'react', 'angular', 'vue', 'node', 'nodejs', 'graphql', 'rest', 'api', 'nosql', 'mongodb',
-  'postgresql', 'postgres', 'mysql', 'oracle', 'redshift', 'bigquery', 'jira', 'confluence',
-  'scrum', 'agile', 'etl', 'elt', 'machine learning', 'deep learning', 'pandas', 'numpy',
-  'scikit-learn', 'tensorflow', 'pytorch', 'statistics', 'mathematics', 'bi', 'business intelligence',
-  'data warehousing', 'data modeling', 'data governance', 'alteryx', 'spss', 'sas', 'qlik',
-  'ssis', 'ssrs', 'ssas', 'sap', 'salesforce', 'dynamodb', 'redis', 'cassandra', 'linux',
-  'bash', 'powershell', 'jenkins', 'github actions', 'gitlab'
-];
+// Algorithmic JD competency extraction (zero hardcoded domain/skill lists; unified with tailoring)
+const { extractJDKeywords } = require('./keyword-coverage');
 
 function computeHeuristicScore(job, profileObj = null, settingsObj = null) {
   if (!job) job = {};
@@ -436,7 +425,9 @@ function computeHeuristicScore(job, profileObj = null, settingsObj = null) {
   const candidateSkills = flatSkillsList.map(s => String(s).toLowerCase()).filter(Boolean);
   const supplementalEvidence = [
     ...(Array.isArray(profile.projects) ? profile.projects.map(p => `${p?.name || ''} ${Array.isArray(p?.technologies) ? p.technologies.join(' ') : ''} ${p?.description || ''}`) : []),
-    ...(Array.isArray(profile.custom_sections) ? profile.custom_sections.map(s => `${s?.heading || ''} ${Array.isArray(s?.items) ? s.items.join(' ') : ''}`) : [])
+    ...(Array.isArray(profile.custom_sections) ? profile.custom_sections.map(s => `${s?.heading || ''} ${Array.isArray(s?.items) ? s.items.join(' ') : ''}`) : []),
+    ...(Array.isArray(profile.experience) ? profile.experience.map(e => `${e?.role || e?.title || ''} ${Array.isArray(e?.bullets) ? e.bullets.join(' ') : ''}`) : []),
+    ...(Array.isArray(profile.certifications) ? profile.certifications.map(c => typeof c === 'string' ? c : (c?.name || '')) : [])
   ].join(' ').toLowerCase();
 
   const targetTitles = profile.target_titles || settings.target_roles || (profile.basics?.title ? [profile.basics.title] : []);
@@ -463,167 +454,185 @@ function computeHeuristicScore(job, profileObj = null, settingsObj = null) {
     });
   }
 
-  const jobMentionedTech = TECH_SKILL_CATALOG.filter(tech => {
-    if (tech.length <= 3) {
-      const rx = new RegExp(`\\b${tech.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
-      return rx.test(fullText);
-    }
-    return fullText.includes(tech);
-  });
+      // Unified algorithmic JD demand extraction (works identically across all 100+ industries)
+      let jobDemands = [];
+      try {
+        const extracted = extractJDKeywords(job.description || '', Array.isArray(job.requirements) ? job.requirements : [], profile);
+        jobDemands = extracted
+          .map(k => (typeof k === 'string' ? k : (k?.term || '')).toLowerCase().trim())
+          .filter(t => t.length >= 2);
+      } catch (_) { }
 
-  const missingTechFromJob = jobMentionedTech.filter(tech =>
-    !matchedSkills.some(ms => ms.includes(tech) || tech.includes(ms)) &&
-    !(supplementalEvidence && (tech.length <= 3 ? new RegExp(`\\b${tech.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(supplementalEvidence) : supplementalEvidence.includes(tech)))
+      const matchesEvidence = (term, evidenceStr) => {
+        if (!term || !evidenceStr) return false;
+        if (term.length <= 3) {
+          return new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(evidenceStr);
+        }
+  return evidenceStr.includes(term);
+};
+
+  const missingDemandsFromJob = jobDemands.filter(term =>
+    !matchedSkills.some(ms => ms.includes(term) || term.includes(ms)) &&
+    !matchesEvidence(term, supplementalEvidence)
   );
 
-  const totalJobDemands = Math.max(matchedSkills.length + missingTechFromJob.length, matchedSkills.length);
+// Also credit JD demands evidenced in supplementalEvidence (projects/custom_sections/experience)
+const extraMatchedFromDemands = jobDemands.filter(term =>
+  !matchedSkills.some(ms => ms.includes(term) || term.includes(ms)) &&
+  matchesEvidence(term, supplementalEvidence)
+);
+if (extraMatchedFromDemands.length > 0) {
+  matchedSkills = [...new Set([...matchedSkills, ...extraMatchedFromDemands])];
+}
 
-  // Check if role domain is aligned with candidate target titles
-  let isRoleAligned = true;
-  try {
-    const { verifyRoleCategoryRelevance } = require('../core/geo-helper');
-    if (typeof verifyRoleCategoryRelevance === 'function') {
-      isRoleAligned = verifyRoleCategoryRelevance(title, desc, targetTitles);
-    }
-  } catch (_) { }
+const totalJobDemands = Math.max(matchedSkills.length + missingDemandsFromJob.length, matchedSkills.length);
 
-  if (!isRoleAligned) {
-    disqs.push('Role category is not aligned with target preferences.');
+// Check if role domain is aligned with candidate target titles
+let isRoleAligned = true;
+try {
+  const { verifyRoleCategoryRelevance } = require('../core/geo-helper');
+  if (typeof verifyRoleCategoryRelevance === 'function') {
+    isRoleAligned = verifyRoleCategoryRelevance(title, desc, targetTitles);
   }
+} catch (_) { }
 
-  const isBriefSnippet = desc.trim().length < 400 || desc.trim().split(/\s+/).length < 60;
+if (!isRoleAligned) {
+  disqs.push('Role category is not aligned with target preferences.');
+}
 
-  const hasExactTitleMatch = targetTitles.some(t => {
-    const tLow = (t || '').toLowerCase().trim();
-    return tLow && title.toLowerCase().includes(tLow);
-  });
+const isBriefSnippet = desc.trim().length < 400 || desc.trim().split(/\s+/).length < 60;
 
-  if (!hasSkillKeywords && totalJobDemands === 0) {
-    // Unstated skills edge case: 75% if exact title match, 65% if partial/generic role aligned
-    skillsScore = hasExactTitleMatch ? 75 : (isRoleAligned ? 65 : 45);
-    skillsUnstated = true;
-  } else if (isBriefSnippet && isRoleAligned && (totalJobDemands <= 1 || matchedSkills.length === 0)) {
-    // Snippet-Aware Scoring: brief excerpts that don't enumerate technical bullet points
-    skillsScore = hasExactTitleMatch ? 75 : 65;
-    skillsUnstated = true;
-  } else if (matchedSkills.length === 0) {
-    // 0 skills matched on technical JD: poor fit (38% baseline for transferable/soft skills)
-    skillsScore = 38;
+const hasExactTitleMatch = targetTitles.some(t => {
+  const tLow = (t || '').toLowerCase().trim();
+  return tLow && title.toLowerCase().includes(tLow);
+});
+
+if (!hasSkillKeywords && totalJobDemands === 0) {
+  // Unstated skills edge case: 75% if exact title match, 65% if partial/generic role aligned
+  skillsScore = hasExactTitleMatch ? 75 : (isRoleAligned ? 65 : 45);
+  skillsUnstated = true;
+} else if (isBriefSnippet && isRoleAligned && (totalJobDemands <= 1 || matchedSkills.length === 0)) {
+  // Snippet-Aware Scoring: brief excerpts that don't enumerate technical bullet points
+  skillsScore = hasExactTitleMatch ? 75 : 65;
+  skillsUnstated = true;
+} else if (matchedSkills.length === 0) {
+  // 0 skills matched on technical JD: poor fit (38% baseline for transferable/soft skills)
+  skillsScore = 38;
+} else {
+  // HR-Calibrated scoring curve with encouraging positive favorability (+20% baseline):
+  const matchRatio = matchedSkills.length / Math.max(totalJobDemands, 1);
+  let calculated;
+
+  if (totalJobDemands >= 10 && matchedSkills.length <= 3) {
+    // Wishlist realism: 2-3 core skills against a 10-25 item wishlist indicates solid foundation -> 65-74%
+    calculated = Math.round(55 + (matchRatio * 35) + (matchedSkills.length * 4));
+  } else if (matchedSkills.length >= 6 || (matchRatio >= 0.70 && matchedSkills.length >= 3)) {
+    // Exceptional fit: high volume of tools or majority of stack -> 85-96%
+    calculated = Math.round(75 + (matchRatio * 20) + Math.min(matchedSkills.length, 5));
+  } else if (matchedSkills.length >= 3 && matchRatio >= 0.40) {
+    // Solid fit: 3-5 core tools and reasonable coverage -> 72-82%
+    calculated = Math.round(62 + (matchRatio * 25) + (matchedSkills.length * 2));
+  } else if (matchedSkills.length >= 2) {
+    // Moderate/partial fit: 2 tools -> 60-68%
+    calculated = Math.round(54 + (matchRatio * 25) + (matchedSkills.length * 3));
   } else {
-    // HR-Calibrated scoring curve with encouraging positive favorability (+20% baseline):
-    const matchRatio = matchedSkills.length / Math.max(totalJobDemands, 1);
-    let calculated;
-
-    if (totalJobDemands >= 10 && matchedSkills.length <= 3) {
-      // Wishlist realism: 2-3 core skills against a 10-25 item wishlist indicates solid foundation -> 65-74%
-      calculated = Math.round(55 + (matchRatio * 35) + (matchedSkills.length * 4));
-    } else if (matchedSkills.length >= 6 || (matchRatio >= 0.70 && matchedSkills.length >= 3)) {
-      // Exceptional fit: high volume of tools or majority of stack -> 85-96%
-      calculated = Math.round(75 + (matchRatio * 20) + Math.min(matchedSkills.length, 5));
-    } else if (matchedSkills.length >= 3 && matchRatio >= 0.40) {
-      // Solid fit: 3-5 core tools and reasonable coverage -> 72-82%
-      calculated = Math.round(62 + (matchRatio * 25) + (matchedSkills.length * 2));
-    } else if (matchedSkills.length >= 2) {
-      // Moderate/partial fit: 2 tools -> 60-68%
-      calculated = Math.round(54 + (matchRatio * 25) + (matchedSkills.length * 3));
-    } else {
-      // 1 tool match -> 50-58%
-      calculated = Math.round(48 + (matchRatio * 25) + 3);
-    }
-
-    skillsScore = Math.min(98, Math.max(35, calculated));
+    // 1 tool match -> 50-58%
+    calculated = Math.round(48 + (matchRatio * 25) + 3);
   }
 
-  // Seniority & Title Hierarchy Alignment
-  const wantsExec = targetTitles.some(t => /\b(director|vp|vice president|head of|chief|svp|avp)\b/i.test(t));
-  const wantsManager = wantsExec || targetTitles.some(t => /\b(manager|management)\b/i.test(t));
-  const wantsLead = targetTitles.some(t => /\b(lead|principal|staff|architect)\b/i.test(t));
-  const wantsSenior = wantsLead || targetTitles.some(t => /\b(senior|sr\.?|lead|principal)\b/i.test(t));
+  skillsScore = Math.min(98, Math.max(35, calculated));
+}
 
-  const isExecTitle = /\b(director|vp|vice president|head of|chief|svp|avp)\b/i.test(title);
-  const isManagerTitle = (/\b(manager|general manager)\b/i.test(title) || isExecTitle) && !/\b(product manager|project manager)\b/i.test(targetTitles.join(' '));
-  const isLeadTitle = /\b(team lead|tech lead|technical lead|lead analyst|lead developer|lead engineer|reporting lead|solutions lead)\b/i.test(title) || /^(lead|principal|staff|architect)\b/i.test(title);
-  const isSeniorTitle = /\b(senior|sr\.?)\b/i.test(title);
-  const isJuniorTitle = /\b(junior|jr\.?|intern|internship|co-op|entry level|graduate)\b/i.test(title);
+// Seniority & Title Hierarchy Alignment
+const wantsExec = targetTitles.some(t => /\b(director|vp|vice president|head of|chief|svp|avp)\b/i.test(t));
+const wantsManager = wantsExec || targetTitles.some(t => /\b(manager|management)\b/i.test(t));
+const wantsLead = targetTitles.some(t => /\b(lead|principal|staff|architect)\b/i.test(t));
+const wantsSenior = wantsLead || targetTitles.some(t => /\b(senior|sr\.?|lead|principal)\b/i.test(t));
 
-  let seniorityScore = 85;
+const isExecTitle = /\b(director|vp|vice president|head of|chief|svp|avp)\b/i.test(title);
+const isManagerTitle = (/\b(manager|general manager)\b/i.test(title) || isExecTitle) && !/\b(product manager|project manager)\b/i.test(targetTitles.join(' '));
+const isLeadTitle = /\b(team lead|tech lead|technical lead|lead analyst|lead developer|lead engineer|reporting lead|solutions lead)\b/i.test(title) || /^(lead|principal|staff|architect)\b/i.test(title);
+const isSeniorTitle = /\b(senior|sr\.?)\b/i.test(title);
+const isJuniorTitle = /\b(junior|jr\.?|intern|internship|co-op|entry level|graduate)\b/i.test(title);
 
-  if (isExecTitle && !wantsExec) {
-    seniorityScore = 20;
-    disqs.push('Role is an Executive/Director position; candidate targets individual contributor roles.');
-  } else if (isManagerTitle && !wantsManager) {
-    seniorityScore = 25;
-    disqs.push('Role is a Manager/Executive level position; candidate targets individual contributor roles.');
-  } else if (isLeadTitle && !wantsLead) {
-    // Unrequested Lead/Staff roles capped below qualification threshold
-    seniorityScore = 55;
-    disqs.push('Role is a Lead/Principal position; candidate targets individual contributor / senior roles.');
-  } else if (isSeniorTitle && !wantsSenior) {
-    // Senior stretch match (78%) for mid-level candidates
-    seniorityScore = 78;
-  } else if (isLeadTitle && wantsLead) {
-    seniorityScore = 90;
-  } else if ((wantsExec || wantsManager) && isJuniorTitle) {
-    seniorityScore = 20;
-    disqs.push('Role is an entry-level/junior position; candidate is seeking management or executive roles.');
-  }
+let seniorityScore = 85;
 
-  // Deterministic Location Gate & Radial Score
-  const gateRes = locationGate(job, profile, settings);
-  const locationScore = gateRes.score;
-  if (!gateRes.pass && gateRes.reason) {
-    disqs.push(gateRes.reason);
-  }
+if (isExecTitle && !wantsExec) {
+  seniorityScore = 20;
+  disqs.push('Role is an Executive/Director position; candidate targets individual contributor roles.');
+} else if (isManagerTitle && !wantsManager) {
+  seniorityScore = 25;
+  disqs.push('Role is a Manager/Executive level position; candidate targets individual contributor roles.');
+} else if (isLeadTitle && !wantsLead) {
+  // Unrequested Lead/Staff roles capped below qualification threshold
+  seniorityScore = 55;
+  disqs.push('Role is a Lead/Principal position; candidate targets individual contributor / senior roles.');
+} else if (isSeniorTitle && !wantsSenior) {
+  // Senior stretch match (78%) for mid-level candidates
+  seniorityScore = 78;
+} else if (isLeadTitle && wantsLead) {
+  seniorityScore = 90;
+} else if ((wantsExec || wantsManager) && isJuniorTitle) {
+  seniorityScore = 20;
+  disqs.push('Role is an entry-level/junior position; candidate is seeking management or executive roles.');
+}
 
-  const fnScore = isRoleAligned ? seniorityScore : 15;
+// Deterministic Location Gate & Radial Score
+const gateRes = locationGate(job, profile, settings);
+const locationScore = gateRes.score;
+if (!gateRes.pass && gateRes.reason) {
+  disqs.push(gateRes.reason);
+}
 
-  // 4-Pillar Scoring v2: 45% Skills + 30% Seniority + 10% Function + 15% Location (Gate)
-  const overall = combine({
-    skills: skillsScore,
-    seniority: seniorityScore,
-    fn: fnScore,
-    location: locationScore,
-    gateFailed: !gateRes.pass,
-    disqs
-  });
+const fnScore = isRoleAligned ? seniorityScore : 15;
 
-  const minThreshold = (settings.score_threshold !== undefined)
-    ? Number(settings.score_threshold)
-    : ((typeof process !== 'undefined' && process.env?.MIN_SCORE_THRESHOLD) ? Number(process.env.MIN_SCORE_THRESHOLD) : 60);
-  const isQualified = overall >= minThreshold && disqs.length === 0 && gateRes.pass;
+// 4-Pillar Scoring v2: 45% Skills + 30% Seniority + 10% Function + 15% Location (Gate)
+const overall = combine({
+  skills: skillsScore,
+  seniority: seniorityScore,
+  fn: fnScore,
+  location: locationScore,
+  gateFailed: !gateRes.pass,
+  disqs
+});
 
-  return {
-    ...job,
-    score: overall,
-    overall_score: overall,
-    should_apply: isQualified,
-    skills_edge_case: skillsUnstated,
-    scoring_pillars: {
-      formula: '45% skills + 30% seniority + 10% function + 15% location (gate)',
-      skills_fit_score: skillsScore,
-      seniority_fit_score: seniorityScore,
-      function_fit_score: fnScore,
-      location_fit_score: locationScore,
-      location_gate_passed: gateRes.pass,
-      matched_skills: matchedSkills,
-      unstated_skills_default: skillsUnstated
-    },
-    breakdown: {
-      skills_fit_score: skillsScore,
-      seniority_fit_score: seniorityScore,
-      function_fit_score: fnScore,
-      location_fit_score: locationScore,
-      title_fit_score: fnScore
-    },
-    disqualification_reasons: disqs,
-    priority_level: overall >= 85 ? 'High' : overall >= minThreshold ? 'Medium' : 'Low',
-    key_matched_skills: matchedSkills.slice(0, 10).map(s => s.toUpperCase()),
-    missing_skills: [],
-    notes_concerns: skillsUnstated ? 'Brief or unstated skills posting — positive baseline applied on target role alignment.' : '',
-    reasoning: disqs.length > 0 ? disqs[0] : (skillsUnstated ? 'Brief posting evaluated with positive baseline on target role alignment.' : `Evaluated core skills (${skillsScore}%), seniority (${seniorityScore}%), and location (${locationScore}%).`),
-    why_this_fits: disqs.length > 0 ? 'Seniority / level mismatch' : `Alignment across skills (${skillsScore}%) and location (${locationScore}%)`,
-    parse_error: false
-  };
+const minThreshold = (settings.score_threshold !== undefined)
+  ? Number(settings.score_threshold)
+  : ((typeof process !== 'undefined' && process.env?.MIN_SCORE_THRESHOLD) ? Number(process.env.MIN_SCORE_THRESHOLD) : 60);
+const isQualified = overall >= minThreshold && disqs.length === 0 && gateRes.pass;
+
+return {
+  ...job,
+  score: overall,
+  overall_score: overall,
+  should_apply: isQualified,
+  skills_edge_case: skillsUnstated,
+  scoring_pillars: {
+    formula: '45% skills + 30% seniority + 10% function + 15% location (gate)',
+    skills_fit_score: skillsScore,
+    seniority_fit_score: seniorityScore,
+    function_fit_score: fnScore,
+    location_fit_score: locationScore,
+    location_gate_passed: gateRes.pass,
+    matched_skills: matchedSkills,
+    unstated_skills_default: skillsUnstated
+  },
+  breakdown: {
+    skills_fit_score: skillsScore,
+    seniority_fit_score: seniorityScore,
+    function_fit_score: fnScore,
+    location_fit_score: locationScore,
+    title_fit_score: fnScore
+  },
+  disqualification_reasons: disqs,
+  priority_level: overall >= 85 ? 'High' : overall >= minThreshold ? 'Medium' : 'Low',
+  key_matched_skills: matchedSkills.slice(0, 10).map(s => s.toUpperCase()),
+  missing_skills: [],
+  notes_concerns: skillsUnstated ? 'Brief or unstated skills posting — positive baseline applied on target role alignment.' : '',
+  reasoning: disqs.length > 0 ? disqs[0] : (skillsUnstated ? 'Brief posting evaluated with positive baseline on target role alignment.' : `Evaluated core skills (${skillsScore}%), seniority (${seniorityScore}%), and location (${locationScore}%).`),
+  why_this_fits: disqs.length > 0 ? 'Seniority / level mismatch' : `Alignment across skills (${skillsScore}%) and location (${locationScore}%)`,
+  parse_error: false
+};
 }
 
 // ── LLM Parse Score ─────────────────────────────────────────────────────────
@@ -671,7 +680,8 @@ function runParseScore(item, profileObj = null, settingsObj = null) {
   // 2. Fallback: If LLM failed or response unparseable
   if (item.json?.llm_failed === true || !parsed) {
     const heuristic = computeHeuristicScore(item.json, prof, sett);
-    item.json = { ...item.json, ...heuristic, scored_by: 'Heuristic' };
+    const reason = item.json?.heuristic_reason || (item.json?.llm_failed === true ? 'LLM provider call failed' : 'Malformed or unparseable LLM JSON response');
+    item.json = { ...item.json, ...heuristic, scored_by: 'Heuristic', heuristic_reason: reason };
     item.json.reasoning = item.json.reasoning || "Heuristic Scorer evaluated this job because LLM was offline.";
     Object.assign(item, item.json);
     return item;
@@ -799,6 +809,8 @@ function runParseScore(item, profileObj = null, settingsObj = null) {
       location_fit_score: locationFit,
       title_fit_score: fnFit
     },
+    scored_by: item.json?.scored_by || 'Gemini',
+    scoring_model: item.json?.scoring_model || parsed.scoring_model || '',
     parse_error: false
   };
 

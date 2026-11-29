@@ -689,6 +689,11 @@ router.post('/ai-keys', async (req, res) => {
     });
 
     process.env.GEMINI_API_KEY = cleanKey;
+    try {
+      const { GEMINI_WATERFALL } = require('../../scripts/engine/gemini-models');
+      const { ensureFreshLiveModels } = require('../../scripts/engine/model-discovery');
+      ensureFreshLiveModels({ seedModels: GEMINI_WATERFALL }).catch(() => { });
+    } catch (_) { }
 
     const maskedKey = cleanKey.length > 8 ? `${cleanKey.slice(0, 4)}...${cleanKey.slice(-4)}` : '••••••••';
     return res.json({
@@ -762,6 +767,11 @@ router.put('/ai-keys/:id', async (req, res) => {
       }
       updates.key = cleanKey;
       process.env.GEMINI_API_KEY = cleanKey;
+    try {
+      const { GEMINI_WATERFALL } = require('../../scripts/engine/gemini-models');
+      const { ensureFreshLiveModels } = require('../../scripts/engine/model-discovery');
+      ensureFreshLiveModels({ seedModels: GEMINI_WATERFALL }).catch(() => { });
+    } catch (_) { }
     }
 
     const updatedItem = settingsHelper.updateGeminiKeyInPool(id, updates);
@@ -809,6 +819,11 @@ router.post('/llm-key', async (req, res) => {
     }
 
     process.env.GEMINI_API_KEY = cleanKey;
+    try {
+      const { GEMINI_WATERFALL } = require('../../scripts/engine/gemini-models');
+      const { ensureFreshLiveModels } = require('../../scripts/engine/model-discovery');
+      ensureFreshLiveModels({ seedModels: GEMINI_WATERFALL }).catch(() => { });
+    } catch (_) { }
 
     // 2. Persist to .env for container & terminal persistence
     const rootDir = path.resolve(__dirname, '../../');
@@ -837,6 +852,11 @@ router.post('/llm-key', async (req, res) => {
       email: email.trim(),
       label: email.trim() || 'Primary Account'
     });
+    try {
+      const { GEMINI_WATERFALL } = require('../../scripts/engine/gemini-models');
+      const { ensureFreshLiveModels } = require('../../scripts/engine/model-discovery');
+      ensureFreshLiveModels({ seedModels: GEMINI_WATERFALL }).catch(() => { });
+    } catch (_) { }
 
     const maskedKey = cleanKey.length > 8 ? `${cleanKey.slice(0, 6)}...${cleanKey.slice(-4)}` : '••••••••';
     return res.json({

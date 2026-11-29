@@ -386,6 +386,18 @@ function renderPendingJobs(jobs, isFilterZero = false) {
         : (isStrongMatch ? 'text-[#5FA8A0] bg-[#5FA8A0]/10 border-[#5FA8A0]/25' : 'text-[#D9A441] bg-[#D9A441]/10 border-[#D9A441]/25');
       const scoreDotClass = isHighMatch ? 'bg-emerald-400' : (isStrongMatch ? 'bg-[#5FA8A0]' : 'bg-[#D9A441]');
       const scoreTierLabel = isHighMatch ? 'Top Match (85%+)' : (isStrongMatch ? 'Strong Match (75-84%)' : 'Qualified Match');
+      const rawReasonStr = String(job.reasoning || '');
+      const isHeuristicScored = job.scored_by === 'Heuristic' ||
+        job.llm_failed === true ||
+        /^Evaluated core skills \(\d+%\), seniority \(\d+%\), and location \(\d+%\)\.$/.test(rawReasonStr) ||
+        /^Brief posting evaluated with positive baseline on target role alignment\.$/.test(rawReasonStr);
+      const scoringEngineLabel = isHeuristicScored ? 'Heuristic' : 'Gemini';
+      const scoringEngineTooltip = isHeuristicScored
+        ? `Scored by Local Heuristic${job.heuristic_reason ? ': ' + job.heuristic_reason : ' (AI fallback)'}`
+        : `Scored by Gemini AI${job.scoring_model ? ' (' + job.scoring_model + ')' : ''}`;
+      const scoringEngineBadgeClass = isHeuristicScored
+        ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+        : 'bg-sky-500/10 text-sky-300 border-sky-500/30';
       const jobUrl = job.job_url || job.redirect_url || job.apply_url || job.url || '';
 
       const companyInitial = (job.company || 'J').trim().charAt(0).toUpperCase();
@@ -446,9 +458,14 @@ function renderPendingJobs(jobs, isFilterZero = false) {
 
             <!-- Match Score Badge Gauge & Breakdown Pills -->
             <div class="shrink-0 flex flex-col items-end gap-1.5">
-              <div class="px-3 py-1 text-xs font-bold rounded-lg border ${scoreBadgeClass} font-mono tabular-nums flex items-center gap-1.5 shadow-xs" title="${scoreTierLabel}">
-                <span class="w-1.5 h-1.5 rounded-full ${scoreDotClass}"></span>
-                <span>${score}% Match</span>
+              <div class="flex items-center gap-1.5">
+                <span class="scoring-engine-badge px-2 py-1 text-[10px] font-semibold rounded-lg border ${scoringEngineBadgeClass} font-mono tracking-wide" title="${escapeHtml(scoringEngineTooltip)}">
+                  ${scoringEngineLabel}
+                </span>
+                <div class="px-3 py-1 text-xs font-bold rounded-lg border ${scoreBadgeClass} font-mono tabular-nums flex items-center gap-1.5 shadow-xs" title="${scoreTierLabel}">
+                  <span class="w-1.5 h-1.5 rounded-full ${scoreDotClass}"></span>
+                  <span>${score}% Match</span>
+                </div>
               </div>
               ${job.breakdown ? `
                 <div class="flex items-center gap-1.5 text-[10px] font-mono text-[#9AA0A6] flex-wrap justify-end">

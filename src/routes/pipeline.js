@@ -23,6 +23,8 @@ const {
 } = require('../../scripts/engine/node-logic');
 const { getOptimalConcurrency, yieldEventLoop } = require('../../scripts/engine/adaptive-concurrency');
 const { callLLMProvider, buildDynamicScoringPrompt } = require('../../scripts/engine/llm-provider');
+const { GEMINI_WATERFALL } = require('../../scripts/engine/gemini-models');
+const { ensureFreshLiveModels } = require('../../scripts/engine/model-discovery');
 const { verifyRoleCategoryRelevance, isJobLocationEligible, isJobWorkplaceEligible } = require('../../scripts/core/geo-helper');
 const { classifyWorkMode } = require('../../scripts/engine/board-requests');
 const { getMasterProfile } = require('./profile');
@@ -41,7 +43,7 @@ function getLastScanResult() {
     if (fs.existsSync(filePath)) {
       return JSON.parse(fs.readFileSync(filePath, 'utf8'));
     }
-  } catch (_) {}
+  } catch (_) { }
   return null;
 }
 
@@ -209,6 +211,9 @@ async function executePipelineScan(overrides = {}) {
       freshCount: 0,
       unseenCount: 0,
       scoredCount: 0,
+      scoredByGemini: 0,
+      scoredByHeuristic: 0,
+      heuristicReasons: {},
       qualifiedCount: 0,
       rejectedCount: 0,
       rejectedFreshness: 0,
@@ -235,11 +240,14 @@ async function executePipelineScan(overrides = {}) {
   function addLog(message, level = 'info') {
     const entry = { timestamp: new Date().toISOString(), level, message };
     currentScan.logs.push(entry);
-    if (currentScan.logs.length > 120) currentScan.logs.shift();
+    if (currentScan.logs.length > 300) currentScan.logs.shift();
     console.log(`[Pipeline ${level.toUpperCase()}] ${message}`);
   }
 
   addLog(`Scan triggered (source: ${overrides.source || 'api'}) with roles: ${targetTitles.join(', ')} | Locs: ${targetLocations.join(', ')} | Scope: ${activeScope} | Threshold: ${minThreshold}+`);
+  if (!overrides.skipLLM) {
+    ensureFreshLiveModels({ seedModels: GEMINI_WATERFALL }).catch(() => { });
+  }
 
   if (targetTitles[0]) process.env.ADZUNA_SEARCH_ROLE = targetTitles[0];
   if (targetLocations[0]) process.env.ADZUNA_SEARCH_LOCATION = targetLocations[0];
@@ -293,7 +301,7 @@ async function executePipelineScan(overrides = {}) {
           if (!isNaN(createdMs) && (nowMs - createdMs) > maxAgeMs) {
             isFresh = false;
           }
-        } catch (_) {}
+        } catch (_) { }
       }
 
       if (!isFresh) {
@@ -421,32 +429,50 @@ async function executePipelineScan(overrides = {}) {
       const slice = unseenBatch.slice(i, i + SCORING_CONCURRENCY);
       const scoredSlice = await Promise.all(slice.map(async (job) => {
         let scoredItem = null;
-        if (!overrides.skipLLM && !signal.aborted && activeScanLLMFailures < 8) {
+        let fallbackReason = '';
+        let modelUsed = '';
+
+        if (overrides.skipLLM) {
+          fallbackReason = 'Skip LLM mode enabled';
+        } else if (signal.aborted) {
+          fallbackReason = 'Scan aborted';
+        } else if (activeScanLLMFailures >= 8) {
+          fallbackReason = 'Circuit breaker active (8+ consecutive LLM failures)';
+        } else {
           try {
             const prompt = buildDynamicScoringPrompt(
               { ...profile, locations: targetLocations, target_titles: targetTitles, country_scope: activeScope, commute_radius_km: settings.commute_radius_km },
               job.title,
               job.description
             );
-            const llmPromise = callLLMProvider({ prompt });
-            const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('LLM scoring timeout')), 15000));
+            const llmPromise = callLLMProvider({ prompt, options: { taskType: 'score' } });
+            const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('LLM scoring timeout (15s)')), 15000));
             const llmRes = await Promise.race([llmPromise, timeoutPromise]);
             if (llmRes && llmRes.success) {
               activeScanLLMFailures = 0;
+              modelUsed = llmRes.model_used || llmRes.model || '';
               job.rawText = llmRes.rawText;
               scoredItem = runParseScore(
-                { json: { ...job } },
+                { json: { ...job, scoring_model: modelUsed } },
                 { ...profile, locations: targetLocations, target_titles: targetTitles, country_scope: activeScope },
                 settings
               ).json;
               if (scoredItem && typeof scoredItem.score === 'number') {
-                addLog(`[AI Scoring] Scored "${job.title}" at ${job.company}: ${scoredItem.score}/100 match`, 'info');
+                if (scoredItem.scored_by === 'Heuristic') {
+                  fallbackReason = scoredItem.heuristic_reason || 'Malformed or unparseable LLM JSON response';
+                } else {
+                  scoredItem.scored_by = 'Gemini';
+                  scoredItem.scoring_model = modelUsed || scoredItem.scoring_model || '';
+                  addLog(`[Gemini Scoring] Scored "${job.title}" at ${job.company}: ${scoredItem.score}/100 match${scoredItem.scoring_model ? ` (${scoredItem.scoring_model})` : ''}`, 'info');
+                }
               }
             } else {
               activeScanLLMFailures++;
+              fallbackReason = (llmRes && llmRes.error) ? llmRes.error : 'LLM provider returned failure';
             }
           } catch (llmErr) {
             activeScanLLMFailures++;
+            fallbackReason = llmErr.message || 'LLM scoring error';
             if (activeScanLLMFailures >= 8) {
               addLog(`LLM provider busy or rate-limited (${llmErr.message}). Instant heuristic scorer active for remaining jobs.`, 'warn');
             }
@@ -454,11 +480,28 @@ async function executePipelineScan(overrides = {}) {
         }
 
         if (!scoredItem || typeof scoredItem.score !== 'number') {
-          scoredItem = computeHeuristicScore(
+          const reasonText = fallbackReason || 'LLM response unavailable';
+          const heuristic = computeHeuristicScore(
             job,
             { ...profile, locations: targetLocations, target_titles: targetTitles, country_scope: activeScope, work_type: activeWorkType },
             settings
           );
+          scoredItem = {
+            ...heuristic,
+            scored_by: 'Heuristic',
+            heuristic_reason: reasonText
+          };
+        }
+
+        if (scoredItem.scored_by === 'Heuristic') {
+          const reasonText = scoredItem.heuristic_reason || fallbackReason || 'Fallback heuristic scoring';
+          scoredItem.heuristic_reason = reasonText;
+          currentScan.stats.scoredByHeuristic++;
+          currentScan.stats.heuristicReasons[reasonText] = (currentScan.stats.heuristicReasons[reasonText] || 0) + 1;
+          addLog(`[Heuristic Scoring] "${job.title}" at ${job.company}: ${scoredItem.score}/100 — Reason: ${reasonText}`, 'warn');
+        } else {
+          scoredItem.scored_by = 'Gemini';
+          currentScan.stats.scoredByGemini++;
         }
 
         return {
@@ -471,6 +514,9 @@ async function executePipelineScan(overrides = {}) {
           source: job.source || scoredItem.source || 'Direct',
           match_score: scoredItem.score,
           score: scoredItem.score,
+          scored_by: scoredItem.scored_by,
+          scoring_model: scoredItem.scoring_model || modelUsed || '',
+          heuristic_reason: scoredItem.heuristic_reason || '',
           job_url: job.job_url || job.redirect_url || scoredItem.job_url || '',
           redirect_url: job.redirect_url || job.job_url || scoredItem.redirect_url || '',
           why_this_fits: scoredItem.why_this_fits || scoredItem.reasoning || 'Profile alignment verified',
@@ -579,7 +625,7 @@ async function executePipelineScan(overrides = {}) {
   currentScan.step = 'completed';
   currentScan.completedAt = new Date().toISOString();
   currentScan.durationMs = Date.now() - new Date(currentScan.startedAt).getTime();
-  addLog(`Scan finished: ${allQualifiedJobs.length} qualified opportunities added to approval queue! (${allRejectedJobs.length} below threshold).`);
+  addLog(`Scan finished: ${allQualifiedJobs.length} qualified opportunities added to approval queue! (${allRejectedJobs.length} below threshold) | Scored by Gemini: ${currentScan.stats.scoredByGemini}, Heuristic: ${currentScan.stats.scoredByHeuristic}.`);
 
   saveLastScanResult(currentScan);
 
@@ -593,6 +639,9 @@ async function executePipelineScan(overrides = {}) {
       freshCount: allFreshItems.length,
       unseenCount: allUnseenJobs.length,
       scoredCount: allScoredJobs.length,
+      scoredByGemini: currentScan.stats.scoredByGemini,
+      scoredByHeuristic: currentScan.stats.scoredByHeuristic,
+      heuristicReasons: currentScan.stats.heuristicReasons,
       qualifiedCount: allQualifiedJobs.length,
       rejectedCount: allRejectedJobs.length
     },
@@ -818,7 +867,7 @@ router.post('/evaluate-custom', async (req, res) => {
         rawJob.rawText = llmRes.rawText;
         scoredItem = runParseScore({ json: { ...rawJob } }, profile).json;
       }
-    } catch (_) {}
+    } catch (_) { }
 
     if (!scoredItem || typeof scoredItem.score !== 'number') {
       scoredItem = computeHeuristicScore(rawJob, profile);

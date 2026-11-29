@@ -12,7 +12,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { GEMINI_WATERFALL, getActiveWaterfall } = require('./gemini-models');
+const { GEMINI_WATERFALL, getActiveWaterfall, getWaterfallForTask } = require('./gemini-models');
 const { evictDeadModelAndReplace } = require('./model-discovery');
 
 function getWaterfall() {
@@ -125,6 +125,7 @@ function saveLLMState(state) {
 function isKeyModelAvailable(keyId, m, state, estTokens = 0) {
   const contextMax = m.contextWindow || m.max_tokens || 1048576;
   if (estTokens > contextMax) return false;
+  if (m.tpm && estTokens > m.tpm * 0.85) return false;
 
   const keyObj = state.keys?.[keyId];
   if (!keyObj || keyObj.is_active === false) return false;
@@ -146,6 +147,12 @@ function isKeyModelAvailable(keyId, m, state, estTokens = 0) {
   }
 
   s.minute = (s.minute || []).filter(t => nowSec - t < 60);
+  s.minute_tokens = (s.minute_tokens || []).filter(entry => entry && (nowSec - entry.t < 60));
+
+  if (m.tpm && estTokens > 0) {
+    const recentTpm = s.minute_tokens.reduce((sum, entry) => sum + (Number(entry.tok) || 0), 0);
+    if (recentTpm + estTokens > m.tpm) return false;
+  }
 
   return (
     nowSec >= (s.blocked_until || 0) &&
@@ -187,7 +194,7 @@ function ensureKeyInState(state, keyItem) {
  * 4. Only if ALL keys are rate-limited on Tier N does it fall back to Tier N+1.
  * 5. As soon as cooldown expires on a higher tier, next request promotes back to top tier immediately.
  */
-function getNextAvailableKeyAndModel({ keys = [], estTokens = 0 } = {}) {
+function getNextAvailableKeyAndModel({ keys = [], estTokens = 0, taskType = 'default' } = {}) {
   const state = getLLMState();
   const nowSec = Date.now() / 1000;
 
@@ -218,8 +225,10 @@ function getNextAvailableKeyAndModel({ keys = [], estTokens = 0 } = {}) {
   let earliestUnlock = Infinity;
   let fallbackChoice = null;
 
-  // Iterate over models in strict waterfall priority order (Tier 1 down to Tier 10)
-  for (const m of getWaterfall()) {
+  const taskWaterfall = getWaterfallForTask(taskType);
+
+  // Iterate over models in strict task-aware waterfall priority order
+  for (const m of taskWaterfall) {
     const mid = m.modelId || m.id;
     const contextMax = m.contextWindow || m.max_tokens || 1048576;
     if (estTokens > contextMax) continue;
@@ -271,9 +280,10 @@ function getNextAvailableKeyAndModel({ keys = [], estTokens = 0 } = {}) {
     : 0;
 
   const defaultKey = activeKeys[0] || { id: 'fallback', key: process.env.GEMINI_API_KEY || '', label: 'Default' };
+  const defaultModel = taskWaterfall[0] || getWaterfall()[0];
   return {
-    model: fallbackChoice?.model || getWaterfall()[0],
-    modelId: fallbackChoice?.model?.modelId || getWaterfall()[0].modelId,
+    model: fallbackChoice?.model || defaultModel,
+    modelId: fallbackChoice?.model?.modelId || defaultModel.modelId,
     key: fallbackChoice?.key || defaultKey.key,
     keyId: fallbackChoice?.keyId || defaultKey.id,
     email: fallbackChoice?.email || defaultKey.label || '',
@@ -285,10 +295,11 @@ function getNextAvailableKeyAndModel({ keys = [], estTokens = 0 } = {}) {
 /**
  * Records a successful call for a specific key and model.
  */
-function recordKeyModelCall(keyId, modelId) {
+function recordKeyModelCall(keyId, modelId, estTokens = 0) {
   const state = getLLMState();
   const nowSec = Date.now() / 1000;
   const today = getPacificDateStr();
+  const tokenCount = Math.max(0, Number(estTokens) || 0);
 
   // 1. Update key-specific state
   if (keyId) {
@@ -298,17 +309,21 @@ function recordKeyModelCall(keyId, modelId) {
     }
     const kObj = state.keys[keyId];
     kObj.models = kObj.models || {};
-    const s = kObj.models[modelId] || { calls_today: 0, minute: [], blocked_until: 0, day: today, blacklisted: false };
+    const s = kObj.models[modelId] || { calls_today: 0, minute: [], minute_tokens: [], blocked_until: 0, day: today, blacklisted: false };
     s.minute = (s.minute || []).filter(t => nowSec - t < 60);
     s.minute.push(nowSec);
+    s.minute_tokens = (s.minute_tokens || []).filter(e => e && (nowSec - e.t < 60));
+    if (tokenCount > 0) s.minute_tokens.push({ t: nowSec, tok: tokenCount });
     s.calls_today = (s.calls_today || 0) + 1;
     kObj.models[modelId] = s;
   }
 
   // 2. Also update top-level model state for backward compatibility
-  const topS = state[modelId] || { calls_today: 0, minute: [], blocked_until: 0, day: today };
+  const topS = state[modelId] || { calls_today: 0, minute: [], minute_tokens: [], blocked_until: 0, day: today };
   topS.minute = (topS.minute || []).filter(t => nowSec - t < 60);
   topS.minute.push(nowSec);
+  topS.minute_tokens = (topS.minute_tokens || []).filter(e => e && (nowSec - e.t < 60));
+  if (tokenCount > 0) topS.minute_tokens.push({ t: nowSec, tok: tokenCount });
   topS.calls_today = (topS.calls_today || 0) + 1;
   state[modelId] = topS;
 
@@ -319,7 +334,7 @@ function recordKeyModelCall(keyId, modelId) {
  * Records a rate limit or server error for a specific key and model.
  * On 429: marks only that key as blocked for 60s, allowing other keys to continue.
  * On daily quota: sets calls_today = model.rpd.
- * On 404/403/invalid: blacklists that model for that key so it skips directly to next tier.
+ * On limit:0 (zero free-tier quota) or 404/unsupported: blacklists and evicts model from Top 10.
  */
 function recordKeyModelError(keyId, modelId, error) {
   const state = getLLMState();
@@ -329,13 +344,18 @@ function recordKeyModelError(keyId, modelId, error) {
   const modelConfig = getWaterfall().find(m => (m.modelId === modelId || m.id === modelId));
 
   const applyErrorToState = (s) => {
-    if (errMsg.includes('429') || errMsg.includes('resource_exhausted') || errMsg.includes('quota exceeded')) {
+    const isZeroFreeQuota = /limit:\s*0\b/.test(errMsg) && (errMsg.includes('free_tier') || errMsg.includes('quota'));
+    if (isZeroFreeQuota || errMsg.includes('404') || errMsg.includes('not found') || errMsg.includes('no longer available') || errMsg.includes('is not supported for this api') || errMsg.includes('is not supported for generatecontent')) {
+      s.blacklisted = true;
+      evictDeadModelAndReplace(modelId, GEMINI_WATERFALL);
+      console.warn(`🚫 Model [${modelId}] blacklisted/evicted for key [${keyId || 'default'}] (${errMsg.slice(0, 80)}).`);
+    } else if (errMsg.includes('429') || errMsg.includes('resource_exhausted') || errMsg.includes('quota exceeded')) {
       if (errMsg.includes('per day') || errMsg.includes('daily')) {
         s.calls_today = modelConfig ? modelConfig.rpd : 99999;
         console.warn(`⏳ Key [${keyId || 'default'}] reached daily quota on [${modelId}].`);
       } else {
         s.blocked_until = nowSec + 60; // 60s rolling cooldown
-        console.warn(`⏳ Key [${keyId || 'default'}] blocked for 60s (RPM limit) on [${modelId}].`);
+        console.warn(`⏳ Key [${keyId || 'default'}] blocked for 60s (RPM/TPM limit) on [${modelId}].`);
       }
     } else if (errMsg.includes('skipped slow')) {
       s.blocked_until = nowSec + 300; // 5-minute bypass for high-latency tiers during interactive requests
@@ -345,10 +365,6 @@ function recordKeyModelError(keyId, modelId, error) {
     } else if (errMsg.includes('500') || errMsg.includes('503') || errMsg.includes('service unavailable')) {
       s.blocked_until = nowSec + 60; // 60s cooldown so waterfall advances immediately to next model/key
       console.warn(`⚠️ Key [${keyId || 'default'}] 500/503 error on [${modelId}]. Blocked for 60s.`);
-    } else if (errMsg.includes('404') || errMsg.includes('not found') || errMsg.includes('no longer available') || errMsg.includes('is not supported for this api')) {
-      s.blacklisted = true;
-      evictDeadModelAndReplace(modelId);
-      console.warn(`🚫 Model [${modelId}] blacklisted for key [${keyId || 'default'}] (${errMsg.slice(0, 60)}).`);
     }
   };
 

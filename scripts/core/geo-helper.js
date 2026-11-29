@@ -246,6 +246,10 @@ function detectTargetCountryScope(locations) {
   if (/\b(switzerland|schweiz|suisse|zurich|zürich|geneva)\b/i.test(text)) return 'CH';
   if (/\b(spain|españa|madrid|barcelona)\b/i.test(text)) return 'ES';
 
+  // Explicit country disambiguation (prevents ", CA, USA" California from colliding with Canada "CA")
+  if (/\b(usa|united states|u\.s\.a\.?)\b/i.test(text) && !/\bcanada\b/i.test(text)) return 'US';
+  if (/\bcanada\b/i.test(text) && !/\b(usa|united states|u\.s\.a\.?)\b/i.test(text)) return 'CA';
+
   let hasCaMatch = false;
   for (const token of geo.caTokens) {
     if (token.length <= 2 ? new RegExp(`\\b${token}\\b`, 'i').test(text) : text.includes(token)) {

@@ -1142,7 +1142,7 @@ async function handleResumeFileSelected(event) {
               }
             }
           }
-        } catch (_) { }
+        } catch (_) {}
       }
     } else {
       const errDetail = data.message || data.error || 'Format or resume is not correct please fill the below master profile from UI.';
@@ -1299,7 +1299,7 @@ window.addEventListener('beforeunload', () => {
     try {
       const blob = new Blob([JSON.stringify(currentProfile)], { type: 'application/json' });
       navigator.sendBeacon('/api/profile', blob);
-    } catch (_) { }
+    } catch (_) {}
   }
 });
 

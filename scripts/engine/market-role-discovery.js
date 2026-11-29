@@ -280,11 +280,11 @@ function discoverMarketRoles(existingTitles = [], profile = {}) {
     addTitle('Clinical Healthcare Specialist');
   }
 
-  // ── Universal Dynamic Fallback for ANY uncatalogued role globally ──────────────
+  // ── Universal Dynamic Morphological & Seniority-Calibrated Expansion for ANY role globally ──
   if (results.length < 4 && results.length > 0) {
     const base = results[0];
     const core = base
-      .replace(/^(?:Senior|Junior|Lead|Principal|Staff|Associate)\s+/i, '')
+      .replace(/^(?:Senior|Junior|Lead|Principal|Staff|Associate|Entry[- ]Level|Chief|Head)\s+/i, '')
       .replace(/\s+(?:II|III|IV|I|Specialist|Consultant|Lead)$/i, '')
       .trim();
 
@@ -293,9 +293,29 @@ function discoverMarketRoles(existingTitles = [], profile = {}) {
       if (isSenior) {
         addTitle(`Senior ${core}`);
         addTitle(`Lead ${core}`);
-      } else {
+      } else if (yearsExp > 0 && yearsExp < 2) {
+        addTitle(`Associate ${core}`);
         addTitle(`Junior ${core}`);
+      } else {
+        addTitle(`Associate ${core}`);
       }
+
+      // Structural occupational noun equivalents (profession-agnostic)
+      const nounSwaps = [
+        [/\bEngineer\b/i, 'Developer'],
+        [/\bDeveloper\b/i, 'Engineer'],
+        [/\bManager\b/i, 'Lead'],
+        [/\bCoordinator\b/i, 'Specialist'],
+        [/\bTechnician\b/i, 'Technologist'],
+        [/\bAnalyst\b/i, 'Specialist'],
+        [/\bConsultant\b/i, 'Advisor']
+      ];
+      for (const [rx, rep] of nounSwaps) {
+        if (rx.test(core)) {
+          addTitle(core.replace(rx, rep));
+        }
+      }
+
       addTitle(`${core} Specialist`);
       addTitle(`${core} Consultant`);
       addTitle(`${core} Coordinator`);
@@ -311,14 +331,14 @@ function discoverMarketRoles(existingTitles = [], profile = {}) {
     }
   }
 
-  // If candidate had zero titles to begin with (derive from headline, skills, never hardcode)
+  // If candidate had zero titles to begin with (derive from headline, skills, never hardcode tech)
   if (results.length === 0) {
-    const headline = profile.headline || profile.role || (allSkills[0] ? `${allSkills[0]} Specialist` : 'Technical Specialist');
+    const headline = profile.headline || profile.role || (allSkills[0] ? `${allSkills[0]} Specialist` : 'Specialist');
     const cleanedHeadline = cleanTitle(headline);
     addTitle(cleanedHeadline);
-    addTitle(`Senior ${cleanedHeadline}`);
-    addTitle(`${cleanedHeadline} Specialist`);
+    if (isSenior) addTitle(`Senior ${cleanedHeadline}`);
     addTitle(`${cleanedHeadline} Consultant`);
+    addTitle(`${cleanedHeadline} Coordinator`);
   }
 
   return results.slice(0, 10);

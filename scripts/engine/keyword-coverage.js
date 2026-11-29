@@ -318,7 +318,7 @@ function extractJDKeywords(jdText, jdRequirements = [], masterProfile = null) {
           });
         }
       }
-    } catch (_) {}
+    } catch (_) { }
   }
 
   return Array.from(keywordMap.values());
@@ -407,12 +407,12 @@ function computeKeywordCoverage({ jdText = '', jdRequirements = [], tailoredResu
   const bulletAndSkillsEvidence = `${resumeSections.experience}\n${resumeSections.skills}`.trim() || resumeSections.experience;
   const tailoredProfileProxy = tailoredResume && typeof tailoredResume === 'object'
     ? {
-        experience: Array.isArray(tailoredResume.experience) ? tailoredResume.experience : (masterProfile?.experience || []),
-        skills_categorized: Array.isArray(tailoredResume.skills) ? tailoredResume.skills : [],
-        skills: Array.isArray(tailoredResume.skills)
-          ? tailoredResume.skills.flatMap(s => (typeof s === 'string' ? [s] : (s?.skills || s?.items || [])))
-          : []
-      }
+      experience: Array.isArray(tailoredResume.experience) ? tailoredResume.experience : (masterProfile?.experience || []),
+      skills_categorized: Array.isArray(tailoredResume.skills) ? tailoredResume.skills : [],
+      skills: Array.isArray(tailoredResume.skills)
+        ? tailoredResume.skills.flatMap(s => (typeof s === 'string' ? [s] : (s?.skills || s?.items || [])))
+        : []
+    }
     : masterProfile;
 
   const matched = [];

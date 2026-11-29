@@ -63,7 +63,7 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
     if (!res.ok) {
       const errText = await res.text();
       const isExhausted = errText.includes('RESOURCE_EXHAUSTED') || errText.includes('Quota exceeded');
-      
+
       // Auto-retry once on 429 (Rate Limit) if not completely exhausted
       if (res.status === 429 && !isExhausted && (!config._retryCount || config._retryCount < 1)) {
         let waitMs = 3000;
@@ -73,12 +73,12 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
           if (retryInfo?.retryDelay?.endsWith('s')) {
             waitMs = (parseFloat(retryInfo.retryDelay.replace('s', '')) + 1) * 1000;
           }
-        } catch (_) {}
-        
+        } catch (_) { }
+
         const actualWait = Math.min(waitMs, 3000);
         console.log(`⚠️ HTTP 429 Rate limited. Waiting ${Math.round(actualWait / 1000)}s before retry...`);
         await new Promise(r => setTimeout(r, actualWait));
-        
+
         config._retryCount = (config._retryCount || 0) + 1;
         return await makeRequest(config);
       }
@@ -100,7 +100,7 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
         }
         if (s.api_keys[providerKeyName]) return s.api_keys[providerKeyName];
       }
-    } catch (_) {}
+    } catch (_) { }
     return '';
   };
 
@@ -113,7 +113,7 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
       if (s?.api_keys?.gemini_keys && Array.isArray(s.api_keys.gemini_keys) && s.api_keys.gemini_keys.length > 0) {
         poolKeys = s.api_keys.gemini_keys.filter(k => k.is_active !== false);
       }
-    } catch (_) {}
+    } catch (_) { }
 
     if (poolKeys.length === 0) {
       const singleKey = getKey('GEMINI_API_KEY', 'gemini') || getKey('GOOGLE_API_KEY', 'google');
@@ -127,22 +127,19 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
     }
 
     const estTokens = prompt?.length ? Math.ceil(prompt.length / 4) : 0;
+    const taskType = options.taskType || (options.lowLatency ? 'score' : 'default');
     const maxAttempts = Math.max(10, poolKeys.length * 6);
     let lastGeminiError = null;
 
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      const selection = getNextAvailableKeyAndModel({ keys: poolKeys, estTokens });
-      const currentModel = model || selection.modelId || selection.model?.modelId || selection.model?.id || 'gemini-3.8-flash';
+      const selection = getNextAvailableKeyAndModel({ keys: poolKeys, estTokens, taskType });
+      const currentModel = model || selection.modelId || selection.model?.modelId || selection.model?.id || 'gemini-4-hydrogen';
       const activeKey = selection.key;
       const keyId = selection.keyId;
 
       // Skip non-JSON / high-latency Gemma or stalled upstream tiers when structured JSON or fast interactive mode is requested
       if (!model && (options.skipGemma || options.lowLatency) && /^gemma-/i.test(currentModel)) {
         recordKeyModelError(keyId, currentModel, new Error('Skipped slow Gemma tier for fast JSON synthesis'));
-        continue;
-      }
-      if (!model && options.lowLatency && /^gemini-3\.(?:8|7|6|5)-flash$/i.test(currentModel)) {
-        recordKeyModelError(keyId, currentModel, new Error('Skipped slow tier for low-latency interactive synthesis'));
         continue;
       }
 
@@ -169,7 +166,7 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
         });
 
         const rawText = response.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        recordKeyModelCall(keyId, currentModel);
+        recordKeyModelCall(keyId, currentModel, estTokens);
 
         return {
           success: true,
@@ -209,16 +206,16 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
       if (['openai', 'groq', 'deepseek', 'openrouter'].includes(selectedProvider)) {
         const keyMap = { openai: 'OPENAI_API_KEY', groq: 'GROQ_API_KEY', deepseek: 'DEEPSEEK_API_KEY', openrouter: 'OPENROUTER_API_KEY' };
         const baseMap = { openai: 'https://api.openai.com/v1', groq: 'https://api.groq.com/openai/v1', deepseek: 'https://api.deepseek.com/v1', openrouter: 'https://openrouter.ai/api/v1' };
-        
+
         const apiKey = getKey(keyMap[selectedProvider], selectedProvider);
         const baseUrl = (env[`${selectedProvider.toUpperCase()}_BASE_URL`] || baseMap[selectedProvider]).replace(/\/+$/, '');
-        
+
         if (!apiKey) throw new Error(`${keyMap[selectedProvider]} is not set.`);
-        
+
         const messages = [];
         if (systemInstruction) messages.push({ role: 'system', content: systemInstruction });
         messages.push({ role: 'user', content: prompt });
-        
+
         const body = {
           model: currentModel,
           messages,
@@ -242,7 +239,7 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
       if (selectedProvider === 'claude' || selectedProvider === 'anthropic') {
         const apiKey = getKey('ANTHROPIC_API_KEY', 'claude') || getKey('CLAUDE_API_KEY', 'claude');
         if (!apiKey) throw new Error('ANTHROPIC_API_KEY is not set.');
-        
+
         const body = {
           model: currentModel,
           max_tokens: options.maxOutputTokens || options.max_tokens || 8192,
@@ -266,7 +263,7 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
       if (selectedProvider === 'ollama') {
         const baseUrl = (env.OLLAMA_BASE_URL || 'http://localhost:11434').replace(/\/+$/, '');
         const fullPrompt = systemInstruction ? `${systemInstruction}\n\n${prompt}` : prompt;
-        
+
         const body = { model: currentModel, prompt: fullPrompt, stream: false, format: 'json' };
         if (typeof options.temperature === 'number') body.options = { temperature: options.temperature };
 
@@ -313,14 +310,14 @@ function parseLLMJsonResponse(rawText) {
 
   try {
     return JSON.parse(cleanText);
-  } catch (_) {}
+  } catch (_) { }
 
   const start = cleanText.indexOf('{');
   const end = cleanText.lastIndexOf('}');
   if (start !== -1 && end !== -1 && end > start) {
     try {
       return JSON.parse(cleanText.slice(start, end + 1));
-    } catch (_) {}
+    } catch (_) { }
   }
   return null;
 }
@@ -336,7 +333,7 @@ function buildDynamicScoringPrompt(profileObj, jobTitle, jobDescription, company
   const summary = profileObj.summary || '';
   const workStatus = profileObj.contact?.status || profileObj.work_authorization || 'Permanent Resident / Authorized to work';
   const yearsExperience = profileObj.years_of_experience || (Array.isArray(profileObj.experience) ? Math.max(1, profileObj.experience.length * 2) : 3);
-  
+
   const experienceSummary = Array.isArray(profileObj.experience)
     ? profileObj.experience.map(e => `${e.role}${e.project ? ` (${e.project})` : ''} at ${e.company} (${e.dates})`).join('; ')
     : '';
