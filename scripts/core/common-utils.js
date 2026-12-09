@@ -126,20 +126,61 @@ function readJsonFile(filePath, fallback = null) {
   return fallback;
 }
 
+const crypto = require('crypto');
+
+// ── Atomic File Writer ──────────────────────────────────────────────────────
+// Crash-safe temp-file + fsync + rename with Windows EPERM/EBUSY retry.
+function writeFileAtomicSync(filePath, content, encoding = 'utf8') {
+  const dir = path.dirname(filePath);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+  let fd = null;
+  try {
+    fd = fs.openSync(tmpPath, 'w', 0o664);
+    if (Buffer.isBuffer(content)) {
+      fs.writeSync(fd, content, 0, content.length);
+    } else {
+      fs.writeSync(fd, String(content), undefined, encoding);
+    }
+    try { fs.fsyncSync(fd); } catch (_) {}
+    fs.closeSync(fd);
+    fd = null;
+
+    let lastErr = null;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        fs.renameSync(tmpPath, filePath);
+        return true;
+      } catch (err) {
+        lastErr = err;
+        if (err && (err.code === 'EPERM' || err.code === 'EBUSY' || err.code === 'EACCES') && attempt < 3) {
+          const waitUntil = Date.now() + 25 * (attempt + 1);
+          while (Date.now() < waitUntil) { /* brief sync backoff for Windows file lock */ }
+          continue;
+        }
+        throw err;
+      }
+    }
+    if (lastErr) throw lastErr;
+    return true;
+  } catch (err) {
+    if (fd !== null) {
+      try { fs.closeSync(fd); } catch (_) {}
+    }
+    try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (_) {}
+    throw err;
+  }
+}
+
 // ── Write JSON File ─────────────────────────────────────────────────────────
-// Writes a JavaScript object to a JSON file (pretty-printed).
+// Writes a JavaScript object to a JSON file atomically (pretty-printed).
 // Creates parent directories if they don't exist.
 function writeJsonFile(filePath, data) {
   try {
-    // Create parent directories if needed
-    const dir = path.dirname(filePath);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
-
-    // Write the JSON file
     const jsonStr = JSON.stringify(data, null, 2);
-    fs.writeFileSync(filePath, jsonStr, 'utf8');
+    writeFileAtomicSync(filePath, jsonStr, 'utf8');
     return true;
   } catch (err) {
     console.error(`[common-utils] Failed to write ${filePath}: ${err.message}`);
@@ -160,16 +201,53 @@ function sanitizeFilename(name, fallback = 'document') {
   return cleaned || fallback;
 }
 
+// ── Strict Tailored Artifact Filename Validator ─────────────────────────────
+// Validates a resume/cover-letter filename (basename only, safe chars, .docx/.pdf).
+function sanitizeArtifactFilename(name, expectedExt = null) {
+  if (!name || typeof name !== 'string') return null;
+  const trimmed = name.trim();
+  if (!trimmed || trimmed.includes('/') || trimmed.includes('\\') || trimmed.includes('..') || trimmed.includes('\0')) {
+    return null;
+  }
+  const base = path.basename(trimmed);
+  if (base !== trimmed) return null;
+  if (!/^[A-Za-z0-9._-]+\.(docx|pdf)$/i.test(base)) return null;
+  if (expectedExt) {
+    const extNorm = expectedExt.startsWith('.') ? expectedExt.toLowerCase() : `.${expectedExt.toLowerCase()}`;
+    if (!base.toLowerCase().endsWith(extNorm)) return null;
+  }
+  return base;
+}
+
 // ── Safe Path Join ──────────────────────────────────────────────────────────
 // Joins path segments and VERIFIES the result stays within the base directory.
-// Throws an error if someone tries to escape (e.g. using "../../").
+// Throws an error if someone tries to escape (e.g. using "../../" or sibling prefix).
 function safeJoin(baseDir, ...parts) {
   const resolvedBase = path.resolve(baseDir);
   const resolvedTarget = path.resolve(resolvedBase, ...parts);
-  if (!resolvedTarget.startsWith(resolvedBase)) {
+  if (resolvedTarget !== resolvedBase && !resolvedTarget.startsWith(resolvedBase + path.sep)) {
     throw new Error('Security violation: path traversal detected outside base directory');
   }
   return resolvedTarget;
+}
+
+// ── Spreadsheet Formula Injection Guard ─────────────────────────────────────
+function neutralizeSpreadsheetCell(val) {
+  if (val == null) return '';
+  const str = String(val);
+  if (/^[\s]*[=+\-@\t\r]/.test(str)) {
+    return `'${str}`;
+  }
+  return str;
+}
+
+// ── Secret Masking Helper ───────────────────────────────────────────────────
+function maskSecret(val) {
+  if (!val || typeof val !== 'string') return '';
+  const trimmed = val.trim();
+  if (!trimmed) return '';
+  if (trimmed.length <= 8) return '••••••••';
+  return `${trimmed.slice(0, 4)}...${trimmed.slice(-4)}`;
 }
 
 module.exports = {
@@ -179,6 +257,10 @@ module.exports = {
   safeJsonParse,
   readJsonFile,
   writeJsonFile,
+  writeFileAtomicSync,
   sanitizeFilename,
+  sanitizeArtifactFilename,
   safeJoin,
+  neutralizeSpreadsheetCell,
+  maskSecret,
 };

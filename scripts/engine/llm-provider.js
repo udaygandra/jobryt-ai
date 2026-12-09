@@ -16,6 +16,7 @@ const {
   getNextAvailableKeyAndModel,
   recordKeyModelCall,
   recordKeyModelError,
+  releaseInFlight,
   getNextWaterfallModel,
   getAvailableWaterfallModels,
   isModelAvailable,
@@ -44,6 +45,8 @@ const DEFAULT_MODELS = {
  */
 async function callLLMProvider({ prompt, systemInstruction = '', provider, model, env = process.env, httpRequestHelper = null, options = {} }) {
   const selectedProvider = (provider || env.LLM_PROVIDER || 'gemini').toLowerCase().trim();
+  const waterfallStartMs = Date.now();
+  const maxTotalMs = Number(options.maxTotalMs || 0);
 
   // Helper for making HTTP requests with automatic 429 rate limit retries
   const makeRequest = async (config) => {
@@ -53,11 +56,20 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
     if (config.json && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
 
     const defaultTimeout = options.lowLatency ? 4500 : 8000;
+    const baseTimeout = config.timeoutMs || options.timeoutMs || defaultTimeout;
+    const remainingBudgetMs = maxTotalMs > 0 ? (maxTotalMs - (Date.now() - waterfallStartMs)) : null;
+    if (remainingBudgetMs !== null && remainingBudgetMs <= 0) {
+      throw new Error(`Waterfall deadline exceeded (${maxTotalMs}ms)`);
+    }
+    const effectiveTimeout = remainingBudgetMs !== null
+      ? Math.max(2500, Math.min(baseTimeout, remainingBudgetMs))
+      : baseTimeout;
+
     const res = await fetch(config.url, {
       method: config.method || 'POST',
       headers,
       body: config.body ? JSON.stringify(config.body) : undefined,
-      signal: AbortSignal.timeout(config.timeoutMs || options.timeoutMs || defaultTimeout)
+      signal: AbortSignal.timeout(effectiveTimeout)
     });
 
     if (!res.ok) {
@@ -106,14 +118,18 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
 
   // 1. Google Gemini Multi-Key Pool & Highest-Model Waterfall Execution
   if (selectedProvider === 'gemini' || selectedProvider === 'google') {
-    let poolKeys = [];
-    try {
-      const { getSettings } = require('../core/settings-helper');
-      const s = getSettings();
-      if (s?.api_keys?.gemini_keys && Array.isArray(s.api_keys.gemini_keys) && s.api_keys.gemini_keys.length > 0) {
-        poolKeys = s.api_keys.gemini_keys.filter(k => k.is_active !== false);
-      }
-    } catch (_) { }
+    let poolKeys = Array.isArray(options.keys) && options.keys.length > 0
+      ? options.keys.filter(k => k && k.is_active !== false && k.key)
+      : [];
+    if (poolKeys.length === 0) {
+      try {
+        const { getSettings } = require('../core/settings-helper');
+        const s = getSettings();
+        if (s?.api_keys?.gemini_keys && Array.isArray(s.api_keys.gemini_keys) && s.api_keys.gemini_keys.length > 0) {
+          poolKeys = s.api_keys.gemini_keys.filter(k => k.is_active !== false);
+        }
+      } catch (_) { }
+    }
 
     if (poolKeys.length === 0) {
       const singleKey = getKey('GEMINI_API_KEY', 'gemini') || getKey('GOOGLE_API_KEY', 'google');
@@ -130,26 +146,44 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
     const taskType = options.taskType || (options.lowLatency ? 'score' : 'default');
     const maxAttempts = Math.max(10, poolKeys.length * 6);
     let lastGeminiError = null;
+    let waitedForCooldown = false;
 
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      const selection = getNextAvailableKeyAndModel({ keys: poolKeys, estTokens, taskType });
+      if (maxTotalMs > 0 && (Date.now() - waterfallStartMs) >= maxTotalMs) {
+        lastGeminiError = new Error(`Waterfall deadline exceeded (${maxTotalMs}ms)`);
+        break;
+      }
+      const selection = getNextAvailableKeyAndModel({ keys: poolKeys, estTokens, taskType, reserve: !model });
+
+      if (!model && selection.waitMs > 0) {
+        if (!options.lowLatency && !waitedForCooldown && selection.waitMs <= 25000) {
+          waitedForCooldown = true;
+          console.log(`⏳ [Gemini Pool] All tiers in brief RPM cooldown — waiting ${Math.ceil(selection.waitMs / 1000)}s before resuming...`);
+          await new Promise(r => setTimeout(r, selection.waitMs));
+          continue;
+        }
+        lastGeminiError = new Error(`All Gemini keys in RPM cooldown (next available in ${Math.ceil(selection.waitMs / 1000)}s)`);
+        break;
+      }
+
       const currentModel = model || selection.modelId || selection.model?.modelId || selection.model?.id || 'gemini-4-hydrogen';
       const activeKey = selection.key;
       const keyId = selection.keyId;
 
-      // Skip non-JSON / high-latency Gemma or stalled upstream tiers when structured JSON or fast interactive mode is requested
-      if (!model && (options.skipGemma || options.lowLatency) && /^gemma-/i.test(currentModel)) {
-        recordKeyModelError(keyId, currentModel, new Error('Skipped slow Gemma tier for fast JSON synthesis'));
-        continue;
-      }
-
       try {
+        // Skip non-JSON / high-latency Gemma or stalled upstream tiers when structured JSON or fast interactive mode is requested
+        if (!model && (options.skipGemma || options.lowLatency) && /^gemma-/i.test(currentModel)) {
+          recordKeyModelError(keyId, currentModel, new Error('Skipped slow Gemma tier for fast JSON synthesis'));
+          continue;
+        }
+
+        const wantPlainText = options.responseFormat === 'text' || options.jsonMode === false;
         const cleanPrompt = (typeof prompt === 'string' && prompt.trim().length > 0) ? prompt : (options.prompt || 'Evaluate fit and output JSON: {"score": 75, "reason": "Evaluated"}');
         const contents = [{ role: 'user', parts: [{ text: cleanPrompt }] }];
         const body = {
           contents,
           generationConfig: {
-            responseMimeType: 'application/json',
+            responseMimeType: wantPlainText ? 'text/plain' : 'application/json',
             temperature: typeof options.temperature === 'number' ? options.temperature : 0.4,
             maxOutputTokens: options.maxOutputTokens || options.max_tokens || 8192
           }
@@ -160,7 +194,8 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
         }
 
         const response = await makeRequest({
-          url: `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent?key=${activeKey}`,
+          url: `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent`,
+          headers: { 'x-goog-api-key': activeKey },
           body,
           json: true,
         });
@@ -185,6 +220,10 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
         lastGeminiError = err;
 
         if (model) break; // User explicitly locked a single model
+      } finally {
+        if (selection.reserved) {
+          releaseInFlight(keyId, selection.modelId || currentModel, estTokens);
+        }
       }
     }
 
@@ -200,6 +239,10 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
   let lastError = null;
 
   for (const currentModel of modelList) {
+    if (maxTotalMs > 0 && (Date.now() - waterfallStartMs) >= maxTotalMs) {
+      lastError = new Error(`Waterfall deadline exceeded (${maxTotalMs}ms)`);
+      break;
+    }
     try {
 
       // 2. OpenAI / Groq / DeepSeek / OpenRouter (OpenAI-compatible APIs)
@@ -216,13 +259,14 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
         if (systemInstruction) messages.push({ role: 'system', content: systemInstruction });
         messages.push({ role: 'user', content: prompt });
 
+        const wantPlainText = options.responseFormat === 'text' || options.jsonMode === false;
         const body = {
           model: currentModel,
           messages,
-          response_format: { type: 'json_object' },
           temperature: typeof options.temperature === 'number' ? options.temperature : 0.4,
           max_tokens: options.maxOutputTokens || options.max_tokens || 4096
         };
+        if (!wantPlainText) body.response_format = { type: 'json_object' };
         if (options.topP !== undefined) body.top_p = options.topP;
 
         const response = await makeRequest({
@@ -264,7 +308,9 @@ async function callLLMProvider({ prompt, systemInstruction = '', provider, model
         const baseUrl = (env.OLLAMA_BASE_URL || 'http://localhost:11434').replace(/\/+$/, '');
         const fullPrompt = systemInstruction ? `${systemInstruction}\n\n${prompt}` : prompt;
 
-        const body = { model: currentModel, prompt: fullPrompt, stream: false, format: 'json' };
+        const wantPlainText = options.responseFormat === 'text' || options.jsonMode === false;
+        const body = { model: currentModel, prompt: fullPrompt, stream: false };
+        if (!wantPlainText) body.format = 'json';
         if (typeof options.temperature === 'number') body.options = { temperature: options.temperature };
 
         const response = await makeRequest({
@@ -357,6 +403,7 @@ Description: {{JOB_DESCRIPTION}}
 </job_posting>
 
 SPECIAL EDGE CASE: If no specific technical skills are mentioned in the job description, set skills_fit_score = 90.
+SKILL FIELD CONTRACT: For key_matched_skills and missing_skills, emit ONLY atomic resume-addable hard skills, tools, domain methodologies, or licenses/certifications (1-4 words each). Exclude degrees, years of experience, action clauses, soft traits, work conditions, cities/employers, UI chrome, or bundled "A or B" compounds.
 
 Return ONLY JSON. Do NOT compute overall_score or should_apply.
 {

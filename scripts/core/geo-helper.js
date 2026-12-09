@@ -507,7 +507,7 @@ function detectCountryFromLocation(locStr, geo) {
   return null;
 }
 
-function getCandidateAllowedCountries(candLocations = [], countryScope = 'CA', geo) {
+function getCandidateAllowedCountries(candLocations = [], countryScope = 'AUTO', geo) {
   const allowed = new Set();
   const cScope = String(countryScope || '').toUpperCase().trim();
 
@@ -534,7 +534,7 @@ function getCandidateAllowedCountries(candLocations = [], countryScope = 'CA', g
     if (c) allowed.add(c);
   }
 
-  if (allowed.size === 0) allowed.add('CA');
+  if (allowed.size === 0) return 'ALL';
   return allowed;
 }
 
@@ -2071,8 +2071,134 @@ async function searchLiveCities(query, countryCode) {
   return uniqueResults;
 }
 
+const GLOBAL_COUNTRY_EXPANSIONS = Object.freeze({
+  US: 'united states usa',
+  CA: 'canada',
+  GB: 'united kingdom uk england scotland wales great britain',
+  UK: 'united kingdom uk england scotland wales great britain',
+  DE: 'germany deutschland',
+  AU: 'australia new south wales nsw victoria queensland western australia south australia',
+  FR: 'france',
+  IN: 'india karnataka maharashtra telangana tamil nadu delhi',
+  NL: 'netherlands holland',
+  SG: 'singapore',
+  BR: 'brazil brasil sao paulo rio de janeiro',
+  IT: 'italy italia',
+  PL: 'poland polska',
+  ZA: 'south africa',
+  AT: 'austria osterreich',
+  NZ: 'new zealand',
+  MX: 'mexico',
+  AE: 'uae united arab emirates dubai abu dhabi',
+  JP: 'japan',
+  ES: 'spain espana',
+  CH: 'switzerland schweiz suisse zurich geneva basel',
+  IE: 'ireland dublin cork galway',
+  SE: 'sweden sverige'
+});
+
+const SCHEDULE_OR_CONTRACT_TAG_RE = /^(?:remote|hybrid|onsite|on-site|wfh|wfo|in-office|full[- ]time|part[- ]time|contract|permanent|temp(?:-to-perm)?|ftc(?:\s+\d+\s*(?:months?|mos?))?|per\s+diem|prn|locum|casual|seasonal|union|non-union|bilingual|(?:\d{1,2}\s*[- ]?(?:hr|hour)s?\s+)?(?:day|night|evening|weekend|rotating|swing)(?:\s+shifts?)?|\d{1,2}\s*[- ]?(?:hr|hour)s?\s*(?:shifts?)?|band\s+\d+[a-z]?|grade\s+\d+|level\s+\d+|mac\s+expert)$/i;
+
+/**
+ * Dynamically expands any global location string(s) using geo-hierarchy.json & SUPPORTED_COUNTRIES
+ * so cover letter / summary truth gates recognize state, province, and country names worldwide.
+ */
+function expandLocationHierarchyTokens(locInputs = []) {
+  const list = (Array.isArray(locInputs) ? locInputs : [locInputs]).filter(Boolean);
+  if (list.length === 0) return '';
+  const geo = loadGeoHierarchy();
+  const tokens = new Set();
+
+  const addPhrase = (val) => {
+    const clean = deaccent(String(val || '').toLowerCase()).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!clean) return;
+    tokens.add(clean);
+    for (const w of clean.split(' ')) {
+      if (w.length >= 2) tokens.add(w);
+    }
+  };
+
+  for (const rawLoc of list) {
+    const rawStr = String(rawLoc || '').trim();
+    if (!rawStr) continue;
+    addPhrase(rawStr);
+    const normLoc = deaccent(rawStr.toLowerCase());
+    const parts = normLoc.split(/[,/|()-]+/).map(s => s.trim()).filter(Boolean);
+
+    const countryCode = detectCountryFromLocation(rawStr, geo);
+    if (countryCode && GLOBAL_COUNTRY_EXPANSIONS[countryCode]) {
+      addPhrase(GLOBAL_COUNTRY_EXPANSIONS[countryCode]);
+    }
+    if (countryCode) {
+      const sc = SUPPORTED_COUNTRIES.find(c => c.code === countryCode);
+      if (sc?.name) addPhrase(sc.name);
+    }
+
+    for (const p of (geo.data?.canadian_provinces || [])) {
+      const pn = deaccent((p.name || '').toLowerCase());
+      const pc = (p.code || '').toLowerCase();
+      if (parts.includes(pn) || parts.includes(pc) || normLoc.includes(pn)) {
+        addPhrase(p.name);
+        addPhrase(p.code);
+        addPhrase('canada');
+      }
+    }
+    for (const s of (geo.data?.us_states || [])) {
+      const sn = deaccent((s.name || '').toLowerCase());
+      const sc = (s.code || '').toLowerCase();
+      if (parts.includes(sn) || parts.includes(sc) || normLoc.includes(sn)) {
+        addPhrase(s.name);
+        addPhrase(s.code);
+        addPhrase('united states usa');
+      }
+    }
+    for (const cityObj of (geo.data?.cities || [])) {
+      const names = (cityObj.names || []).map(n => deaccent(String(n || '').toLowerCase()));
+      if (names.some(n => parts.includes(n) || normLoc === n || (n.length >= 4 && normLoc.includes(n)))) {
+        names.forEach(addPhrase);
+        if (cityObj.region) addPhrase(cityObj.region);
+        if (cityObj.country) addPhrase(cityObj.country);
+        if (cityObj.country_code && GLOBAL_COUNTRY_EXPANSIONS[cityObj.country_code.toUpperCase()]) {
+          addPhrase(GLOBAL_COUNTRY_EXPANSIONS[cityObj.country_code.toUpperCase()]);
+        }
+      }
+    }
+  }
+
+  return [...tokens].join(' ');
+}
+
+/**
+ * Returns true when a title parenthetical or suffix is purely workplace, schedule, contract, or geographic metadata.
+ */
+function isLocationOrScheduleTag(rawTag = '') {
+  const clean = String(rawTag || '').trim();
+  if (!clean) return false;
+  if (SCHEDULE_OR_CONTRACT_TAG_RE.test(clean) || /\bmac\s+expert\b/i.test(clean)) return true;
+
+  const geo = loadGeoHierarchy();
+  const pieces = clean.split(/[,/|&]+/).map(s => s.trim()).filter(Boolean);
+  if (pieces.length === 0) return false;
+
+  return pieces.every(piece => {
+    if (SCHEDULE_OR_CONTRACT_TAG_RE.test(piece)) return true;
+    const pLow = deaccent(piece.toLowerCase());
+    if (detectCountryFromLocation(piece, geo)) return true;
+    if (geo.caTokens?.has(pLow) || geo.usTokens?.has(pLow)) return true;
+    for (const set of (geo.countryTokens?.values() || [])) {
+      if (set.has(pLow)) return true;
+    }
+    for (const set of (geo.countryRegions?.values() || [])) {
+      if (set.has(pLow)) return true;
+    }
+    return false;
+  });
+}
+
 module.exports = {
   loadGeoHierarchy,
+  expandLocationHierarchyTokens,
+  isLocationOrScheduleTag,
   formatLocationName,
   detectTargetCountryScope,
   getSearchLocationQuery,

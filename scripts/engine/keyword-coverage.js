@@ -25,14 +25,14 @@ const { matchConceptToProfileEvidence } = require('../core/taxonomy-resolver');
  * Bidirectional matching: encountering any form searches all group variants.
  */
 const SYNONYMS = [
-  // Tech & Cloud
+  // Tech, Cloud & Data
   ['javascript', 'js'],
   ['typescript', 'ts'],
-  ['kubernetes', 'k8s'],
+  ['kubernetes', 'k8s', 'container orchestration'],
   ['machine learning', 'ml'],
   ['artificial intelligence', 'ai'],
-  ['ci/cd', 'cicd', 'continuous integration', 'continuous delivery'],
-  ['infrastructure as code', 'iac'],
+  ['ci/cd', 'cicd', 'continuous integration', 'continuous delivery', 'jenkins', 'github actions', 'gitlab ci'],
+  ['infrastructure as code', 'iac', 'terraform'],
   ['natural language processing', 'nlp'],
   ['large language model', 'large language models', 'llm', 'llms'],
   ['amazon web services', 'aws'],
@@ -44,32 +44,41 @@ const SYNONYMS = [
   ['vue', 'vue.js', 'vuejs'],
   ['python', 'py'],
   ['golang', 'go'],
-  ['rest api', 'rest apis', 'restful api', 'restful'],
-  ['object oriented programming', 'oop'],
-  // Healthcare & Clinical
+  ['rest', 'rest api', 'rest apis', 'restful api', 'restful apis', 'restful'],
+  ['object oriented programming', 'oop', 'object-oriented'],
+  ['etl', 'elt', 'etl/elt', 'data pipeline', 'data pipelines'],
+  // Healthcare, Clinical & Pharmacy
   ['registered nurse', 'rn'],
   ['intensive care unit', 'icu'],
   ['pediatric intensive care unit', 'picu'],
   ['emergency room', 'emergency department', 'er', 'ed'],
-  ['electronic health records', 'electronic medical records', 'ehr', 'emr', 'epic'],
-  ['advanced cardiovascular life support', 'acls'],
+  ['electronic health records', 'electronic medical records', 'ehr', 'emr', 'epic', 'cerner'],
+  ['advanced cardiovascular life support', 'advanced cardiac life support', 'acls'],
   ['basic life support', 'bls'],
-  // Finance & Accounting
-  ['generally accepted accounting principles', 'gaap'],
+  ['medication therapy management', 'mtm'],
+  // Finance, Accounting & Investment Banking
+  ['generally accepted accounting principles', 'gaap', 'us gaap'],
   ['international financial reporting standards', 'ifrs'],
   ['certified public accountant', 'cpa'],
   ['chartered financial analyst', 'cfa'],
   ['discounted cash flow', 'dcf'],
-  ['profit and loss', 'p&l', 'p and l'],
-  ['securities and exchange commission', 'sec'],
-  // Operations, Management & Engineering
-  ['lean six sigma', 'six sigma'],
-  ['enterprise resource planning', 'erp', 'sap'],
-  ['customer relationship management', 'crm', 'salesforce'],
+  ['profit and loss', 'p&l', 'p and l', 'general ledger'],
+  ['securities and exchange commission', 'sec', 'sec reporting'],
+  // Operations, Engineering, Trades, Legal, Marketing, Sales, Education, Hospitality, UX & HR
+  ['lean six sigma', 'six sigma', 'kaizen'],
+  ['enterprise resource planning', 'erp', 'sap', 'sap erp'],
+  ['programmable logic controller', 'plc', 'scada'],
+  ['lockout/tagout', 'loto'],
+  ['customer relationship management', 'crm', 'salesforce', 'hubspot'],
   ['search engine optimization', 'seo'],
-  ['computer aided design', 'cad', 'autocad'],
-  ['building information modeling', 'bim'],
-  ['finite element analysis', 'fea']
+  ['conversion rate optimization', 'cro'],
+  ['computer aided design', 'cad', 'autocad', 'solidworks'],
+  ['building information modeling', 'bim', 'revit'],
+  ['finite element analysis', 'fea', 'structural analysis'],
+  ['contract lifecycle management', 'clm'],
+  ['learning management system', 'lms'],
+  ['food safety', 'haccp'],
+  ['human resources information system', 'hris', 'workday']
 ];
 
 /**
@@ -156,12 +165,16 @@ function keywordCount(keyword, text) {
  * and sections for location-aware keyword analysis.
  */
 function extractResumeSections(resume) {
+  if (!resume) {
+    return { fullText: '', summary: '', skills: '', experience: '', projects: '', education: '', certs: '' };
+  }
   if (typeof resume === 'string') {
     return {
       fullText: resume,
       summary: resume,
       skills: '',
-      experience: ''
+      experience: '',
+      projects: ''
     };
   }
 
@@ -175,16 +188,23 @@ function extractResumeSections(resume) {
     return `${exp.title || ''} ${exp.company || ''}\n${bullets}`;
   }).join('\n\n');
 
+  const projects = (resume.projects || []).map(p => {
+    const techs = Array.isArray(p.technologies) ? p.technologies.join(' ') : (Array.isArray(p.skills) ? p.skills.join(' ') : '');
+    const bullets = (p.bullets || p.highlights || []).join('\n');
+    return `${p.name || p.title || ''} ${techs}\n${p.description || ''}\n${bullets}`;
+  }).join('\n\n');
+
   const education = (resume.education || []).map(ed => `${ed.degree || ''} ${ed.institution || ''} ${ed.field || ''}`).join('\n');
   const certs = (resume.certifications || []).map(c => (typeof c === 'object' ? `${c.name || ''} ${c.issuer || ''}` : String(c))).join('\n');
 
-  const fullText = [summary, skills, experience, education, certs].filter(Boolean).join('\n\n');
+  const fullText = [summary, skills, experience, projects, education, certs].filter(Boolean).join('\n\n');
 
   return {
     fullText,
     summary,
     skills,
     experience,
+    projects,
     education,
     certs
   };
@@ -358,7 +378,7 @@ function computeKeywordCoverage({ jdText = '', jdRequirements = [], tailoredResu
         seen.add(norm);
 
         if (status === 'matched') {
-          const bulletCount = keywordCount(term, resumeSections.experience);
+          const bulletCount = keywordCount(term, resumeSections.experience) + keywordCount(term, resumeSections.projects || '');
           const skillCount = keywordCount(term, resumeSections.skills);
           const effectiveCount = Math.max(1, bulletCount + skillCount);
           const isThin = effectiveCount === 1;
@@ -408,6 +428,7 @@ function computeKeywordCoverage({ jdText = '', jdRequirements = [], tailoredResu
   const tailoredProfileProxy = tailoredResume && typeof tailoredResume === 'object'
     ? {
       experience: Array.isArray(tailoredResume.experience) ? tailoredResume.experience : (masterProfile?.experience || []),
+      projects: Array.isArray(tailoredResume.projects) ? tailoredResume.projects : (masterProfile?.projects || []),
       skills_categorized: Array.isArray(tailoredResume.skills) ? tailoredResume.skills : [],
       skills: Array.isArray(tailoredResume.skills)
         ? tailoredResume.skills.flatMap(s => (typeof s === 'string' ? [s] : (s?.skills || s?.items || [])))
@@ -431,8 +452,9 @@ function computeKeywordCoverage({ jdText = '', jdRequirements = [], tailoredResu
     if (isRequired) requiredCount++;
 
     const bulletCount = keywordCount(term, resumeSections.experience);
+    const projectCount = keywordCount(term, resumeSections.projects || '');
     const skillCount = keywordCount(term, resumeSections.skills);
-    const evidenceCount = bulletCount + skillCount;
+    const evidenceCount = bulletCount + projectCount + skillCount;
     const conceptHit = evidenceCount === 0
       ? matchConceptToProfileEvidence(term, tailoredProfileProxy || {}, { taxonomy })
       : null;
@@ -440,6 +462,7 @@ function computeKeywordCoverage({ jdText = '', jdRequirements = [], tailoredResu
     if (evidenceCount > 0 || (conceptHit && conceptHit.status === 'matched')) {
       const locations = [];
       if (bulletCount > 0 || (conceptHit && conceptHit.evidencedBy?.length > 0)) locations.push('Experience');
+      if (projectCount > 0) locations.push('Projects');
       if (skillCount > 0) locations.push('Skills');
       if (locations.length === 0) locations.push('Experience');
 

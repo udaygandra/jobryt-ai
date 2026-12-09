@@ -17,6 +17,8 @@
 
 'use strict';
 
+const { hasExactToken } = require('./canonical-skill-registry');
+
 /**
  * Normalizes text for similarity comparison.
  */
@@ -64,6 +66,65 @@ function tokenSimilarity(a, b) {
 }
 
 /**
+ * Zero-dependency token-level LCS word diff for crisp inline UI rendering.
+ * Coalesces adjacent equal / added / removed segments cleanly.
+ */
+function computeWordDiff(originalText = '', tailoredText = '') {
+  const aStr = String(originalText || '');
+  const bStr = String(tailoredText || '');
+  if (!aStr && !bStr) return [];
+  if (aStr === bStr) return [{ value: aStr }];
+
+  const tokA = aStr.split(/(\s+)/).filter(Boolean);
+  const tokB = bStr.split(/(\s+)/).filter(Boolean);
+  const n = tokA.length;
+  const m = tokB.length;
+
+  // Fallback for unexpectedly giant blocks to keep O(1) UI latency
+  if (n * m > 25000) {
+    return [{ value: aStr, removed: true }, { value: bStr, added: true }];
+  }
+
+  const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      if (tokA[i] === tokB[j]) dp[i][j] = 1 + dp[i + 1][j + 1];
+      else dp[i][j] = Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+
+  const rawOps = [];
+  let i = 0;
+  let j = 0;
+  while (i < n && j < m) {
+    if (tokA[i] === tokB[j]) {
+      rawOps.push({ value: tokA[i], type: 'same' });
+      i++;
+      j++;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      rawOps.push({ value: tokA[i], type: 'removed', removed: true });
+      i++;
+    } else {
+      rawOps.push({ value: tokB[j], type: 'added', added: true });
+      j++;
+    }
+  }
+  while (i < n) rawOps.push({ value: tokA[i++], type: 'removed', removed: true });
+  while (j < m) rawOps.push({ value: tokB[j++], type: 'added', added: true });
+
+  const coalesced = [];
+  for (const op of rawOps) {
+    const prev = coalesced[coalesced.length - 1];
+    if (prev && prev.type === op.type) {
+      prev.value += op.value;
+    } else {
+      coalesced.push({ ...op });
+    }
+  }
+  return coalesced.map(({ type: _t, ...rest }) => rest);
+}
+
+/**
  * Compares Master Profile ground truth directly with the Tailored Resume draft.
  *
  * @param {Object} options
@@ -83,6 +144,7 @@ function generateTailoringDiff({ masterProfile = {}, tailoredResume = {}, jobCon
     before: origSummary,
     after: tailSummary,
     changed: summaryChanged,
+    wordDiff: summaryChanged && origSummary ? computeWordDiff(origSummary, tailSummary) : null,
     rationale: summaryChanged
       ? `Reframed career narrative toward ${jobContext.title ? `[${jobContext.title}]` : 'target role requirements'} highlighting verified core competencies.`
       : 'Preserved original summary unchanged.'
@@ -256,11 +318,12 @@ function generateTailoringDiff({ masterProfile = {}, tailoredResume = {}, jobCon
       let changeReason = 'Preserved exact original phrasing.';
 
       const stripLeadVerb = (s) => normalizeDiffText(s).replace(/^[a-z]+\s+/, '');
+      const isExactOrNormalizedSame = bestOrigBullet && tBullet && normalizeDiffText(bestOrigBullet) === normalizeDiffText(tBullet);
       const isVerbOnlySwap = bestOrigBullet && tBullet &&
-        normalizeDiffText(bestOrigBullet) !== normalizeDiffText(tBullet) &&
+        !isExactOrNormalizedSame &&
         tokenSimilarity(stripLeadVerb(bestOrigBullet), stripLeadVerb(tBullet)) >= 0.90;
 
-      if (bestSim >= 0.92 && !isVerbOnlySwap) {
+      if (isExactOrNormalizedSame || (bestSim >= 0.92 && !isVerbOnlySwap)) {
         if (isPromotedUpward) {
           status = 'reordered';
           reorderedCount++;
@@ -280,18 +343,34 @@ function generateTailoringDiff({ masterProfile = {}, tailoredResume = {}, jobCon
           changeReason = 'Opening verb adjusted; core bullet content preserved.';
         }
       } else {
-        // Requirement L: Only count as 'reformulated' if text changed to introduce a JD term (not cadence/verb-only swaps)
+        // Requirement L: Only count as 'reformulated' if text changed to introduce a concrete JD term (not cadence/verb/synonym swaps)
+        const DIFF_GENERIC_STOPWORDS = new Set([
+          'the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'across', 'using', 'through',
+          'over', 'under', 'within', 'between', 'including', 'such', 'high', 'strong', 'good',
+          'active', 'dynamic', 'modern', 'clean', 'new', 'work', 'works', 'working', 'team', 'teams',
+          'role', 'system', 'systems', 'solution', 'solutions', 'application', 'applications',
+          'software', 'feature', 'features', 'service', 'services', 'process', 'processes', 'support'
+        ]);
+        const priorityTerms = [
+          ...(Array.isArray(jobContext.requirements) ? jobContext.requirements : []),
+          ...(Array.isArray(jobContext.jdTerms) ? jobContext.jdTerms : [])
+        ];
+        const rawPoolText = [
+          jobContext.title || '',
+          ...priorityTerms,
+          jobContext.description || ''
+        ].join(' ');
         const jdTokenPool = new Set(
-          String(`${jobContext.description || ''} ${(Array.isArray(jobContext.jdTerms) ? jobContext.jdTerms.join(' ') : '')}`)
+          rawPoolText
             .toLowerCase()
-            .split(/[^a-z0-9+/.-]+/)
-            .filter(t => t.length >= 3)
+            .split(/[^a-z0-9+#/.-]+/)
+            .filter(t => t.length >= 2 && !DIFF_GENERIC_STOPWORDS.has(t))
         );
         const origSet = new Set(normalizeDiffText(bestOrigBullet).split(' ').filter(Boolean));
-        const newTokens = normalizeDiffText(tBullet).split(' ').filter(t => t && !origSet.has(t));
-        const introducedJdTerm = jdTokenPool.size === 0
-          ? newTokens.length > 0
-          : newTokens.some(t => jdTokenPool.has(t));
+        const newTokens = normalizeDiffText(tBullet).split(' ').filter(t => t && !origSet.has(t) && !DIFF_GENERIC_STOPWORDS.has(t));
+        const introducedJdTerm = newTokens.length > 0 && (
+          jdTokenPool.size === 0 || newTokens.some(t => jdTokenPool.has(t))
+        );
 
         if (introducedJdTerm) {
           status = 'reformulated';
@@ -315,22 +394,48 @@ function generateTailoringDiff({ masterProfile = {}, tailoredResume = {}, jobCon
       }
 
       const reqCandidates = Array.isArray(jobContext.requirements) ? jobContext.requirements : [];
-      const tBulletLower = String(tBullet || '').toLowerCase();
       const serves = reqCandidates
         .map(r => String(r || '').trim())
-        .filter(r => r.length >= 2 && new RegExp(`(?:^|[^a-z0-9])${r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').toLowerCase()}(?:$|[^a-z0-9])`, 'i').test(tBulletLower))
+        .filter(r => r.length >= 2 && hasExactToken(tBullet, r))
         .sort((a, b) => b.length - a.length)
         .slice(0, 2);
+
+      const rewriteMetaMap = jobContext.rewriteMeta && typeof jobContext.rewriteMeta === 'object' ? jobContext.rewriteMeta : {};
+      const bulletMeta = rewriteMetaMap[`${rIdx}:${tBIdx}`] || null;
+      const rawMetaTarget = String(bulletMeta?.targetRequirement || '').trim();
+      let validatedMetaTarget = '';
+      if (rawMetaTarget) {
+        const directHit = hasExactToken(tBullet, rawMetaTarget) || hasExactToken(bestOrigBullet, rawMetaTarget);
+        const rawWords = rawMetaTarget.toLowerCase().split(/\s+/).filter(w => w.length >= 4);
+        const multiWordHit = rawWords.length >= 2 && rawWords.some(w => hasExactToken(tBullet, w) || hasExactToken(bestOrigBullet, w));
+        if (directHit || multiWordHit) {
+          validatedMetaTarget = rawMetaTarget;
+        }
+      }
+      const targetRequirement = validatedMetaTarget || (serves[0] || '');
+      if (status === 'reformulated') {
+        if (bulletMeta?.rationale) {
+          changeReason = bulletMeta.rationale;
+        } else if (targetRequirement) {
+          changeReason = isPromotedUpward
+            ? `Tailored for "${targetRequirement}" and promoted from #${bestOrigIdx + 1} to #${tBIdx + 1}.`
+            : `Tailored terminology to emphasize "${targetRequirement}" while locking all original metrics.`;
+        }
+      }
 
       bulletDiffs.push({
         tailoredIndex: tBIdx,
         originalIndex: bestOrigIdx,
+        movedUp: isPromotedUpward,
         originalText: bestOrigBullet || tBullet,
         tailoredText: tBullet,
         status,
         similarity: Math.round(bestSim * 100),
         metricsPreserved: metricsIntact,
         serves,
+        targetRequirement,
+        alternatives: Array.isArray(bulletMeta?.alternatives) ? bulletMeta.alternatives : [],
+        wordDiff: status === 'reformulated' ? computeWordDiff(bestOrigBullet || tBullet, tBullet) : null,
         changeReason
       });
     }
@@ -432,6 +537,7 @@ function formatDiffMarkdown(diff) {
 module.exports = {
   extractMetrics,
   tokenSimilarity,
+  computeWordDiff,
   generateTailoringDiff,
   formatDiffMarkdown
 };

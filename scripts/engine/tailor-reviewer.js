@@ -156,23 +156,26 @@ function runLocalReviewerAudit({ masterProfile = {}, draftedResume = {}, drafted
         });
       }
     }
+    const auditSectionBullets = (entries, reasonText) => {
+      for (const entry of entries) {
+        for (const b of (entry?.bullets || [])) {
+          if (typeof b !== 'string') continue;
+          const bLow = b.toLowerCase();
+          const hasCliche = BANNED_CLICHES.some(c => bLow.includes(c.toLowerCase()));
+          if (!hasCliche) continue;
+          const cleaned = cleanVoiceDna(b, false);
+          if (cleaned && cleaned !== b.trim()) {
+            structuredEdits.push({ file: 'resume', old_string: b, new_string: cleaned, reason: reasonText });
+          }
+        }
+      }
+    };
     const expArr = Array.isArray(draftedResume.experience)
       ? draftedResume.experience
       : (Array.isArray(draftedResume.tailoredExperience) ? draftedResume.tailoredExperience : []);
-    for (const exp of expArr) {
-      for (const b of (exp.bullets || [])) {
-        if (typeof b !== 'string') continue;
-        const upgraded = strengthenBullet(b);
-        if (upgraded && upgraded !== b.trim()) {
-          structuredEdits.push({
-            file: 'resume',
-            old_string: b,
-            new_string: upgraded,
-            reason: 'Voice DNA: Upgraded passive opener / removed cliché for active business-value framing'
-          });
-        }
-      }
-    }
+    auditSectionBullets(expArr, 'Voice DNA: Upgraded passive opener / removed cliché for active business-value framing');
+    const projArr = Array.isArray(draftedResume.projects) ? draftedResume.projects : [];
+    auditSectionBullets(projArr, 'Voice DNA: Upgraded passive project bullet opener for active impact');
   }
 
   // 2. Factual Metric Preservation Check
@@ -364,9 +367,105 @@ function applyReviewerStructuredEdits(draftedApp, structuredEdits = []) {
   return { updatedApp: updated, appliedEdits, skippedEdits };
 }
 
+/**
+ * Step 6: Unified 6-Stage Resume Review & Scorecard.
+ * Evaluates Summary, Skills, ATS Keywords, Work Experience, Projects, and Truth/Page Budget
+ * universally across all career levels and industries.
+ */
+function buildResumeScorecard({
+  masterProfile = {},
+  draftedResume = {},
+  keywordCoverage = null,
+  reviewerAudit = null,
+  pageBudget = null,
+  truthCheckPassed = true
+} = {}) {
+  const recommendations = [];
+
+  // Stage 1: Professional Summary Optimization
+  const summaryText = String(draftedResume.tailoredSummary || draftedResume.summary || '').trim();
+  const summaryWords = summaryText ? summaryText.split(/\s+/).filter(Boolean).length : 0;
+  let summaryScore = summaryWords >= 12 && summaryWords <= 65 ? 95 : (summaryWords > 65 ? 78 : (summaryWords > 0 ? 70 : 40));
+  if (!summaryText) recommendations.push('Add a concise 2-3 sentence targeted professional summary.');
+  else if (summaryWords > 65) recommendations.push(`Trim professional summary from ${summaryWords} words to <= 65 words for 6-second readability.`);
+
+  // Stage 2: Skills Section Customization
+  const catSkills = Array.isArray(draftedResume.categorizedSkills) ? draftedResume.categorizedSkills : [];
+  const totalSkillCount = catSkills.reduce((acc, c) => acc + (Array.isArray(c?.skills) ? c.skills.length : 0), 0);
+  let skillsScore = (catSkills.length >= 1 && catSkills.length <= 8 && totalSkillCount >= 3) ? 95 : (totalSkillCount > 0 ? 78 : 45);
+  if (catSkills.length > 8) recommendations.push(`Consolidate skill categories (${catSkills.length}) to <= 8 rows.`);
+
+  // Stage 3: ATS Keyword Optimization
+  const coveragePct = typeof keywordCoverage?.coveragePct === 'number' ? keywordCoverage.coveragePct : 80;
+  const thinArr = Array.isArray(keywordCoverage?.thin) ? keywordCoverage.thin : [];
+  const matchedArr = Array.isArray(keywordCoverage?.matched) ? keywordCoverage.matched : [];
+  const reinforcedCount = Math.max(0, matchedArr.length - thinArr.length);
+  const atsScore = Math.max(50, Math.min(98, Math.round(coveragePct * 0.85 + Math.min(15, reinforcedCount * 2))));
+  if (thinArr.length > 2) {
+    recommendations.push(`Reinforce thin JD keywords in experience or project bullets (${thinArr.slice(0, 3).map(t => typeof t === 'string' ? t : t.term).join(', ')}).`);
+  }
+
+  // Stage 4: Work Experience Optimization
+  const expArr = Array.isArray(draftedResume.tailoredExperience)
+    ? draftedResume.tailoredExperience
+    : (Array.isArray(draftedResume.experience) ? draftedResume.experience : []);
+  const expBullets = expArr.reduce((acc, e) => acc + (Array.isArray(e?.bullets) ? e.bullets.length : 0), 0);
+  const expScore = expArr.length === 0
+    ? (Array.isArray(draftedResume.projects) && draftedResume.projects.length > 0 ? 85 : 50)
+    : (expBullets >= 3 ? 92 : 76);
+
+  // Stage 5: Projects Section Optimization
+  const projectsArr = Array.isArray(draftedResume.projects) ? draftedResume.projects : [];
+  const projBullets = projectsArr.reduce((acc, p) => acc + (Array.isArray(p?.bullets) ? p.bullets.length : 0), 0);
+  const hasProjects = projectsArr.length > 0;
+  const projectsScore = !hasProjects ? 100 : (projBullets > 0 ? 94 : 82);
+  const projectsStatus = !hasProjects ? 'N/A' : (projBullets > 0 ? 'PASS' : 'OK');
+
+  // Stage 6: Complete Resume Review & Score (Truth + Page Budget + Audit)
+  const truthOk = truthCheckPassed !== false && reviewerAudit?.factualGroundingCheck !== 'WARN';
+  const estimatedPages = pageBudget?.estimatedPages || 1;
+  const exceedsTwo = Boolean(pageBudget?.exceedsTwoPages);
+  let truthScore = truthOk ? 96 : 68;
+  if (exceedsTwo) {
+    truthScore = Math.min(truthScore, 80);
+    recommendations.push(`Resume spans ~${estimatedPages} pages; consider approving low-relevance bullet trims for 1-2 page density.`);
+  }
+  if (!truthOk) recommendations.push('Review factual grounding or unverified metrics before submission.');
+
+  const weights = hasProjects
+    ? { summary: 0.16, skills: 0.16, ats: 0.24, experience: 0.22, projects: 0.10, truth: 0.12 }
+    : { summary: 0.18, skills: 0.18, ats: 0.26, experience: 0.24, projects: 0.00, truth: 0.14 };
+
+  const overallScore = Math.max(0, Math.min(100, Math.round(
+    summaryScore * weights.summary +
+    skillsScore * weights.skills +
+    atsScore * weights.ats +
+    expScore * weights.experience +
+    projectsScore * weights.projects +
+    truthScore * weights.truth
+  )));
+
+  return {
+    overallScore,
+    stages: {
+      summary: { score: summaryScore, status: summaryScore >= 80 ? 'PASS' : 'WARN', wordCount: summaryWords },
+      skills: { score: skillsScore, status: skillsScore >= 80 ? 'PASS' : 'WARN', categoryCount: catSkills.length, totalSkills: totalSkillCount },
+      atsKeywords: { score: atsScore, status: atsScore >= 75 ? 'PASS' : 'WARN', coveragePct, thinCount: thinArr.length, reinforcedCount },
+      experience: { score: expScore, status: expScore >= 75 ? 'PASS' : 'WARN', roleCount: expArr.length, totalBullets: expBullets },
+      projects: { score: projectsScore, status: projectsStatus, projectCount: projectsArr.length, totalBullets: projBullets },
+      truthAndBudget: { score: truthScore, status: truthOk && !exceedsTwo ? 'PASS' : 'WARN', truthCheckPassed: truthOk, estimatedPages, exceedsTwoPages: exceedsTwo }
+    },
+    recommendations: [...new Set([
+      ...recommendations,
+      ...(Array.isArray(reviewerAudit?.recommendations) ? reviewerAudit.recommendations.slice(0, 3) : [])
+    ])]
+  };
+}
+
 module.exports = {
   buildReviewerPrompt,
   runLocalReviewerAudit,
   reviewTailoredApplication,
-  applyReviewerStructuredEdits
+  applyReviewerStructuredEdits,
+  buildResumeScorecard
 };

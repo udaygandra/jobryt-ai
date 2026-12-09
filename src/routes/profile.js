@@ -27,9 +27,9 @@ function getMasterProfile() {
   } else {
     profileData = {
       name: 'Your Name',
-      target_titles: ['Data Analyst', 'Software Engineer'],
-      locations: ['Remote', 'Toronto, ON'],
-      skills: ['JavaScript', 'Python', 'SQL', 'Docker', 'Git'],
+      target_titles: [],
+      locations: [],
+      skills: [],
       experience: [],
       writing_sample: ''
     };
@@ -244,41 +244,74 @@ router.delete('/confirmed-additions', (req, res) => {
 
 
 // POST /api/profile/upload-resume
+const ALLOWED_UPLOAD_EXTS = new Set(['.pdf', '.docx', '.txt', '.md']);
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB binary cap
+
 router.post('/upload-resume', async (req, res) => {
   const { filename, fileBase64, fileText } = req.body || {};
   if (!fileBase64 && !fileText) {
     return res.status(400).json({ error: 'No resume file content provided' });
   }
 
+  // Enforce size limit BEFORE decoding base64 or writing to disk
+  if (typeof fileBase64 === 'string' && fileBase64.length > 7_000_000) {
+    return res.status(413).json({ success: false, error: 'Resume file exceeds the 5 MB size limit.' });
+  }
+  if (typeof fileText === 'string' && Buffer.byteLength(fileText, 'utf8') > MAX_UPLOAD_BYTES) {
+    return res.status(413).json({ success: false, error: 'Resume text exceeds the 5 MB size limit.' });
+  }
+
   let ext = '';
-  if (filename) {
+  if (filename && typeof filename === 'string') {
     const lastDot = filename.lastIndexOf('.');
     if (lastDot !== -1) {
       ext = filename.slice(lastDot).toLowerCase();
     }
   }
 
-  // If no extension found on filename, inspect fileBase64 magic bytes (PK for docx, %PDF for pdf)
-  if (!ext && fileBase64) {
+  let decodedBuf = null;
+  if (fileBase64) {
     try {
-      const headerBuf = Buffer.from(fileBase64.slice(0, 32), 'base64');
-      if (headerBuf.length >= 4 && headerBuf[0] === 0x50 && headerBuf[1] === 0x4B && headerBuf[2] === 0x03 && headerBuf[3] === 0x04) {
-        ext = '.docx';
-      } else if (headerBuf.length >= 4 && headerBuf.toString('ascii', 0, 4) === '%PDF') {
-        ext = '.pdf';
-      }
-    } catch (_) { }
+      decodedBuf = Buffer.from(fileBase64, 'base64');
+    } catch (_) {
+      return res.status(400).json({ success: false, error: 'Invalid base64 resume payload.' });
+    }
+    if (decodedBuf.length > MAX_UPLOAD_BYTES) {
+      return res.status(413).json({ success: false, error: 'Resume file exceeds the 5 MB size limit.' });
+    }
+    // Always inspect magic bytes to prevent extension spoofing
+    const isZipMagic = decodedBuf.length >= 4 && decodedBuf[0] === 0x50 && decodedBuf[1] === 0x4B && decodedBuf[2] === 0x03 && decodedBuf[3] === 0x04;
+    const isPdfMagic = decodedBuf.length >= 4 && decodedBuf.toString('ascii', 0, 4) === '%PDF';
+    if (!ext) {
+      ext = isZipMagic ? '.docx' : (isPdfMagic ? '.pdf' : '.txt');
+    }
+    if (!ALLOWED_UPLOAD_EXTS.has(ext)) {
+      return res.status(400).json({ success: false, error: `Unsupported file type "${ext}". Allowed: .pdf, .docx, .txt, .md.` });
+    }
+    if (ext === '.pdf' && !isPdfMagic) {
+      return res.status(400).json({ success: false, error: 'Invalid PDF file signature.' });
+    }
+    if (ext === '.docx' && !isZipMagic) {
+      return res.status(400).json({ success: false, error: 'Invalid DOCX file signature.' });
+    }
+    if ((ext === '.txt' || ext === '.md') && decodedBuf.includes(0x00)) {
+      return res.status(400).json({ success: false, error: 'Binary content is not allowed in text resume uploads.' });
+    }
+  } else {
+    if (!ext) ext = '.txt';
+    if (!ALLOWED_UPLOAD_EXTS.has(ext)) {
+      return res.status(400).json({ success: false, error: `Unsupported file type "${ext}". Allowed: .pdf, .docx, .txt, .md.` });
+    }
   }
-  if (!ext) ext = fileText ? '.txt' : '.pdf';
 
-  const cleanBaseName = filename ? filename.replace(/[^a-zA-Z0-9._-]/g, '_') : `resume${ext}`;
+  const cleanBaseName = filename ? path.basename(filename).replace(/[^a-zA-Z0-9._-]/g, '_') : `resume${ext}`;
   const safeName = cleanBaseName.toLowerCase().endsWith(ext) ? cleanBaseName : `${cleanBaseName}${ext}`;
   const tempName = `upload-${Date.now()}-${safeName}`;
   const tempPath = path.join(profilesDir, tempName);
 
   try {
-    if (fileBase64) {
-      fs.writeFileSync(tempPath, Buffer.from(fileBase64, 'base64'));
+    if (decodedBuf) {
+      fs.writeFileSync(tempPath, decodedBuf);
     } else {
       fs.writeFileSync(tempPath, fileText, 'utf8');
     }

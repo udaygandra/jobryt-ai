@@ -499,11 +499,93 @@ function cleanJobPosting(raw, options = {}) {
   };
 }
 
+const EVERGREEN_OR_GHOST_RE = /\b(?:evergreen\s+(?:requisition|posting|role)|talent\s+(?:pool|community|pipeline)\s+only|not\s+an?\s+active\s+opening|future\s+openings?\s+only|expression\s+of\s+interest\s+pool|continuous\s+recruitment\s+pool)\b/i;
+const PREDATORY_RED_FLAG_RE = /\b(?:unpaid\s+(?:internship|position|role|training)|100%\s+commission(?:\s+only)?|commission[- ]only\s+(?:pay|role|compensation)|pay\s+(?:for|to)\s+(?:training|onboarding|equipment)|training\s+fee\s+required|telegram\s+interview|whatsapp\s+only\s+interview)\b/i;
+
+/**
+ * Career-Ops inspired Fit Gate & Posting Legitimacy Evaluator (100% deterministic, universal across all countries & roles).
+ * Surfaces low-fit warnings and ghost/predatory/vague posting signals so candidates invest effort where interview odds are real.
+ */
+function evaluatePostingFitAndLegitimacy(job = {}, profile = {}) {
+  const flags = [];
+  const score = Number(job.boosted_score ?? job.score ?? job.match_score ?? 80);
+  const matched = Array.isArray(job.key_matched_skills) ? job.key_matched_skills : [];
+  const supported = Array.isArray(job.supported_by_resume) ? job.supported_by_resume : [];
+  const missing = Array.isArray(job.missing_skills) ? job.missing_skills : [];
+  const desc = String(job.description || job.snippet || '').trim();
+
+  // 1. Fit Gate Warnings
+  let lowFit = false;
+  if (Number.isFinite(score) && score < 62) {
+    lowFit = true;
+    flags.push({
+      code: 'LOW_MATCH_SCORE',
+      severity: 'warn',
+      label: 'Low Fit (<62%)',
+      detail: `Overall match is ${score}% — consider prioritizing higher-alignment openings first.`
+    });
+  } else if (missing.length >= 8 && (matched.length + supported.length) <= 1) {
+    lowFit = true;
+    flags.push({
+      code: 'HIGH_SKILL_GAP',
+      severity: 'warn',
+      label: 'Stretch Skill Gap',
+      detail: `${missing.length} core requirements are not yet evidenced on your profile.`
+    });
+  }
+
+  // 2. Posting Legitimacy / Ghost-Job / Red-Flag Signals
+  let legitimacyWarn = false;
+  if (PREDATORY_RED_FLAG_RE.test(desc)) {
+    legitimacyWarn = true;
+    flags.push({
+      code: 'PREDATORY_TERMS',
+      severity: 'high',
+      label: 'Posting Red Flag',
+      detail: 'Contains unpaid, pay-to-train, commission-only, or off-platform messaging language.'
+    });
+  }
+  if (EVERGREEN_OR_GHOST_RE.test(desc)) {
+    legitimacyWarn = true;
+    flags.push({
+      code: 'EVERGREEN_POOL',
+      severity: 'warn',
+      label: 'Talent Pool / Evergreen',
+      detail: 'May be a general talent-pool collection rather than an active immediate hire.'
+    });
+  }
+  if (desc.length > 0 && desc.length < 120 && matched.length === 0 && missing.length === 0) {
+    legitimacyWarn = true;
+    flags.push({
+      code: 'VAGUE_STUB',
+      severity: 'info',
+      label: 'Thin / Vague Listing',
+      detail: 'Very short description with no concrete competencies stated; verify on employer portal.'
+    });
+  }
+  if (job.posting_guard && job.posting_guard.is_clean === false) {
+    legitimacyWarn = true;
+    flags.push({
+      code: 'SECURITY_SANITIZED',
+      severity: 'warn',
+      label: 'Sanitized Hidden Text',
+      detail: 'Hidden/adversarial formatting was stripped by Posting Guard.'
+    });
+  }
+
+  return {
+    lowFit,
+    legitimacyWarn,
+    flags
+  };
+}
+
 module.exports = {
   cleanJobPosting,
   cleanText,
   cleanHtml,
   scanSecurity,
   formatVerdict,
-  isElementHidden
+  isElementHidden,
+  evaluatePostingFitAndLegitimacy
 };

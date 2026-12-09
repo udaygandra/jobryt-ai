@@ -1,0 +1,6 @@
+# Phase 129 Plan: Universal Profile-Evidence Grounding & Zero-Reset Skill Match Bar
+
+1. Add `isExplicitProfileSkill` universal profile-verified skill immunity in [scripts/engine/term-matcher.js](file:///c:/Users/udays/Documents/jobryt-ai/scripts/engine/term-matcher.js) so verified single-word verb/noun skills (`React`, `Swift`, `Go`, `Audit`, `Triage`, etc.) are never dropped before matching.
+2. Expand [scripts/engine/tailor-gap-classifier.js](file:///c:/Users/udays/Documents/jobryt-ai/scripts/engine/tailor-gap-classifier.js) (`classifyCompetencyGaps`) to read `profile.skills` object maps, exact category names (`candidateCategoryNames`), `exp.role`, `profile.summary`, `profile.target_titles`, and `profile.current_role`.
+3. Reconcile scored `job.key_matched_skills` (verified against `profile`) in [src/routes/jobs.js](file:///c:/Users/udays/Documents/jobryt-ai/src/routes/jobs.js) and compute deterministic Skill Match bar telemetry in [public/js/opportunities.js](file:///c:/Users/udays/Documents/jobryt-ai/public/js/opportunities.js).
+4. Create and run [tests/test-phase129-skill-match-bar-integrity.test.js](file:///c:/Users/udays/Documents/jobryt-ai/tests/test-phase129-skill-match-bar-integrity.test.js) alongside Phases 115, 116, and 117 regression suites.

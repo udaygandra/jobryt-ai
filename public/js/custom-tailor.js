@@ -59,6 +59,7 @@ async function evaluateCustomJob() {
       const hasFullJd = Boolean(job.description && job.description.trim().length > 50);
       const matchedSkills = (job.key_matched_skills || []).slice(0, 8);
 
+      window._lastEvaluatedCustomJob = job;
       resBox.className = "app-card rounded-xl p-5 sm:p-6 border border-[#2B3036] bg-[#16191E] text-left flex flex-col gap-4";
       resBox.innerHTML = `
         <div class="flex items-start justify-between gap-4">
@@ -88,37 +89,31 @@ async function evaluateCustomJob() {
           </div>
         </div>
 
-        <div class="p-4 rounded-xl bg-[#111317] border border-[#2B3036] flex flex-col justify-between gap-3">
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-[#D9A441] font-semibold uppercase text-[10px] tracking-wider flex items-center gap-1.5">
-                <svg class="w-3.5 h-3.5 text-[#D9A441]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                <span>Role Overview & Description</span>
-              </span>
-              <span class="text-[10px] text-[#5F6B76] font-mono">Custom Posting</span>
-            </div>
+        <div class="p-4 rounded-xl bg-[#111317] border border-[#2B3036] flex flex-col justify-between gap-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[#D9A441] font-semibold uppercase text-[10px] tracking-wider flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-[#D9A441]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+              <span>Role Overview & Description</span>
+            </span>
+          </div>
+          <div id="jd-preview-custom-eval">
             <p class="text-xs text-[#CBD5E1] leading-relaxed line-clamp-3">
               ${escapeHtml(jdSummary)}
             </p>
           </div>
+          <div id="jd-full-custom-eval" data-partial="0" class="hidden max-h-[420px] overflow-y-auto pr-1 text-xs text-[#CBD5E1] leading-relaxed">
+            <div class="jd-full-content prose prose-invert max-w-none text-xs text-[#CBD5E1] leading-relaxed space-y-2">
+              ${jdFullHtml}
+            </div>
+          </div>
           ${hasFullJd ? `
-            <div class="pt-1">
+            <div class="pt-0.5">
               <button onclick="toggleJobDescription('custom-eval')" id="btn-toggle-jd-custom-eval" class="text-[11px] font-semibold text-[#D9A441] hover:text-[#F59E0B] inline-flex items-center gap-1.5 transition-colors cursor-pointer active:scale-95">
                 <span>Read full description</span>
                 <svg id="icon-toggle-jd-custom-eval" class="w-3.5 h-3.5 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
               </button>
             </div>
           ` : ''}
-        </div>
-
-        <div id="jd-full-custom-eval" class="hidden p-4 rounded-lg bg-[#111317] border border-[#2B3036] text-xs text-[#CBD5E1] leading-relaxed max-h-96 overflow-y-auto">
-          <div class="flex items-center justify-between pb-2 mb-3 border-b border-[#2B3036]">
-            <h4 class="font-bold text-[#E8E6E1] text-xs uppercase tracking-wider">Full Job Specification & Requirements</h4>
-            <button onclick="toggleJobDescription('custom-eval')" class="text-[11px] font-medium text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer">Close ✕</button>
-          </div>
-          <div class="prose prose-invert max-w-none text-xs text-[#CBD5E1] leading-relaxed space-y-2">
-            ${jdFullHtml}
-          </div>
         </div>
 
         <!-- In-Depth Fit & Gap Dual Breakdown -->
@@ -153,7 +148,7 @@ async function evaluateCustomJob() {
 
         ${job.can_tailor ? `
         <div class="pt-2 border-t border-[#2B3036]/60 flex items-center gap-3">
-          <button onclick='applyToCustomEvaluated(${JSON.stringify(job).replace(/'/g, "&apos;")})' class="w-full py-2.5 px-4 rounded-md text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] transition-all flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer shadow-xs">
+          <button onclick="applyToCustomEvaluated(window._lastEvaluatedCustomJob)" class="w-full py-2.5 px-4 rounded-md text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] transition-all flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer shadow-xs">
             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
             <span>Tailor Resume & Cover Letter (.docx / .pdf)</span>
           </button>

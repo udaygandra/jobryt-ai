@@ -19,6 +19,15 @@ const { lockHistoricalTitles } = require('./title-guard');
 const { cleanVoiceDna, lintTailoredOutput } = require('./voice-dna');
 
 /**
+ * Flattens profile.skills whether stored as an array or a category-keyed object map.
+ */
+function flattenProfileSkills(skills) {
+  if (Array.isArray(skills)) return skills;
+  if (skills && typeof skills === 'object') return Object.values(skills).flat();
+  return [];
+}
+
+/**
  * Extracts all quantified metrics and numeric figures from a text string.
  * Matches: 40%, 10M, $500k, 3x, 50,000, 2.5s, 100+
  * Excludes: 4-digit years (2020, 2024), bullet numbers (1., 2.)
@@ -93,6 +102,18 @@ function verifyFactualGrounding(draftedApplication, masterProfile, jobContext = 
   const ungroundedMetricsList = [];
   const unsupportedSkillsList = [];
   const masterMetrics = getMasterMetricSet(masterProfile);
+  // Preserve human-entered / user-confirmed metrics (never scrub metrics explicitly typed by the candidate)
+  const extraMetricSources = [
+    ...(Array.isArray(jobContext.confirmed_metrics) ? jobContext.confirmed_metrics : []),
+    ...(Array.isArray(jobContext.user_authored_texts) ? jobContext.user_authored_texts : [])
+  ];
+  for (const srcTxt of extraMetricSources) {
+    if (typeof srcTxt === 'string' && srcTxt.trim()) {
+      for (const m of extractMetrics(srcTxt)) {
+        masterMetrics.add(m);
+      }
+    }
+  }
 
   // 1. Guard Historical Past Titles
   const rawExperience = Array.isArray(draftedApplication.tailoredExperience)
@@ -112,12 +133,12 @@ function verifyFactualGrounding(draftedApplication, masterProfile, jobContext = 
     }
   }
 
-function scrubMetricFromText(text, metric) {
-  if (!text || !metric) return text;
-  const escaped = metric.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const regex = new RegExp(`(?<![a-zA-Z0-9])${escaped}(?![a-zA-Z0-9])`, 'gi');
-  return text.replace(regex, '').replace(/\s{2,}/g, ' ').trim();
-}
+  function scrubMetricFromText(text, metric) {
+    if (!text || !metric) return text;
+    const escaped = metric.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`(?<![a-zA-Z0-9])${escaped}(?![a-zA-Z0-9])`, 'gi');
+    return text.replace(regex, '').replace(/\s{2,}/g, ' ').trim();
+  }
 
   // 2. Audit & Repair Experience Bullets for Hallucinated Metrics
   const repairedExperience = lockedExperience.map(exp => {
@@ -164,8 +185,8 @@ function scrubMetricFromText(text, metric) {
 
   // 4. Audit Categorized & Flat Skills (Allowing master skills, all_skills, categorized skills, supportedByResume evidence, PLUS user confirmed additions)
   const masterSkillsSet = new Set([
-    ...(masterProfile.skills || []),
-    ...(masterProfile.all_skills || [])
+    ...flattenProfileSkills(masterProfile.skills),
+    ...(Array.isArray(masterProfile.all_skills) ? masterProfile.all_skills : [])
   ].map(s => String(s).toLowerCase().trim()));
   if (Array.isArray(masterProfile.skills_categorized)) {
     for (const cat of masterProfile.skills_categorized) {
@@ -263,7 +284,7 @@ function scrubMetricFromText(text, metric) {
 
   // Fallback: if categorizedSkills is empty, generate from verified skills
   if (repairedCategories.length === 0) {
-    const verifiedSkills = (masterProfile.skills || []).slice(0, 10);
+    const verifiedSkills = flattenProfileSkills(masterProfile.skills).slice(0, 10);
     if (verifiedSkills.length > 0) {
       repairedCategories.push({
         category: 'Core Competencies',
@@ -272,8 +293,20 @@ function scrubMetricFromText(text, metric) {
     }
   }
 
-  // 5. Clean Voice DNA on Cover Letter
-  const repairedCoverLetter = cleanVoiceDna(draftedApplication.coverLetter || '', true);
+  // 5. Audit Cover Letter for Hallucinated Metrics & Clean Voice DNA
+  let repairedCoverLetter = cleanVoiceDna(draftedApplication.coverLetter || '', true);
+  const coverMetrics = extractMetrics(repairedCoverLetter);
+  for (const m of coverMetrics) {
+    if (!masterMetrics.has(m)) {
+      findings.push({
+        type: 'METRIC_AUDIT',
+        metric: m,
+        message: `Removed ungrounded metric "${m}" from cover letter`
+      });
+      if (!ungroundedMetricsList.includes(m)) ungroundedMetricsList.push(m);
+      repairedCoverLetter = scrubMetricFromText(repairedCoverLetter, m);
+    }
+  }
 
   const isValid = ungroundedMetricsList.length === 0 && unsupportedSkillsList.length === 0;
 

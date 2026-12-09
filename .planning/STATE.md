@@ -4,11 +4,33 @@
 
 ## Current Position
 - **Milestone**: v1.2-Polish-and-Optimization
-- **Phase**: Phase 123: Task-Aware Dual-Track Gemini Waterfall, TPM-Aware Multi-Key Scaling & Autonomous Live Discovery
-- **Status**: ✅ Complete
-- **Plan File**: [.planning/phases/123/123-PLAN.md](.planning/phases/123/123-PLAN.md)
+- **Phase**: Phase 144: Long-Term Performance Architecture & Scan Unblocking
+- **Status**: ✅ Complete & Verified (18/18 QA suites, DB 73.7MB→3.89MB, /api/jobs/pending 125s→466ms, Live Scan Starts Immediately)
+- **Plan File**: [.planning/phases/144/144-PLAN.md](.planning/phases/144/144-PLAN.md)
+- **Summary File**: [.planning/phases/144/144-SUMMARY.md](.planning/phases/144/144-SUMMARY.md)
 
 ## Completed Plans & Phases
+- [x] **Phase 144: Long-Term Performance Architecture & Scan Unblocking (`O(1)` pre-indexed `taxonomy-resolver.js` + bounded LRU, hoisted `Set`s & memoized NLP in `term-matcher.js`, SQLite `auto_vacuum = INCREMENTAL` + freelist compaction reclaiming 69.6 MB / 94.7% bloat, `O(1)` `jobsDb.getJobCounts()` in `/api/status`, 0ms `/api/health` Docker `HEALTHCHECK`, async profile-fingerprinted `/api/jobs/pending` with `setImmediate` yielding, scan-first dispatch in `opportunities.js`, 18/18 QA suites + live scan startup verified)** (Milestone v1.2)
+- [x] **Phase 143: Fix Non-Root Docker `/app/data` Bind-Mount Permissions (`EACCES`) & Live Container HTTP E2E (Repaired `data/tailored`, `data/uploads`, `data/cache`, `data/tracking/last_scan_result.json` ownership/permissions for `uid=1000(node)`, updated `writeFileAtomicSync` mode to `0o664`, added boot-time write-access check in `server.js`, verified `healthy` non-root container & live HTTP `POST /api/jobs/apply` + DOCX/PDF downloads with zero `EACCES`)** (Milestone v1.2)
+- [x] **Phase 142: Full-Stack AppSec, SQLite ACID, Hardened Multi-Stage Docker & Dead-Code Cleanup (Removed `/data` static mount, added CSP/headers/CSRF/rate-limits, API key redaction + `x-goog-api-key`, `/api/env` allowlist, path/`pdf_path` confinement, SSRF IP/redirect guard, DOCX ZIP-bomb & XML guards, DOM allowlist XSS & URL sanitizer, `BEGIN IMMEDIATE` SQLite ACID transactions + `getAppliedJob` + atomic file writes, multi-stage non-root `USER node` Docker reducing Trivy CVEs 69→0 & config misconfigs 1→0, removed `tools/rea`/`cache`/`data/bot`/`data/benchmark`, rewrote `security-audit.js`, 17/17 QA suites + 7/7 Live Security E2E + 25/25 5-stage live E2E)** (Milestone v1.2)
+- [x] **Phase 141: Zero-Sample-Bias Global Universalization, Multi-Step Skill-Confirm State Preservation & 25-Job 5-Stage Interactive E2E Verification (Dynamic 20+ country `geo-hierarchy.json` expansion & headline schedule stripping, universal self-identifying vs. modifier-dependent occupation classifier isolating Civil/Mechanical Engineering from Software, `normalizeGlobalEnglishSpelling()` across clinical/trade/legal variants, algorithmic `isInitialismOf()`, 12-industry taxonomies & umbrella rules across `O*NET`/`ESCO`/`NOC`, 20-country statutory benefit stripping, structural Truth Gates for `Band 6`/`IFRS 16`/`OSHA 30`/`K-12`/`480V` & irregular past-tense verbs, `src/routes/jobs.js` `+ Add Skill` LLM summary/rewrite preservation + `bDiff.tailoredText` artifact fix, 16/16 QA suites & 25/25 5-stage live E2E benchmark)** (Milestone v1.2)
+- [x] **Phase 140: 27-Run Multi-Market Empirical Audit & Universal ATS Tailoring Overhaul (Strict directional subsumption, taxonomy `partial_label` & exact-token-set locks, atomic `exact` taxonomy preservation, inline `Essential:`/`Desirable:` JD splitting & EEO/perk footer stripping, UK/US spelling & synonym groups, `text/plain` LLM summary/cover/Q&A mode + defensive JSON unwrapper, trailing-metric & comma-splice summary fixes + 0-yr project fallback, 2.5x core stack salience bullet promotion, version/modifier ClaimCheck fixes, Hard No-Op rewrite gate, clean headlines, category self-dedupe, model-wide 503/404 cooldown & 15/15 QA suites + 27-run live benchmark)** (Milestone v1.2)
+- [x] **Phase 139: Universal Token-Boundary Accuracy, 5x Faster Single-Batch Tailoring, Dual MovedUp+Rewrite Badges, Edit-Every-Bullet & Upgraded Q&A/STAR+ (`hasExactToken` boundary matcher + `Object-Oriented` hyphenated stem check, 1-call multi-role batch rewrite + `maxTotalMs` waterfall deadline + `v3` skill skip + 28s `AbortController`, dual `↑ Moved Up` + `✎ Suggested Rewrite` pills, edit-every-bullet persisted into DOCX/PDF, 5-card Portal Prose vs STAR+ Q&A engine with per-card AI polish, `Clean Matches Only` filter & collapsible Readiness card)** (Milestone v1.2)
+- [x] **Phase 138: User-Confirmed Metric Preservation, Custom Portal Q&A Drafter & Cover Letter DOCX/PDF Downloads (User-Typed Metric Whitelisting & Modal Metric Save, Lazy Cache Q&A Backfill, Custom Employer Portal Question Drafter `POST /api/jobs/:id/draft-answer`, and Cover Letter `.docx`/`.pdf` Downloads)** (Milestone v1.2)
+- [x] **Phase 137: Prose Truth Gates, Single-Flight Reliability & Human-in-the-Loop Tailoring Suite (Waves 1–3: Summary & Cover Letter Truth Gate, Evidence-Driven Cover Letters, Metric/Skill-Loss Guards, Bounded LLM Semaphore, Section-Priority JD Chunking, Tailoring Depth, Inline Prose Edits, Fit/Legitimacy Flags & Q&A/STAR Drafts)** (Milestone v1.2)
+- [x] **Phase 136: Universal High-Precision Tailoring Overhaul (Authoritative Clean Ledger, Meaningful Rewrites, Taxonomy-First Placement & Parallel Summary Synthesis)** (Milestone v1.2)
+- [x] **Phase 135: True JD-Specific Bullet Rewriting, Word-Level Inline Diff Approval & Clearer Skill UX** (Milestone v1.2)
+- [x] **Phase 134: Universal Resume-Addable Competency Purity, Self-Healing Skill Ledger & Full 6-Stage Tailoring** (Milestone v1.2)
+- [x] **Phase 133: Zero-Hardcoding Purge, Universal Tailoring Engine, Concurrency Safety & 20-Job Global Validation** (Milestone v1.2)
+- [x] **Phase 132: HR-Grade JD Intelligence, Canonical Alias Registry, Upward Hierarchical Subsumption & Hydrate-Time Feed↔Modal Parity** (Milestone v1.2)
+- [x] **Phase 131: Single Canonical Skill Ledger (Main Feed Card ↔ Apply & Tailor Modal Parity)** (Milestone v1.2)
+- [x] **Phase 130: Immutable Requirements Lock, Exact 1-for-1 Skill Confirmation Math, LLM Preservation & Multi-Click Serialization** (Milestone v1.2)
+- [x] **Phase 129: Universal Profile-Evidence Grounding & Zero-Reset Skill Match Bar** (Milestone v1.2)
+- [x] **Phase 128: Clean User-Facing UI (Remove Internal Gemini/Heuristic & Model Badges)** (Milestone v1.2)
+- [x] **Phase 127: Zero-Flash Instant JD Prefetch & Installable PWA** (Milestone v1.2)
+- [x] **Phase 126: Adaptive Multi-Key Quota Scheduler, In-Flight Reservation Race-Condition Fixes & Atomic State Persistence** (Milestone v1.2)
+- [x] **Phase 125: Self-Recovering RPM Pacing, Half-Open Circuit Breaker & Clean 1-Line Error Reasons** (Milestone v1.2)
+- [x] **Phase 124: Single-Box In-Place JD Expansion, Literal \n Cleanup, On-Demand Hydration & Partial-JD Guidance** (Milestone v1.2)
 - [x] **Phase 123: Task-Aware Dual-Track Gemini Waterfall, TPM-Aware Multi-Key Scaling & Autonomous Live Discovery** (Milestone v1.2)
 - [x] **Phase 122: Transparent AI vs Heuristic Scoring Logs, Reason Telemetry & UI Badges** (Milestone v1.2)
 - [x] **Phase 121: Universal Zero-Hardcoding Architecture (Any Job, Any Skill, Any Experience Level, Any Location)** (Milestone v1.2)

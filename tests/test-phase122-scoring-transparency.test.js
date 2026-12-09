@@ -90,9 +90,10 @@ function runTests() {
   assert.ok(pipelineSrc.includes('heuristicReasons'), 'pipeline.js must track heuristicReasons breakdown');
 
   const oppSrc = fs.readFileSync(path.join(__dirname, '../public/js/opportunities.js'), 'utf8');
-  assert.ok(oppSrc.includes('scoring-engine-badge'), 'opportunities.js must render scoring-engine-badge');
-  assert.ok(oppSrc.includes("'Gemini'") && oppSrc.includes("'Heuristic'"), 'opportunities.js must label Gemini and Heuristic');
-  console.log('  ✔ [4] pipeline.js & opportunities.js telemetry, logs & badge contracts verified');
+  const htmlSrc = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  assert.ok(!oppSrc.includes('scoring-engine-badge'), 'opportunities.js must not clutter job cards with internal scoring-engine-badge');
+  assert.ok(!htmlSrc.includes('id="metric-model"') && !htmlSrc.includes('Active Model: gemini-3.8-flash'), 'index.html must not display static Model: gemini-3.8-flash badge');
+  console.log('  ✔ [4] pipeline.js backend logs/telemetry & clean UI contracts verified');
 
   console.log('\n🎉 ALL PHASE 122 SCORING TRANSPARENCY TESTS PASSED!');
 }

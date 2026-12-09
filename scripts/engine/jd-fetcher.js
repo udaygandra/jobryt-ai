@@ -106,13 +106,141 @@ function extractJsonLdJobPosting(html) {
   return null;
 }
 
+const dns = require('dns').promises;
+const net = require('net');
+
+/**
+ * Checks whether an IPv4 or IPv6 address is private, loopback, link-local (IMDS), CGNAT, or reserved.
+ */
+function isPrivateOrReservedIp(ip) {
+  if (!ip || typeof ip !== 'string') return true;
+  let addr = ip.trim().toLowerCase();
+  if (addr.startsWith('::ffff:')) addr = addr.slice(7);
+
+  if (net.isIPv4(addr)) {
+    const parts = addr.split('.').map(Number);
+    if (parts.length !== 4 || parts.some(p => Number.isNaN(p) || p < 0 || p > 255)) return true;
+    const [a, b] = parts;
+    if (a === 0) return true;                          // 0.0.0.0/8
+    if (a === 10) return true;                         // 10.0.0.0/8 (RFC1918)
+    if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (CGNAT)
+    if (a === 127) return true;                        // 127.0.0.0/8 (loopback)
+    if (a === 169 && b === 254) return true;           // 169.254.0.0/16 (link-local / cloud IMDS)
+    if (a === 172 && b >= 16 && b <= 31) return true;  // 172.16.0.0/12 (RFC1918)
+    if (a === 192 && b === 168) return true;           // 192.168.0.0/16 (RFC1918)
+    if (a >= 224) return true;                         // multicast / reserved
+    return false;
+  }
+
+  if (net.isIPv6(addr)) {
+    if (addr === '::' || addr === '::1') return true;
+    if (addr.startsWith('fe80:') || addr.startsWith('fe9') || addr.startsWith('fea') || addr.startsWith('feb')) return true;
+    if (addr.startsWith('fc') || addr.startsWith('fd')) return true; // unique local
+    if (addr.startsWith('ff')) return true;                          // multicast
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * Validates that a URL uses http/https, standard ports, non-local hostname,
+ * and resolves solely to public routable IPs (SSRF guard).
+ */
+async function validatePublicUrl(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch (_) {
+    throw new Error('SSRF guard: invalid URL');
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`SSRF guard: disallowed scheme ${parsed.protocol}`);
+  }
+  if (parsed.port && parsed.port !== '80' && parsed.port !== '443') {
+    throw new Error(`SSRF guard: disallowed port ${parsed.port}`);
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal') || host.endsWith('.local')) {
+    throw new Error(`SSRF guard: blocked local hostname ${host}`);
+  }
+  if (net.isIP(host)) {
+    if (isPrivateOrReservedIp(host)) {
+      throw new Error(`SSRF guard: blocked private/reserved IP ${host}`);
+    }
+    return parsed;
+  }
+  const records = await dns.lookup(host, { all: true });
+  if (!records || records.length === 0) {
+    throw new Error(`SSRF guard: DNS resolution failed for ${host}`);
+  }
+  for (const rec of records) {
+    if (isPrivateOrReservedIp(rec.address)) {
+      throw new Error(`SSRF guard: hostname ${host} resolved to private IP ${rec.address}`);
+    }
+  }
+  return parsed;
+}
+
+/**
+ * SSRF-safe external fetch: validates every hop manually (<= 5 redirects) and caps body size (2 MB).
+ */
+async function safeExternalFetch(rawUrl, opts = {}, maxRedirects = 5, maxBytes = 2 * 1024 * 1024) {
+  let currentUrl = rawUrl;
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    await validatePublicUrl(currentUrl);
+    const res = await fetch(currentUrl, {
+      ...opts,
+      redirect: 'manual'
+    });
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get('location');
+      if (!loc) return { res, finalUrl: currentUrl, text: async () => '' };
+      currentUrl = new URL(loc, currentUrl).href;
+      continue;
+    }
+    return {
+      res,
+      finalUrl: currentUrl,
+      async readTextCapped() {
+        if (!res.body || typeof res.body.getReader !== 'function') {
+          const t = await res.text();
+          return t.length > maxBytes ? t.slice(0, maxBytes) : t;
+        }
+        const reader = res.body.getReader();
+        const chunks = [];
+        let total = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          total += value.byteLength;
+          if (total > maxBytes) {
+            chunks.push(value.slice(0, Math.max(0, value.byteLength - (total - maxBytes))));
+            try { await reader.cancel(); } catch (_) {}
+            break;
+          }
+          chunks.push(value);
+        }
+        return Buffer.concat(chunks.map(c => Buffer.from(c))).toString('utf8');
+      }
+    };
+  }
+  throw new Error('SSRF guard: too many redirects');
+}
+
+function hostMatchesDomain(hostname, domain) {
+  const h = String(hostname || '').toLowerCase();
+  const d = String(domain || '').toLowerCase();
+  return h === d || h.endsWith('.' + d);
+}
+
 /**
  * Resolves Workday CXS public API endpoint from a *.myworkdayjobs.com URL.
  */
 function resolveWorkdayCxs(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
-    if (!parsed.hostname.includes('myworkdayjobs.com')) return null;
+    if (!hostMatchesDomain(parsed.hostname, 'myworkdayjobs.com')) return null;
 
     // Pattern: https://{tenant}.{subdomain}.myworkdayjobs.com/{locale}/{site}/job/{path}
     const parts = parsed.pathname.split('/').filter(Boolean);
@@ -134,7 +262,7 @@ function resolveGreenhouseApi(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
     // boards.greenhouse.io/{board}/jobs/{id}
-    if (parsed.hostname.includes('greenhouse.io')) {
+    if (hostMatchesDomain(parsed.hostname, 'greenhouse.io')) {
       const match = parsed.pathname.match(/\/([^/]+)\/jobs\/(\d+)/i);
       if (match) {
         return `https://boards-api.greenhouse.io/v1/boards/${match[1]}/jobs/${match[2]}`;
@@ -156,7 +284,7 @@ function resolveGreenhouseApi(rawUrl) {
 function resolveLeverApi(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
-    if (parsed.hostname.includes('lever.co')) {
+    if (hostMatchesDomain(parsed.hostname, 'lever.co')) {
       // jobs.lever.co/{company}/{id}
       const parts = parsed.pathname.split('/').filter(Boolean);
       if (parts.length >= 2) {
@@ -173,7 +301,7 @@ function resolveLeverApi(rawUrl) {
 function resolveAshbyApi(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
-    if (parsed.hostname.includes('ashbyhq.com')) {
+    if (hostMatchesDomain(parsed.hostname, 'ashbyhq.com')) {
       // jobs.ashbyhq.com/{company}/{id}
       const parts = parsed.pathname.split('/').filter(Boolean);
       if (parts.length >= 2) {
@@ -190,7 +318,7 @@ function resolveAshbyApi(rawUrl) {
 function resolveSmartRecruitersApi(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
-    if (parsed.hostname.includes('smartrecruiters.com')) {
+    if (hostMatchesDomain(parsed.hostname, 'smartrecruiters.com')) {
       const parts = parsed.pathname.split('/').filter(Boolean);
       if (parts.length >= 2) {
         return `https://api.smartrecruiters.com/v1/companies/${parts[0]}/postings/${parts[1]}`;
@@ -206,7 +334,7 @@ function resolveSmartRecruitersApi(rawUrl) {
 function resolveWorkableApi(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
-    if (parsed.hostname.includes('workable.com')) {
+    if (hostMatchesDomain(parsed.hostname, 'workable.com')) {
       const match = parsed.pathname.match(/\/([^/]+)\/j\/([A-Za-z0-9]+)/i);
       if (match) {
         return `https://apply.workable.com/api/v3/accounts/${match[1]}/jobs/${match[2]}`;
@@ -241,25 +369,28 @@ function resolveAtsApi(rawUrl) {
   const workableUrl = resolveWorkableApi(url);
   if (workableUrl) return { ats: 'workable', apiUrl: workableUrl };
 
-  if (/(?:jobbank\.gc\.ca)/i.test(url)) return { ats: 'jobbank', apiUrl: url };
-  if (/(?:linkedin\.com|licdn\.com)/i.test(url)) return { ats: 'linkedin', apiUrl: url };
+  try {
+    const parsed = new URL(url);
+    if (hostMatchesDomain(parsed.hostname, 'jobbank.gc.ca')) return { ats: 'jobbank', apiUrl: url };
+    if (hostMatchesDomain(parsed.hostname, 'linkedin.com') || hostMatchesDomain(parsed.hostname, 'licdn.com')) return { ats: 'linkedin', apiUrl: url };
+  } catch (_) {}
 
   return null;
 }
 
 /**
  * Unfurls redirect and tracking links (e.g. Adzuna, Indeed, bit.ly) to the canonical target URL.
+ * Validates every redirect hop against SSRF private-IP rules.
  */
 async function unfurlUrl(rawUrl, timeoutMs = 8000) {
   if (!rawUrl || typeof rawUrl !== 'string') return rawUrl;
   try {
-    const res = await fetch(rawUrl, {
+    const { finalUrl } = await safeExternalFetch(rawUrl, {
       method: 'GET',
       headers: { 'User-Agent': USER_AGENT },
-      redirect: 'follow',
       signal: AbortSignal.timeout(timeoutMs)
     });
-    return res.url || rawUrl;
+    return finalUrl || rawUrl;
   } catch (_) {
     return rawUrl;
   }
@@ -457,16 +588,15 @@ async function fetchFullJobDescription(jobUrl, existingSnippet = '') {
     } catch (_) {}
   }
 
-  // 2. General Web Page: Schema.org JSON-LD and clean DOM extraction
+  // 2. General Web Page: Schema.org JSON-LD and clean DOM extraction (SSRF-guarded)
   try {
-    const pageRes = await fetch(url, {
+    const { res: pageRes, readTextCapped } = await safeExternalFetch(url, {
       headers: { 'User-Agent': USER_AGENT, 'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' },
-      signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
-      redirect: 'follow'
+      signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS)
     });
 
     if (pageRes.ok) {
-      const html = await pageRes.text();
+      const html = await readTextCapped();
 
       // Check Schema.org JSON-LD first (beats messy DOM rendering)
       const jsonLdPosting = extractJsonLdJobPosting(html);
@@ -503,6 +633,9 @@ module.exports = {
   resolveGreenhouseApi,
   resolveLeverApi,
   resolveAshbyApi,
+  isPrivateOrReservedIp,
+  validatePublicUrl,
+  safeExternalFetch,
   resolveSmartRecruitersApi,
   resolveWorkableApi
 };

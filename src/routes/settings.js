@@ -6,8 +6,30 @@ const express = require('express');
 const router = express.Router();
 const path = require('path');
 const fs = require('fs');
-const { getDataDir } = require('../../scripts/core/common-utils');
+const { getDataDir, writeFileAtomicSync, maskSecret } = require('../../scripts/core/common-utils');
 const settingsHelper = require('../../scripts/core/settings-helper');
+
+const ALLOWED_ENV_KEYS = new Set([
+  'GEMINI_API_KEY',
+  'GOOGLE_API_KEY',
+  'OPENAI_API_KEY',
+  'ANTHROPIC_API_KEY',
+  'GROQ_API_KEY',
+  'DEEPSEEK_API_KEY',
+  'OPENROUTER_API_KEY',
+  'LLM_PROVIDER',
+  'LLM_MODEL',
+  'ADZUNA_APP_ID',
+  'ADZUNA_APP_KEY',
+  'USAJOBS_API_KEY',
+  'USAJOBS_USER_AGENT',
+  'REED_API_KEY',
+  'THEIRSTACK_API_KEY',
+  'JSEARCH_API_KEY',
+  'RAPIDAPI_KEY',
+  'COUNTRY_SCOPE',
+  'TIMEZONE',
+]);
 
 const rootDir = path.resolve(__dirname, '../../');
 const dataDir = getDataDir();
@@ -16,7 +38,7 @@ const profilesDir = path.join(dataDir, 'profiles');
 // GET /api/settings
 router.get('/', (req, res) => {
   try {
-    const settings = settingsHelper.getSettings();
+    const settings = settingsHelper.redactSettingsForClient(settingsHelper.getSettings());
     res.json(settings);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -172,8 +194,9 @@ router.post('/', (req, res) => {
       newSettings.locations = newSettings.locations.slice(0, 5);
     }
     const updated = settingsHelper.updateSettings(newSettings);
+    const safeUpdated = settingsHelper.redactSettingsForClient(updated);
 
-    res.json({ success: true, ...updated, settings: updated });
+    res.json({ success: true, ...safeUpdated, settings: safeUpdated });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -371,7 +394,7 @@ router.post('/reset', async (req, res) => {
       success: true,
       action,
       message,
-      settings: updatedSettings || settingsHelper.getSettings()
+      settings: settingsHelper.redactSettingsForClient(updatedSettings || settingsHelper.getSettings())
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -392,9 +415,9 @@ router.get('/env', (req, res) => {
         if (eqIdx !== -1) {
           const key = trimmed.slice(0, eqIdx).trim();
           const val = trimmed.slice(eqIdx + 1).trim();
-          // Mask sensitive keys
-          if (/key|token|secret|password/i.test(key) && val) {
-            envMap[key] = val.length > 8 ? `${val.slice(0, 4)}...${val.slice(-4)}` : '••••••••';
+          // Mask sensitive keys & credentials
+          if (/key|token|secret|password|app_id/i.test(key) && val) {
+            envMap[key] = maskSecret(val);
           } else {
             envMap[key] = val;
           }
@@ -420,8 +443,8 @@ router.get('/env', (req, res) => {
     for (const key of knownProcessEnvKeys) {
       if (!envMap[key] && process.env[key]) {
         const val = String(process.env[key]).trim();
-        if (/key|token|secret|password/i.test(key) && val) {
-          envMap[key] = val.length > 8 ? `${val.slice(0, 4)}...${val.slice(-4)}` : '••••••••';
+        if (/key|token|secret|password|app_id/i.test(key) && val) {
+          envMap[key] = maskSecret(val);
         } else {
           envMap[key] = val;
         }
@@ -436,21 +459,17 @@ router.get('/env', (req, res) => {
           const p = (currSettings.api_keys.llm.provider || 'gemini').toLowerCase();
           const kName = p === 'openai' ? 'OPENAI_API_KEY' : (p === 'claude' || p === 'anthropic' ? 'ANTHROPIC_API_KEY' : 'GEMINI_API_KEY');
           if (!envMap[kName]) {
-            const val = String(currSettings.api_keys.llm.key).trim();
-            envMap[kName] = val.length > 8 ? `${val.slice(0, 4)}...${val.slice(-4)}` : '••••••••';
+            envMap[kName] = maskSecret(String(currSettings.api_keys.llm.key));
           }
         }
         if (currSettings.api_keys.gemini && !envMap['GEMINI_API_KEY']) {
-          const val = String(currSettings.api_keys.gemini).trim();
-          envMap['GEMINI_API_KEY'] = val.length > 8 ? `${val.slice(0, 4)}...${val.slice(-4)}` : '••••••••';
+          envMap['GEMINI_API_KEY'] = maskSecret(String(currSettings.api_keys.gemini));
         }
         if (currSettings.api_keys.openai && !envMap['OPENAI_API_KEY']) {
-          const val = String(currSettings.api_keys.openai).trim();
-          envMap['OPENAI_API_KEY'] = val.length > 8 ? `${val.slice(0, 4)}...${val.slice(-4)}` : '••••••••';
+          envMap['OPENAI_API_KEY'] = maskSecret(String(currSettings.api_keys.openai));
         }
         if (currSettings.api_keys.claude && !envMap['ANTHROPIC_API_KEY']) {
-          const val = String(currSettings.api_keys.claude).trim();
-          envMap['ANTHROPIC_API_KEY'] = val.length > 8 ? `${val.slice(0, 4)}...${val.slice(-4)}` : '••••••••';
+          envMap['ANTHROPIC_API_KEY'] = maskSecret(String(currSettings.api_keys.claude));
         }
       }
     } catch (_) {}
@@ -465,12 +484,36 @@ router.get('/env', (req, res) => {
 router.post('/env', (req, res) => {
   try {
     const updates = req.body || {};
-    const envPath = path.join(rootDir, '.env');
-    let lines = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8').split('\n') : [];
-    
+    if (typeof updates !== 'object' || Array.isArray(updates)) {
+      return res.status(400).json({ success: false, error: 'Invalid env payload.' });
+    }
+
+    const rejectedKeys = [];
+    const validatedEntries = [];
     for (const [key, value] of Object.entries(updates)) {
-      if (!key) continue;
-      const cleanVal = String(value == null ? '' : value).trim();
+      if (!key || key === '__proto__' || key === 'constructor' || key === 'prototype') {
+        rejectedKeys.push(String(key));
+        continue;
+      }
+      if (!ALLOWED_ENV_KEYS.has(key)) {
+        rejectedKeys.push(key);
+        continue;
+      }
+      const rawVal = String(value == null ? '' : value);
+      if (/[\r\n\0]/.test(rawVal)) {
+        return res.status(400).json({ success: false, error: `Invalid control characters in value for ${key}.` });
+      }
+      validatedEntries.push([key, rawVal.trim()]);
+    }
+
+    if (rejectedKeys.length > 0 && validatedEntries.length === 0) {
+      return res.status(403).json({ success: false, error: `Disallowed environment key(s): ${rejectedKeys.join(', ')}` });
+    }
+
+    const envPath = path.join(rootDir, '.env');
+    let lines = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8').split(/\r?\n/) : [];
+    
+    for (const [key, cleanVal] of validatedEntries) {
       process.env[key] = cleanVal;
 
       let found = false;
@@ -487,11 +530,11 @@ router.post('/env', (req, res) => {
     }
 
     try {
-      fs.writeFileSync(envPath, lines.join('\n'), 'utf8');
-      res.json({ success: true, message: 'Configuration saved to .env and loaded into memory' });
+      writeFileAtomicSync(envPath, lines.join('\n'), 'utf8');
+      res.json({ success: true, message: 'Configuration saved to .env and loaded into memory', rejectedKeys });
     } catch (writeErr) {
       console.warn(`[Settings] Notice: Could not persist to ${envPath} (${writeErr.message}), configuration active in runtime memory.`);
-      res.json({ success: true, message: 'Configuration loaded into runtime memory (Note: .env file is read-only)' });
+      res.json({ success: true, message: 'Configuration loaded into runtime memory (Note: .env file is read-only)', rejectedKeys });
     }
   } catch (err) {
     res.status(500).json({ error: err.message });

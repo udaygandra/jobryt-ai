@@ -16,7 +16,7 @@ const router = express.Router();
 const path = require('path');
 const fs = require('fs');
 const jobsDb = require('../../scripts/core/jobs-db');
-const { getDataDir } = require('../../scripts/core/common-utils');
+const { getDataDir, sanitizeArtifactFilename, safeJoin, neutralizeSpreadsheetCell } = require('../../scripts/core/common-utils');
 
 const dataDir = getDataDir();
 
@@ -34,19 +34,19 @@ router.get('/xlsx', (req, res) => {
       const cleanId = String(a.id || a.jobId || '').replace(/[^a-zA-Z0-9_-]/g, '_');
       const baseUrl = `${req.protocol}://${req.get('host')}`;
       return {
-        'ID': a.id,
-        'Applied Date': a.applied_at ? a.applied_at.slice(0, 10) : '',
-        'Job Title': a.title,
-        'Company': a.company,
-        'Location': a.location,
+        'ID': neutralizeSpreadsheetCell(a.id),
+        'Applied Date': neutralizeSpreadsheetCell(a.applied_at ? a.applied_at.slice(0, 10) : ''),
+        'Job Title': neutralizeSpreadsheetCell(a.title),
+        'Company': neutralizeSpreadsheetCell(a.company),
+        'Location': neutralizeSpreadsheetCell(a.location),
         'Match Score': a.match_score,
-        'Status': a.status,
-        'Resume File': a.pdf_filename || a.docx_filename || '',
+        'Status': neutralizeSpreadsheetCell(a.status),
+        'Resume File': neutralizeSpreadsheetCell(a.pdf_filename || a.docx_filename || ''),
         'Resume Download': a.pdf_filename ? `${baseUrl}/api/resume/download/${encodeURIComponent(a.pdf_filename)}` : (a.docx_filename ? `${baseUrl}/api/resume/download/${encodeURIComponent(a.docx_filename)}` : ''),
         'Cover Letter Link': cleanId ? `${baseUrl}/api/resume/cover-letter/${encodeURIComponent(cleanId)}` : '',
-        'Job Posting URL': a.job_url || '',
-        'Source': a.source || 'Direct',
-        'Notes': a.notes || ''
+        'Job Posting URL': neutralizeSpreadsheetCell(a.job_url || ''),
+        'Source': neutralizeSpreadsheetCell(a.source || 'Direct'),
+        'Notes': neutralizeSpreadsheetCell(a.notes || '')
       };
     });
 
@@ -68,7 +68,7 @@ router.get('/csv', (req, res) => {
     const applied = jobsDb.getAppliedJobs();
     const headers = ['ID', 'Applied Date', 'Job Title', 'Company', 'Location', 'Match Score', 'Job URL', 'Source', 'Status', 'Notes', 'Resume File'];
     const escapeCsv = (val) => {
-      const s = String(val == null ? '' : val).replace(/"/g, '""');
+      const s = neutralizeSpreadsheetCell(val).replace(/"/g, '""');
       return `"${s}"`;
     };
 
@@ -101,31 +101,31 @@ router.get('/csv', (req, res) => {
 // GET /api/resume/download/:filename
 router.get('/download/:filename', (req, res) => {
   try {
-    const filename = path.basename(req.params.filename);
+    const filename = sanitizeArtifactFilename(req.params.filename);
+    if (!filename) {
+      return res.status(400).json({ error: 'Invalid artifact filename. Only .pdf and .docx tailored files are permitted.' });
+    }
     let filePath = null;
 
-    // Prefer the application-scoped tailored subdirectory file first (newest if multiple)
+    // Serve strictly from application-scoped tailored subdirectories (newest if multiple)
     const tailoredDir = path.join(dataDir, 'tailored');
     if (fs.existsSync(tailoredDir)) {
       const subdirs = fs.readdirSync(tailoredDir);
       let newestMtime = -1;
       for (const sub of subdirs) {
-        const candidate = path.join(tailoredDir, sub, filename);
+        let candidate;
+        try {
+          candidate = safeJoin(tailoredDir, sub, filename);
+        } catch (_) {
+          continue;
+        }
         if (fs.existsSync(candidate)) {
-          const mtime = fs.statSync(candidate).mtimeMs;
-          if (mtime > newestMtime) {
-            newestMtime = mtime;
+          const stat = fs.statSync(candidate);
+          if (stat.isFile() && stat.mtimeMs > newestMtime) {
+            newestMtime = stat.mtimeMs;
             filePath = candidate;
           }
         }
-      }
-    }
-
-    // Fallback to dataDir root
-    if (!filePath) {
-      const rootCandidate = path.join(dataDir, filename);
-      if (fs.existsSync(rootCandidate)) {
-        filePath = rootCandidate;
       }
     }
 
@@ -138,13 +138,14 @@ router.get('/download/:filename', (req, res) => {
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
 
-    const isDocx = filename.endsWith('.docx');
+    const safeHeaderFilename = filename.replace(/["\\\r\n]/g, '_');
+    const isDocx = filename.toLowerCase().endsWith('.docx');
     if (isDocx) {
       res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Content-Disposition', `attachment; filename="${safeHeaderFilename}"`);
     } else {
       res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+      res.setHeader('Content-Disposition', `attachment; filename="${safeHeaderFilename}"`);
     }
     fs.createReadStream(filePath).pipe(res);
   } catch (err) {

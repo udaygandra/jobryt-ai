@@ -15,9 +15,25 @@ const {
   Document,
   Packer,
   Paragraph,
-  TextRun,
+  TextRun: RawTextRun,
   AlignmentType
 } = require('docx');
+
+function cleanXmlText(val) {
+  return String(val == null ? '' : val).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g, '');
+}
+
+class TextRun extends RawTextRun {
+  constructor(options) {
+    if (typeof options === 'string') {
+      super(cleanXmlText(options));
+    } else if (options && typeof options === 'object') {
+      super({ ...options, text: options.text !== undefined ? cleanXmlText(options.text) : options.text });
+    } else {
+      super(options);
+    }
+  }
+}
 
 /**
  * Renders Cover Letter as plain text.

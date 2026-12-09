@@ -56,8 +56,8 @@ DIVERSE MULTI-ROLE & MULTI-COUNTRY EVALUATION SCENARIOS:
 - Sparse / Brief Listing (Any Country / Any Role): Job says: "Looking for a Project Coordinator in Toronto. Great benefits." Candidate targets Project Coordinator. No skills enumerated -> Skills Fit: 75% (Benefit of doubt on exact title alignment).
 
 FIELD RULES
-- `key_matched_skills`: skills, tools, or domain areas that align between the candidate context and the job posting.
-- `missing_skills`: only specific primary requirements explicitly emphasized in the posting that the candidate does not yet list. Do NOT invent missing requirements.
+- `key_matched_skills`: concrete, atomic, resume-addable hard skills, software/tools, domain methodologies, or regulated licenses/certifications (1–4 words each) that align between the candidate and posting.
+- `missing_skills`: ONLY concrete, atomic, resume-addable hard skills, software/tools, domain methodologies, or regulated licenses/certifications (1–4 words each) explicitly emphasized in the posting that the candidate lacks. NEVER include: academic degrees (`Bachelor's`, `Master's`, `Diploma`, `PhD`), years of experience (`7+ years`), action sentences or verb clauses (`Conceptualize design`, `Mentor engineers`), soft traits (`Communication`, `Accurate`, `Availability`, `Judgement`), workplace conditions (`Hybrid`, `Night shift`, `Criminal record check`), employer/city names, scraped UI text (`Copy link`, `What's wrong`), unbalanced fragments, or bundled `"A or B"` compounds (split atomic tools separately). Do NOT invent missing requirements.
 - `disqualification_reasons`: hard blockers only, such as:
   * Explicit mandatory citizenship or Top Secret clearance required by law that candidate lacks
   * Complete profession divergence (e.g. commercial truck driver when candidate is an accountant)

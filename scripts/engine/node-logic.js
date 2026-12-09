@@ -784,8 +784,34 @@ function runParseScore(item, profileObj = null, settingsObj = null) {
   const priorityLevel = overall >= 80 ? 'High' : overall >= 60 ? 'Medium' : 'Low';
   const safetyTier = overall >= 80 ? 'Strongest Application' : overall >= 60 ? 'Safe Opportunity' : 'Stretch Opportunity';
 
+  // Ground & clean LLM/board skill lists against candidate profile using Single Canonical Skill Ledger
+  const rawScoreSkillCandidates = [
+    ...(Array.isArray(parsed.key_matched_skills) ? parsed.key_matched_skills : []),
+    ...(Array.isArray(parsed.missing_skills) ? parsed.missing_skills : []),
+    ...(Array.isArray(item.json?.skills) ? item.json.skills : []),
+    ...(Array.isArray(item.json?.required_skills) ? item.json.required_skills : [])
+  ];
+  let reconciledSkillFields = {};
+  if (rawScoreSkillCandidates.length > 0) {
+    const { reconcileJobSkills } = require('./tailor-gap-classifier');
+    const ledger = reconcileJobSkills(rawScoreSkillCandidates, profile, {
+      targetRole: item.json?.title || '',
+      company: item.json?.company || '',
+      location: item.json?.location || '',
+      confirmedSkills: Array.isArray(item.json?.confirmed_skills) ? item.json.confirmed_skills : []
+    });
+    reconciledSkillFields = {
+      requirements: ledger.requirements,
+      key_matched_skills: ledger.key_matched_skills,
+      supported_by_resume: ledger.supported_by_resume,
+      missing_skills: ledger.missing_skills,
+      hard_gaps: ledger.hard_gaps
+    };
+  }
+
   const merged = {
     ...parsed,
+    ...reconciledSkillFields,
     score: overall,
     overall_score: overall,
     should_apply: shouldApply,

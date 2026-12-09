@@ -584,16 +584,16 @@ async function verifyWizardAiKey() {
     if (data.success) {
       window._llmKeyConnected = true;
       try {
-        localStorage.setItem('jobryt_llm_api_key', apiKey);
+        localStorage.removeItem('jobryt_llm_api_key');
         localStorage.setItem('jobryt_llm_provider', provider);
       } catch (_) {}
       if (feedback) {
         feedback.className = 'text-xs p-2.5 rounded-lg border font-medium bg-emerald-500/10 border-emerald-500/30 text-emerald-400 block';
-        feedback.innerHTML = `✅ ${data.message} <span class="font-mono text-emerald-300">(${data.maskedKey})</span>`;
+        feedback.innerHTML = `✅ ${escapeHtml(data.message)} <span class="font-mono text-emerald-300">(${escapeHtml(data.maskedKey)})</span>`;
       }
       if (statusBadge) {
         statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25';
-        statusBadge.innerHTML = `● ${provider.toUpperCase()} Connected`;
+        statusBadge.innerHTML = `● ${escapeHtml(provider.toUpperCase())} Connected`;
       }
       if (typeof updateSettingsTabBadges === 'function') {
         updateSettingsTabBadges();

@@ -64,6 +64,52 @@ async function init() {
   if (typeof checkScanStatus === 'function') {
     checkScanStatus();
   }
+
+  // 5. Progressive Web App (Service Worker + Install Prompt)
+  initPwaSupport();
 }
+
+function initPwaSupport() {
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch((err) => {
+      console.warn('[PWA] Service worker registration skipped:', err?.message || err);
+    });
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      window._deferredPwaPrompt = e;
+      const btn = document.getElementById('btn-pwa-install');
+      if (btn) {
+        btn.classList.remove('hidden');
+        btn.classList.add('inline-flex');
+      }
+    });
+
+    window.addEventListener('appinstalled', () => {
+      window._deferredPwaPrompt = null;
+      const btn = document.getElementById('btn-pwa-install');
+      if (btn) {
+        btn.classList.add('hidden');
+        btn.classList.remove('inline-flex');
+      }
+    });
+  }
+}
+
+async function triggerPwaInstall() {
+  const promptEvt = window._deferredPwaPrompt;
+  if (!promptEvt || typeof promptEvt.prompt !== 'function') return;
+  promptEvt.prompt();
+  try { await promptEvt.userChoice; } catch (_) { }
+  window._deferredPwaPrompt = null;
+  const btn = document.getElementById('btn-pwa-install');
+  if (btn) {
+    btn.classList.add('hidden');
+    btn.classList.remove('inline-flex');
+  }
+}
+window.triggerPwaInstall = triggerPwaInstall;
 
 window.addEventListener('DOMContentLoaded', init);

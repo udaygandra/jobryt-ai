@@ -28,7 +28,6 @@ const BANNED_PATTERNS = [
   { regex: /\bdemonstrated\s+ability\s+to\b/gi, replacement: 'skilled in' },
   { regex: /\bhit\s+the\s+ground\s+running\b/gi, replacement: 'contribute immediately' },
   { regex: /\bdrive\s+results\b/gi, replacement: 'deliver outcomes' },
-  { regex: /\bbest\s+practices\b/gi, replacement: 'industry standards' },
   { regex: /\bthink\s+outside\s+the\s+box\b/gi, replacement: 'innovate solutions' },
   { regex: /\bgo-getter\b/gi, replacement: 'proactive contributor' },
   { regex: /\bdetail-oriented\b/gi, replacement: 'thorough' },
@@ -40,11 +39,11 @@ const BANNED_PATTERNS = [
   { regex: /,\s*aligning\s+[^.,;]+?\s+workflows\s+with\s+enterprise\s+quality,\s+accuracy,\s+and\s+stakeholder\s+delivery\s+standards\b/gi, replacement: '' }
 ];
 
-// Weak bullet openers that should be upgraded to strong action verbs
+// Weak bullet openers that should be upgraded to strong action verbs (only when genuine passive/filler phrasing)
 const WEAK_OPENERS = [
   { regex: /^(?:helped|assisted\s+with|assisted\s+in)\s+/i, strong: 'Delivered ' },
   { regex: /^(?:responsible\s+for|in\s+charge\s+of)\s+/i, strong: 'Directed ' },
-  { regex: /^(?:worked\s+on|participated\s+in)\s+/i, strong: 'Engineered ' },
+  { regex: /^(?:worked\s+on)\s+/i, strong: 'Developed ' },
   { regex: /^(?:involved\s+in)\s+/i, strong: 'Executed ' }
 ];
 
@@ -345,7 +344,7 @@ const BANNED_CLICHES = [
   'passionate about', 'results-oriented', 'dynamic professional', 'dynamic',
   'proven track record', 'leveraged', 'spearheaded', 'facilitated', 'cutting-edge',
   'synergy', 'synergies', 'seamlessly', 'demonstrated ability to', 'hit the ground running',
-  'drive results', 'best practices', 'think outside the box', 'go-getter', 'detail-oriented',
+  'drive results', 'think outside the box', 'go-getter', 'detail-oriented',
   'hard-working', 'self-starter'
 ];
 

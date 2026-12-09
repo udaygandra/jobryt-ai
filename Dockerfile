@@ -1,40 +1,41 @@
-# Dockerfile — Jobryt AI Agent Web Application & Engine
-FROM node:22-alpine
-
+# Stage 1: Build native/production dependencies only (compilers never enter runtime image)
+FROM node:22-alpine AS builder
 WORKDIR /app
 
-# Install native dependencies needed for canvas/pdf parsing if any
-RUN apk add --no-cache wget python3 make g++
+RUN apk add --no-cache python3 make g++
 
-# Copy package descriptors first for Docker layer caching
-COPY package*.json ./
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
 
-# Install production dependencies
-RUN npm ci --omit=dev
+# Stage 2: Hardened minimal non-root production runtime
+FROM node:22-alpine AS runtime
+WORKDIR /app
 
-# Copy application source code
-COPY server.js ./
-COPY src/ ./src/
-COPY public/ ./public/
-COPY scripts/ ./scripts/
-COPY prompts/ ./prompts/
+# Patch OS packages (OpenSSL, BusyBox, zlib) and remove unused CLI package managers (npm/yarn/corepack)
+RUN apk upgrade --no-cache \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+  /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn*
 
-# Ensure data directory exists
-RUN mkdir -p /app/data /app/data/profiles /app/data/tracking /app/data/config
-
-# Set default environment variables
 ENV NODE_ENV=production
-ENV DATA_DIR=/app/data
-ENV SCRIPTS_DIR=/app/scripts
-ENV PROMPTS_DIR=/app/prompts
+ENV HOST=0.0.0.0
 ENV PORT=3000
 
-# Expose web application port
+COPY --from=builder /app/node_modules ./node_modules
+COPY package.json server.js ./
+COPY src ./src
+COPY scripts ./scripts
+COPY public ./public
+COPY data/config ./data/config
+COPY data/taxonomies ./data/taxonomies
+
+RUN mkdir -p /app/data/tracking /app/data/profiles /app/data/tailored /app/data/cache /app/data/uploads \
+  && chown -R node:node /app
+
+USER node
+
 EXPOSE 3000
 
-# Docker healthcheck
-HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:3000/api/status || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
-# Start server
 CMD ["node", "server.js"]

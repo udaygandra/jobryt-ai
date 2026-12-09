@@ -2,9 +2,88 @@
  * Jobryt AI - Opportunities Discovery Queue & Pipeline Actions
  */
 
+function _safeEscape(str) {
+  if (typeof escapeHtml === 'function') return escapeHtml(str);
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function normalizeRawJobDescription(rawDesc) {
+  if (!rawDesc || typeof rawDesc !== 'string') return '';
+  return rawDesc
+    .replace(/\\r\\n/g, '\n')
+    .replace(/\\n/g, '\n')
+    .replace(/\\r/g, '\n')
+    .replace(/\\t/g, ' ')
+    .replace(/^(?:\s*Job Description[:\s-]*){2,}/i, '')
+    .replace(/^\s*Job Description(?=[A-Z])/i, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function isPartialJobDescription(rawDesc) {
+  const clean = normalizeRawJobDescription(rawDesc).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!clean || clean.length < 300) return true;
+  if (/(\.\.\.|…)\s*$/.test(clean) && clean.length <= 560) return true;
+  return false;
+}
+
+function buildPartialJdNoticeHtml(job = {}, customReason = '') {
+  const title = String(job.title || '').trim();
+  const company = String(job.company || '').trim();
+  const location = String(job.location || '').trim();
+  const jobUrl = String(job.job_url || job.redirect_url || job.apply_url || job.url || '').trim();
+  const src = String(job.source || '').toLowerCase();
+
+  let reason = String(customReason || '').trim();
+  if (!reason) {
+    if (src.includes('adzuna')) {
+      reason = 'Adzuna only provides a 500-character preview in its feed and the destination site restricted automated loading.';
+    } else if (src.includes('linkedin')) {
+      reason = 'LinkedIn rate-limited full job description loading for this listing during the scan.';
+    } else {
+      reason = 'This job board only provided a brief summary preview in its feed.';
+    }
+  }
+
+  const searchTerms = [
+    title ? `"${title}"` : '',
+    company ? `"${company}"` : '',
+    location && !/remote\s*\/\s*hybrid/i.test(location) ? location : '',
+    'job description'
+  ].filter(Boolean).join(' ');
+  const googleSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(searchTerms)}`;
+
+  return `
+    <div class="mt-3 p-3 rounded-lg bg-[#1A1D23] border border-[#D9A441]/30 text-[11px] text-[#CBD5E1] space-y-2">
+      <div class="flex items-start gap-2">
+        <span class="text-[#D9A441] font-bold shrink-0">ⓘ Partial Description:</span>
+        <span class="text-[#9AA0A6] leading-relaxed">${_safeEscape(reason)}</span>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap pt-0.5">
+        ${jobUrl ? `
+          <a href="${_safeEscape(jobUrl)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#3D444D] font-medium inline-flex items-center gap-1 transition-colors">
+            <span>Open Original Posting</span>
+            <span>↗</span>
+          </a>
+        ` : ''}
+        <a href="${_safeEscape(googleSearchUrl)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded bg-[#D9A441]/10 hover:bg-[#D9A441]/20 text-[#D9A441] border border-[#D9A441]/30 font-medium inline-flex items-center gap-1 transition-colors">
+          <span>Search Full Posting on Google</span>
+          <span>↗</span>
+        </a>
+      </div>
+    </div>
+  `;
+}
+
 function formatJobDescriptionSummary(rawDesc) {
-  if (!rawDesc || typeof rawDesc !== 'string') return 'No description provided by the job board.';
-  let clean = rawDesc.replace(/<[^>]*>/g, ' ')
+  const normalized = normalizeRawJobDescription(rawDesc);
+  if (!normalized) return 'No description provided by the job board.';
+  let clean = normalized.replace(/<[^>]*>/g, ' ')
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<')
@@ -12,10 +91,10 @@ function formatJobDescriptionSummary(rawDesc) {
     .replace(/&quot;/gi, '"')
     .replace(/\s+/g, ' ')
     .trim();
-  if (clean.length <= 190) return clean;
-  const truncated = clean.substring(0, 190);
+  if (clean.length <= 210) return clean;
+  const truncated = clean.substring(0, 210);
   const lastSpace = truncated.lastIndexOf(' ');
-  return (lastSpace > 140 ? truncated.substring(0, lastSpace) : truncated) + '...';
+  return (lastSpace > 150 ? truncated.substring(0, lastSpace) : truncated) + '...';
 }
 
 function balanceHtmlTags(html) {
@@ -60,12 +139,13 @@ function balanceHtmlTags(html) {
 }
 
 function formatFullJobDescription(rawDesc) {
-  if (!rawDesc || typeof rawDesc !== 'string') {
+  const normalizedDesc = normalizeRawJobDescription(rawDesc);
+  if (!normalizedDesc) {
     return '<p class="text-[#9AA0A6] italic">No detailed description was returned from this job board listing.</p>';
   }
-  if (/<(p|ul|ol|li|br|h[1-6]|div|span|strong|em|b|i|table|section|article)[\s>]/i.test(rawDesc)) {
+  if (/<(p|ul|ol|li|br|h[1-6]|div|span|strong|em|b|i|table|section|article)[\s>]/i.test(normalizedDesc)) {
     // 1. Sanitize dangerous tags, broken endings, and scrap remnants
-    let cleaned = rawDesc
+    let cleaned = normalizedDesc
       .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
       .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
       .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
@@ -73,42 +153,79 @@ function formatFullJobDescription(rawDesc) {
       .replace(/<\/\s*$/g, '')
       .replace(/<\/\s*(?:[\r\n]+|$)/g, '');
 
-    // 2. Browser DOMParser: Native, deterministic tag-balancing & sanitization
+    // 2. Browser DOMParser: Strict allowlist DOM sanitizer (strips all scripts, event handlers, dangerous tags & attributes)
     if (typeof DOMParser !== 'undefined') {
       try {
         const parser = new DOMParser();
         const doc = parser.parseFromString(cleaned, 'text/html');
+        const ALLOWED_TAGS = new Set(['p', 'ul', 'ol', 'li', 'br', 'strong', 'em', 'b', 'i', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'div', 'span', 'a']);
+        const DROP_WITH_CONTENT = new Set(['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'form', 'input', 'textarea', 'button', 'template', 'noscript']);
 
-        doc.body.querySelectorAll('a').forEach(el => {
-          el.className = 'text-[#D9A441] underline';
-          el.setAttribute('target', '_blank');
-          el.setAttribute('rel', 'noopener noreferrer');
-        });
-        doc.body.querySelectorAll('ul').forEach(el => {
-          el.className = 'list-disc pl-5 space-y-1 my-2';
-        });
-        doc.body.querySelectorAll('ol').forEach(el => {
-          el.className = 'list-decimal pl-5 space-y-1 my-2';
-        });
-        doc.body.querySelectorAll('li').forEach(el => {
-          el.className = 'text-[#CBD5E1] my-0.5';
-        });
-        doc.body.querySelectorAll('p').forEach(el => {
-          el.className = 'my-2 leading-relaxed text-[#CBD5E1]';
-        });
-        doc.body.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(el => {
-          el.className = 'font-bold text-[#E8E6E1] text-xs uppercase tracking-wider mt-3 mb-1';
-        });
+        function sanitizeNode(node) {
+          if (node.nodeType === 3) {
+            return document.createTextNode(node.nodeValue || '');
+          }
+          if (node.nodeType !== 1) return null;
+          const tag = node.tagName.toLowerCase();
+          if (DROP_WITH_CONTENT.has(tag)) return null;
 
-        const balancedHtml = doc.body.innerHTML.trim();
+          if (!ALLOWED_TAGS.has(tag)) {
+            const frag = document.createDocumentFragment();
+            for (const child of Array.from(node.childNodes)) {
+              const cleanChild = sanitizeNode(child);
+              if (cleanChild) frag.appendChild(cleanChild);
+            }
+            return frag;
+          }
+
+          const outTag = /^h[1-6]$/.test(tag) ? 'h4' : tag;
+          const el = document.createElement(outTag);
+          if (outTag === 'a') {
+            const rawHref = node.getAttribute('href') || '';
+            const safeHref = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(rawHref) : '';
+            if (safeHref) {
+              el.setAttribute('href', safeHref);
+              el.setAttribute('target', '_blank');
+              el.setAttribute('rel', 'noopener noreferrer');
+              el.className = 'text-[#D9A441] underline';
+            }
+          } else if (outTag === 'ul') {
+            el.className = 'list-disc pl-5 space-y-1 my-2';
+          } else if (outTag === 'ol') {
+            el.className = 'list-decimal pl-5 space-y-1 my-2';
+          } else if (outTag === 'li') {
+            el.className = 'text-[#CBD5E1] my-0.5';
+          } else if (outTag === 'p') {
+            el.className = 'my-2 leading-relaxed text-[#CBD5E1]';
+          } else if (outTag === 'h4') {
+            el.className = 'font-bold text-[#E8E6E1] text-xs uppercase tracking-wider mt-3 mb-1';
+          }
+
+          for (const child of Array.from(node.childNodes)) {
+            const cleanChild = sanitizeNode(child);
+            if (cleanChild) el.appendChild(cleanChild);
+          }
+          return el;
+        }
+
+        const outRoot = document.createElement('div');
+        for (const child of Array.from(doc.body.childNodes)) {
+          const cleanChild = sanitizeNode(child);
+          if (cleanChild) outRoot.appendChild(cleanChild);
+        }
+        const balancedHtml = outRoot.innerHTML.trim();
         if (balancedHtml) return balancedHtml;
       } catch (_) { }
     }
 
-    // 3. Stack-based tag-balancer fallback (for Node / headless environments)
-    return balanceHtmlTags(cleaned);
+    // 3. Stack-based tag-balancer fallback (strip event handlers & unsafe protocols in headless environments)
+    const strippedFallback = cleaned
+      .replace(/<(?:svg|iframe|object|embed|form|img|math)\b[^>]*>/gi, '')
+      .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/\b(?:javascript|vbscript|data)\s*:/gi, '');
+    return balanceHtmlTags(strippedFallback);
   } else {
-    const lines = rawDesc.split(/\r?\n/);
+    const lines = normalizedDesc.split(/\r?\n/);
     let html = '';
     let inList = false;
     for (let line of lines) {
@@ -120,13 +237,13 @@ function formatFullJobDescription(rawDesc) {
       if (/^[\*\-•–]\s+(.+)/.test(trimmed)) {
         if (!inList) { html += '<ul class="list-disc pl-5 space-y-1 my-2">'; inList = true; }
         const item = trimmed.replace(/^[\*\-•–]\s+/, '');
-        html += `<li class="text-[#CBD5E1] my-0.5">${escapeHtml(item)}</li>`;
-      } else if (/(requirements|responsibilities|qualifications|about the role|what you will do|who you are|benefits):?$/i.test(trimmed)) {
+        html += `<li class="text-[#CBD5E1] my-0.5">${_safeEscape(item)}</li>`;
+      } else if (/(requirements|responsibilities|qualifications|about the role|what you will do|who you are|benefits|job description|role overview):?$/i.test(trimmed)) {
         if (inList) { html += '</ul>'; inList = false; }
-        html += `<h4 class="font-bold text-[#E8E6E1] text-xs uppercase tracking-wider mt-3 mb-1">${escapeHtml(trimmed)}</h4>`;
+        html += `<h4 class="font-bold text-[#E8E6E1] text-xs uppercase tracking-wider mt-3 mb-1">${_safeEscape(trimmed)}</h4>`;
       } else {
         if (inList) { html += '</ul>'; inList = false; }
-        html += `<p class="my-2 leading-relaxed text-[#CBD5E1]">${escapeHtml(trimmed)}</p>`;
+        html += `<p class="my-2 leading-relaxed text-[#CBD5E1]">${_safeEscape(trimmed)}</p>`;
       }
     }
     if (inList) html += '</ul>';
@@ -134,19 +251,177 @@ function formatFullJobDescription(rawDesc) {
   }
 }
 
-function toggleJobDescription(jobId) {
+const MAX_PREFETCH_CONCURRENCY = 2;
+const _jdHydrationPromises = new Map();
+const _jdPrefetchQueue = [];
+let _jdPrefetchActive = 0;
+let _jdViewportObserver = null;
+
+function _drainJdPrefetchQueue() {
+  while (_jdPrefetchActive < MAX_PREFETCH_CONCURRENCY && _jdPrefetchQueue.length > 0) {
+    const item = _jdPrefetchQueue.shift();
+    if (!item) continue;
+    _jdPrefetchActive++;
+    item.run().finally(() => {
+      _jdPrefetchActive = Math.max(0, _jdPrefetchActive - 1);
+      _drainJdPrefetchQueue();
+    });
+  }
+}
+
+async function hydrateJobDescription(jobId, { priority = false } = {}) {
+  if (!jobId || jobId === 'custom-eval' || typeof fetch !== 'function') return null;
+
+  const panel = document.getElementById(`jd-full-${jobId}`);
+  if (!panel) return null;
+  if (panel.dataset.hydrated === '1') {
+    return { alreadyHydrated: true, isPartial: panel.getAttribute('data-partial') === '1' };
+  }
+  if (_jdHydrationPromises.has(String(jobId))) {
+    return _jdHydrationPromises.get(String(jobId));
+  }
+
+  const executeHydration = async () => {
+    const box = document.getElementById(`jd-box-${jobId}`);
+    const preview = document.getElementById(`jd-preview-${jobId}`);
+    const badge = document.getElementById(`jd-partial-badge-${jobId}`);
+    const existingContent = panel.querySelector('.jd-full-content');
+    const notice = panel.querySelector('.partial-jd-notice-slot');
+
+    const jobMeta = {
+      id: jobId,
+      title: box?.getAttribute('data-title') || '',
+      company: box?.getAttribute('data-company') || '',
+      location: box?.getAttribute('data-location') || '',
+      source: box?.getAttribute('data-source') || '',
+      job_url: box?.getAttribute('data-url') || ''
+    };
+
+    try {
+      const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}/refresh-details`, { method: 'POST' });
+      const data = res.ok ? await res.json() : null;
+      panel.dataset.hydrated = '1';
+
+      if (data && data.description && data.description.length > 0 && !data.isPartial) {
+        panel.setAttribute('data-partial', '0');
+        if (existingContent) existingContent.innerHTML = formatFullJobDescription(data.description);
+        else panel.innerHTML = formatFullJobDescription(data.description);
+        if (preview) {
+          const pText = preview.querySelector('p');
+          if (pText) pText.innerText = formatJobDescriptionSummary(data.description);
+        }
+        if (badge) badge.classList.add('hidden');
+        if (notice) notice.innerHTML = '';
+
+        const memList = window._allPendingJobs || window.allLoadedPendingJobs || [];
+        const memJob = memList.find(j => String(j.id) === String(jobId));
+        const hydratedPatch = {
+          ...(memJob || { id: jobId }),
+          description: data.description,
+          ...(Array.isArray(data.requirements) ? { requirements: data.requirements } : {}),
+          ...(Array.isArray(data.required_skills) ? { required_skills: data.required_skills } : {}),
+          ...(Array.isArray(data.preferred_skills) ? { preferred_skills: data.preferred_skills } : {}),
+          ...(Array.isArray(data.key_matched_skills) ? { key_matched_skills: data.key_matched_skills } : {}),
+          ...(Array.isArray(data.supported_by_resume) ? { supported_by_resume: data.supported_by_resume } : {}),
+          ...(Array.isArray(data.missing_skills) ? { missing_skills: data.missing_skills } : {}),
+          ...(Array.isArray(data.hard_gaps) ? { hard_gaps: data.hard_gaps } : {})
+        };
+        if (memJob) Object.assign(memJob, hydratedPatch);
+        _syncModalJobInLists(jobId, hydratedPatch);
+        return data;
+      }
+
+      if (data && data.description && existingContent && data.description.length > (existingContent.innerText || '').length) {
+        existingContent.innerHTML = formatFullJobDescription(data.description);
+      }
+      if (notice) {
+        notice.innerHTML = buildPartialJdNoticeHtml(jobMeta, data?.reason || '');
+      }
+      return data || { success: false, isPartial: true };
+    } catch (_) {
+      panel.dataset.hydrated = '1';
+      if (notice) {
+        notice.innerHTML = buildPartialJdNoticeHtml(jobMeta);
+      }
+      return { success: false, isPartial: true };
+    } finally {
+      _jdHydrationPromises.delete(String(jobId));
+    }
+  };
+
+  let promise;
+  if (priority) {
+    promise = executeHydration();
+  } else {
+    promise = new Promise((resolve) => {
+      _jdPrefetchQueue.push({
+        run: () => executeHydration().then(resolve)
+      });
+      _drainJdPrefetchQueue();
+    });
+  }
+
+  _jdHydrationPromises.set(String(jobId), promise);
+  return promise;
+}
+
+function initJdViewportPrefetch() {
+  if (typeof IntersectionObserver !== 'function' || typeof document === 'undefined') return;
+  if (_jdViewportObserver) {
+    _jdViewportObserver.disconnect();
+  }
+  _jdViewportObserver = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const el = entry.target;
+      const jobId = el.getAttribute('data-jd-job-id');
+      _jdViewportObserver.unobserve(el);
+      if (jobId) {
+        hydrateJobDescription(jobId, { priority: false });
+      }
+    }
+  }, { rootMargin: '200px 0px' });
+
+  const partialPanels = document.querySelectorAll('[data-jd-partial="1"]');
+  partialPanels.forEach(panel => {
+    if (panel.dataset.hydrated !== '1') {
+      _jdViewportObserver.observe(panel);
+    }
+  });
+}
+
+async function toggleJobDescription(jobId) {
+  const preview = document.getElementById(`jd-preview-${jobId}`);
   const panel = document.getElementById(`jd-full-${jobId}`);
   const btn = document.getElementById(`btn-toggle-jd-${jobId}`);
   const icon = document.getElementById(`icon-toggle-jd-${jobId}`);
   if (!panel || !btn) return;
-  const isHidden = panel.classList.contains('hidden');
-  if (isHidden) {
+
+  const isExpanding = panel.classList.contains('hidden');
+  if (isExpanding) {
+    if (preview) preview.classList.add('hidden');
     panel.classList.remove('hidden');
     const textSpan = btn.querySelector('span');
     if (textSpan) textSpan.innerText = 'Show less';
     if (icon) icon.classList.add('rotate-180');
+
+    // Only fetch/show notice if partial and not yet hydrated — never flash warning beforehand
+    const isPartialAttr = panel.getAttribute('data-partial') === '1';
+    if (jobId !== 'custom-eval' && isPartialAttr && panel.dataset.hydrated !== '1') {
+      const notice = panel.querySelector('.partial-jd-notice-slot');
+      if (notice) {
+        notice.innerHTML = `
+          <div class="mt-3 p-3 rounded-lg bg-[#1A1D23] border border-[#2B3036] animate-pulse space-y-2">
+            <div class="h-3 w-48 rounded bg-[#2B3036]"></div>
+            <div class="h-2.5 w-full rounded bg-[#242830]"></div>
+          </div>
+        `;
+      }
+      await hydrateJobDescription(jobId, { priority: true });
+    }
   } else {
     panel.classList.add('hidden');
+    if (preview) preview.classList.remove('hidden');
     const textSpan = btn.querySelector('span');
     if (textSpan) textSpan.innerText = 'Read full description';
     if (icon) icon.classList.remove('rotate-180');
@@ -230,6 +505,7 @@ function removeJobFromLocalCache(jobId) {
         localStorage.removeItem('jobryt_cached_pending_jobs');
         localStorage.removeItem('jobryt_cached_pending_html');
         localStorage.removeItem('jobryt_cached_pending_html_v2');
+        localStorage.removeItem('jobryt_cached_pending_html_v3');
       }
       updatePendingBadges(filtered.length);
     }
@@ -366,8 +642,20 @@ function renderPendingJobs(jobs, isFilterZero = false) {
       existingIds.every((id, idx) => id === nextIds[idx]);
 
     if (isSameDeck) {
-      // Zero-flicker fast path: cards on screen are already 100% identical!
-      // Skip container.innerHTML assignment completely to avoid reflow, image reloads, and animation re-triggering.
+      // Zero-flicker fast path: keep card DOM intact while syncing any updated skill stacks in-place
+      window._allPendingJobs = jobs;
+      for (const job of jobs) {
+        const cardEl = document.getElementById(`job-card-${job.id}`);
+        if (cardEl) {
+          const stackEl = cardEl.querySelector('.js-card-required-stack');
+          if (stackEl) stackEl.innerHTML = renderCardRequiredStackHtml(job);
+        }
+      }
+      try {
+        if (container.innerHTML.length > 100) {
+          localStorage.removeItem('jobryt_cached_pending_html_v3');
+        }
+      } catch (_) { }
       return;
     }
 
@@ -386,33 +674,18 @@ function renderPendingJobs(jobs, isFilterZero = false) {
         : (isStrongMatch ? 'text-[#5FA8A0] bg-[#5FA8A0]/10 border-[#5FA8A0]/25' : 'text-[#D9A441] bg-[#D9A441]/10 border-[#D9A441]/25');
       const scoreDotClass = isHighMatch ? 'bg-emerald-400' : (isStrongMatch ? 'bg-[#5FA8A0]' : 'bg-[#D9A441]');
       const scoreTierLabel = isHighMatch ? 'Top Match (85%+)' : (isStrongMatch ? 'Strong Match (75-84%)' : 'Qualified Match');
-      const rawReasonStr = String(job.reasoning || '');
-      const isHeuristicScored = job.scored_by === 'Heuristic' ||
-        job.llm_failed === true ||
-        /^Evaluated core skills \(\d+%\), seniority \(\d+%\), and location \(\d+%\)\.$/.test(rawReasonStr) ||
-        /^Brief posting evaluated with positive baseline on target role alignment\.$/.test(rawReasonStr);
-      const scoringEngineLabel = isHeuristicScored ? 'Heuristic' : 'Gemini';
-      const scoringEngineTooltip = isHeuristicScored
-        ? `Scored by Local Heuristic${job.heuristic_reason ? ': ' + job.heuristic_reason : ' (AI fallback)'}`
-        : `Scored by Gemini AI${job.scoring_model ? ' (' + job.scoring_model + ')' : ''}`;
-      const scoringEngineBadgeClass = isHeuristicScored
-        ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
-        : 'bg-sky-500/10 text-sky-300 border-sky-500/30';
       const jobUrl = job.job_url || job.redirect_url || job.apply_url || job.url || '';
 
       const companyInitial = (job.company || 'J').trim().charAt(0).toUpperCase();
       const location = job.location || 'Remote / Hybrid';
       const contractType = job.contract_type || '';
 
-      const matchedSkills = (job.key_matched_skills || []).slice(0, 8);
-      const boardSkills = job.skills || job.required_skills || [];
-      const otherSkills = (boardSkills.filter(s => !matchedSkills.map(m => m.toLowerCase()).includes(String(s).toLowerCase()))).slice(0, 5);
-      const missingSkills = (job.missing_skills || []).slice(0, 3);
-
       const rawDesc = job.description || job.snippet || job.details || job.summary || '';
       const jdSummary = formatJobDescriptionSummary(rawDesc);
       const jdFullHtml = formatFullJobDescription(rawDesc);
-      const hasFullJd = Boolean(rawDesc && rawDesc.trim().length > 190);
+      const isPartialJd = isPartialJobDescription(rawDesc);
+      const hasExpandableJd = Boolean((rawDesc && rawDesc.trim().length > 160) || isPartialJd || jobUrl);
+      const footerSummaryText = String(job.why_this_fits || job.reasoning || '').replace(/\s+/g, ' ').trim();
 
       return `
         <div class="app-card app-card-hover${animClass} rounded-xl p-5 sm:p-6 transition-all border border-[#2B3036] hover:border-[#3D444D] bg-[#16191E] flex flex-col gap-4 group" id="job-card-${job.id}" data-job-id="${job.id}" data-score="${score}" data-fit-level="${job.fit_level || ''}" data-title="${escapeHtml(job.title || '')}" data-company="${escapeHtml(job.company || '')}">
@@ -458,14 +731,9 @@ function renderPendingJobs(jobs, isFilterZero = false) {
 
             <!-- Match Score Badge Gauge & Breakdown Pills -->
             <div class="shrink-0 flex flex-col items-end gap-1.5">
-              <div class="flex items-center gap-1.5">
-                <span class="scoring-engine-badge px-2 py-1 text-[10px] font-semibold rounded-lg border ${scoringEngineBadgeClass} font-mono tracking-wide" title="${escapeHtml(scoringEngineTooltip)}">
-                  ${scoringEngineLabel}
-                </span>
-                <div class="px-3 py-1 text-xs font-bold rounded-lg border ${scoreBadgeClass} font-mono tabular-nums flex items-center gap-1.5 shadow-xs" title="${scoreTierLabel}">
-                  <span class="w-1.5 h-1.5 rounded-full ${scoreDotClass}"></span>
-                  <span>${score}% Match</span>
-                </div>
+              <div class="px-3 py-1 text-xs font-bold rounded-lg border ${scoreBadgeClass} font-mono tabular-nums flex items-center gap-1.5 shadow-xs" title="${scoreTierLabel}">
+                <span class="w-1.5 h-1.5 rounded-full ${scoreDotClass}"></span>
+                <span>${score}% Match</span>
               </div>
               ${job.breakdown ? `
                 <div class="flex items-center gap-1.5 text-[10px] font-mono text-[#9AA0A6] flex-wrap justify-end">
@@ -478,28 +746,50 @@ function renderPendingJobs(jobs, isFilterZero = false) {
               ${(job.skills_unstated_default || (job.notes_concerns && job.notes_concerns.includes('90% default applied'))) ? `
                 <span class="text-[9px] text-[#D9A441] italic font-mono">⚡ 90% skills baseline (verbal screen)</span>
               ` : ''}
+              ${Array.isArray(job.posting_signals?.flags) && job.posting_signals.flags.length > 0 ? `
+                <div class="flex items-center gap-1 flex-wrap justify-end">
+                  ${job.posting_signals.flags.slice(0, 2).map(fl => {
+        const cls = fl.severity === 'high'
+          ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+          : 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+        return `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium border ${cls}" title="${escapeHtml(fl.detail || '')}">⚠ ${escapeHtml(fl.label || '')}</span>`;
+      }).join('')}
+                </div>
+              ` : ''}
             </div>
           </div>
 
-          <!-- 2. Mid Content Area: Role Overview & Description Summary -->
-          <div class="p-4 rounded-xl bg-[#111317] border border-[#2B3036] flex flex-col justify-between gap-3">
-            <div>
-              <div class="flex items-center justify-between mb-2">
-                <span class="text-[#D9A441] font-semibold uppercase text-[10px] tracking-wider flex items-center gap-1.5">
-                  <svg class="w-3.5 h-3.5 text-[#D9A441]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                  <span>Role Overview & Description</span>
-                </span>
-                <span class="text-[10px] text-[#5F6B76] font-mono">Job Board Posting</span>
-              </div>
+          <!-- 2. Unified Role Overview & Description Box (Expands In-Place) -->
+          <div id="jd-box-${job.id}" data-title="${escapeHtml(job.title || '')}" data-company="${escapeHtml(job.company || '')}" data-location="${escapeHtml(location)}" data-source="${escapeHtml(job.source || '')}" data-url="${escapeHtml(jobUrl)}" class="p-4 rounded-xl bg-[#111317] border border-[#2B3036] flex flex-col justify-between gap-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[#D9A441] font-semibold uppercase text-[10px] tracking-wider flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-[#D9A441]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                <span>Role Overview & Description</span>
+              </span>
+              ${isPartialJd ? `
+                <span id="jd-partial-badge-${job.id}" class="text-[10px] px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/25 font-mono" title="Full description was not included in the initial board feed">Partial Preview</span>
+              ` : ''}
+            </div>
+
+            <!-- Collapsed 3-Line Preview -->
+            <div id="jd-preview-${job.id}">
               <p class="text-xs text-[#CBD5E1] leading-relaxed line-clamp-3">
                 ${escapeHtml(jdSummary)}
               </p>
             </div>
 
-            <!-- Expand Toggle Button -->
-            ${hasFullJd ? `
-              <div class="pt-1">
-                <button onclick="toggleJobDescription('${job.id}')" id="btn-toggle-jd-${job.id}" class="text-[11px] font-semibold text-[#D9A441] hover:text-[#F59E0B] inline-flex items-center gap-1.5 transition-colors cursor-pointer active:scale-95">
+            <!-- Expanded Full Description (Replaces Preview In-Place inside Same Box) -->
+            <div id="jd-full-${job.id}" data-partial="${isPartialJd ? '1' : '0'}" data-jd-partial="${isPartialJd ? '1' : '0'}" data-jd-job-id="${job.id}" class="hidden max-h-[420px] overflow-y-auto pr-1 text-xs text-[#CBD5E1] leading-relaxed">
+              <div class="jd-full-content prose prose-invert max-w-none text-xs text-[#CBD5E1] leading-relaxed space-y-2">
+                ${jdFullHtml}
+              </div>
+              <div class="partial-jd-notice-slot"></div>
+            </div>
+
+            <!-- Expand / Collapse Toggle -->
+            ${hasExpandableJd ? `
+              <div class="pt-0.5 flex items-center justify-between">
+                <button onclick="toggleJobDescription('${job.id}')" ${isPartialJd ? `onmouseenter="hydrateJobDescription('${job.id}', { priority: false })"` : ''} id="btn-toggle-jd-${job.id}" class="text-[11px] font-semibold text-[#D9A441] hover:text-[#F59E0B] inline-flex items-center gap-1.5 transition-colors cursor-pointer active:scale-95">
                   <span>Read full description</span>
                   <svg id="icon-toggle-jd-${job.id}" class="w-3.5 h-3.5 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                 </button>
@@ -507,52 +797,16 @@ function renderPendingJobs(jobs, isFilterZero = false) {
             ` : ''}
           </div>
 
-          <!-- Full Job Description Drawer (Toggled by Read full description) -->
-          <div id="jd-full-${job.id}" class="hidden p-4 rounded-lg bg-[#111317] border border-[#2B3036] text-xs text-[#CBD5E1] leading-relaxed max-h-96 overflow-y-auto">
-            <div class="flex items-center justify-between pb-2 mb-3 border-b border-[#2B3036]">
-              <h4 class="font-bold text-[#E8E6E1] text-xs uppercase tracking-wider flex items-center gap-1.5">
-                <svg class="w-3.5 h-3.5 text-[#D9A441]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                <span>Full Job Specification & Requirements</span>
-              </h4>
-              <button onclick="toggleJobDescription('${job.id}')" class="text-[11px] font-medium text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer">Close ✕</button>
-            </div>
-            <div class="prose prose-invert max-w-none text-xs text-[#CBD5E1] leading-relaxed space-y-2">
-              ${jdFullHtml}
-            </div>
+          <!-- 3. Skill Stack Section (Matched Skills + Evidenced + Missing Gaps) -->
+          <div class="js-card-required-stack pt-1 flex items-center gap-2 flex-wrap">
+            ${renderCardRequiredStackHtml(job)}
           </div>
 
-          <!-- 3. Skill Stack Section (Matched Skills + Required Board Stack) -->
-          <div class="pt-1 flex items-center gap-2 flex-wrap">
-            <span class="text-[10px] text-[#9AA0A6] uppercase tracking-wider font-semibold shrink-0">Required Stack:</span>
-            
-            <!-- Matched Skills (Green) -->
-            ${matchedSkills.map(s => `
-              <span class="px-2 py-0.5 text-[11px] font-mono rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1">
-                <svg class="w-3 h-3 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                <span>${escapeHtml(s)}</span>
-              </span>
-            `).join('')}
-
-            <!-- Other Required Board Skills -->
-            ${otherSkills.map(s => `
-              <span class="px-2 py-0.5 text-[11px] font-mono rounded-md bg-[#242830] text-[#CBD5E1] border border-[#2B3036]">
-                ${escapeHtml(s)}
-              </span>
-            `).join('')}
-
-            <!-- Missing Skills (if any) -->
-            ${missingSkills.map(s => `
-              <span class="px-2 py-0.5 text-[10px] font-mono rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                Needs: ${escapeHtml(s)}
-              </span>
-            `).join('')}
-          </div>
-
-          <!-- 4. Action Bar (Apply & Tailor PDF, Link, Delete) -->
+          <!-- 4. Action Bar (Fit Summary, Dismiss, View Posting, Apply & Tailor PDF) -->
           <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-3 border-t border-[#2B3036]/60">
-            <div class="text-[11px] text-[#9AA0A6] font-mono flex items-center gap-1.5">
-              <span class="w-1.5 h-1.5 rounded-full bg-[#D9A441]"></span>
-              <span>ATS-Tailored PDF & Cover Letter Pipeline</span>
+            <div class="text-[11px] text-[#9AA0A6] flex items-center gap-1.5 min-w-0 flex-1" title="${escapeHtml(footerSummaryText || 'Ready to tailor ATS resume & cover letter')}">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#D9A441] shrink-0"></span>
+              <span class="truncate">${escapeHtml(footerSummaryText || 'Ready to tailor ATS resume & cover letter')}</span>
             </div>
 
             <div class="flex items-center gap-2 w-full sm:w-auto shrink-0 flex-wrap justify-end">
@@ -560,14 +814,14 @@ function renderPendingJobs(jobs, isFilterZero = false) {
                 <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
               </button>
 
-              ${jobUrl ? `
-                <a href="${jobUrl}" target="_blank" rel="noopener noreferrer" class="py-2 px-3.5 rounded-md text-xs font-medium bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]">
+              ${sanitizeExternalUrl(jobUrl) ? `
+                <a href="${escapeHtml(sanitizeExternalUrl(jobUrl))}" target="_blank" rel="noopener noreferrer" class="py-2 px-3.5 rounded-md text-xs font-medium bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]">
                   <svg class="w-3.5 h-3.5 shrink-0 text-[#9AA0A6]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
                   <span>View Posting</span>
                 </a>
               ` : ''}
 
-              <button onclick="applyToJob('${job.id}')" id="btn-apply-${job.id}" class="py-2 px-4 rounded-md text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] transition-all flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer shadow-xs">
+              <button onclick="applyToJob('${escapeHtml(job.id)}')" id="btn-apply-${escapeHtml(job.id)}" class="py-2 px-4 rounded-md text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] transition-all flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer shadow-xs">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
                 <span>Apply & Tailor PDF</span>
               </button>
@@ -578,12 +832,14 @@ function renderPendingJobs(jobs, isFilterZero = false) {
       `;
     }).join('');
 
-    // Persist rendered HTML into localStorage for instantaneous 0ms frame-1 refresh
+    // Background prefetch partial JDs as cards scroll into viewport (max 2 concurrent)
+    initJdViewportPrefetch();
+
+    // Clean any legacy raw HTML cache keys (structured JSON cache is used instead)
     try {
-      if (jobs && jobs.length > 0 && container.innerHTML.length > 100) {
-        localStorage.removeItem('jobryt_cached_pending_html');
-        localStorage.setItem('jobryt_cached_pending_html_v2', container.innerHTML);
-      }
+      localStorage.removeItem('jobryt_cached_pending_html');
+      localStorage.removeItem('jobryt_cached_pending_html_v2');
+      localStorage.removeItem('jobryt_cached_pending_html_v3');
     } catch (_) { }
   } catch (e) {
     console.error('renderPendingJobs error:', e);
@@ -615,6 +871,7 @@ async function loadPendingJobs(silent = false) {
         localStorage.removeItem('jobryt_cached_pending_jobs');
         localStorage.removeItem('jobryt_cached_pending_html');
         localStorage.removeItem('jobryt_cached_pending_html_v2');
+        localStorage.removeItem('jobryt_cached_pending_html_v3');
       }
     } catch (_) { }
 
@@ -651,6 +908,20 @@ window.oppBoardFilter = 'all';
 window.oppSortBy = 'relevance';
 window.oppCurrentPage = 1;
 window.oppPageSize = 10;
+window.cleanMatchesOnly = false;
+
+window.toggleCleanMatchesOnly = function () {
+  window.cleanMatchesOnly = !window.cleanMatchesOnly;
+  window.oppCurrentPage = 1;
+  const btn = document.getElementById('opp-clean-only-btn');
+  if (btn) {
+    btn.setAttribute('data-active', window.cleanMatchesOnly ? '1' : '0');
+    btn.className = window.cleanMatchesOnly
+      ? 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition-all cursor-pointer'
+      : 'px-2.5 py-1 rounded-lg text-[11px] font-medium bg-[#111317] text-[#9AA0A6] hover:text-[#E8E6E1] border border-[#2B3036] transition-all cursor-pointer';
+  }
+  filterOpportunities();
+};
 
 function updateThresholdFilterButtons(threshold = 60) {
   const btn = document.getElementById('opp-threshold-filter-btn');
@@ -746,6 +1017,12 @@ function resetOppFilters() {
   window.oppBoardFilter = 'all';
   window.oppSortBy = 'relevance';
   window.oppCurrentPage = 1;
+  window.cleanMatchesOnly = false;
+  const cleanBtn = document.getElementById('opp-clean-only-btn');
+  if (cleanBtn) {
+    cleanBtn.setAttribute('data-active', '0');
+    cleanBtn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-medium bg-[#111317] text-[#9AA0A6] hover:text-[#E8E6E1] border border-[#2B3036] transition-all cursor-pointer';
+  }
 
   setScoreFilter('all');
   setWorktypeFilter('all');
@@ -830,6 +1107,13 @@ function filterOpportunities(syncBoards = true) {
     if (boardFilter !== 'all') {
       const src = (job.source || job.job_board || '').trim();
       if (src !== boardFilter) return false;
+    }
+
+    // Clean Matches Only filter (hides <62% low-fit & posting-signal warnings)
+    if (window.cleanMatchesOnly) {
+      if (score < 62) return false;
+      const sigStatus = (job.posting_signals && job.posting_signals.status) || (job.posting_guard && job.posting_guard.status) || '';
+      if (sigStatus === 'warning' || sigStatus === 'caution') return false;
     }
 
     return true;
@@ -1476,9 +1760,6 @@ async function triggerPipelineScan() {
   // Ensure user is on Page 1 to see streaming results immediately
   window.oppCurrentPage = 1;
 
-  // Immediately display existing pending jobs so the deck is never blank while scan starts
-  loadPendingJobs(true);
-
   // Activate Optimistic Inline Live Scan Banner (Do NOT open disruptive full-screen modal)
   const banner = document.getElementById('opp-live-scan-banner');
   if (banner) {
@@ -1652,6 +1933,7 @@ async function applyToJob(jobId, skipLowFitWarning = false) {
     btn.innerHTML = `<svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg> Tailoring...`;
   }
 
+  const reqSeq = (window._activeModalRequestSeq = (window._activeModalRequestSeq || 0) + 1);
   try {
     const res = await fetch('/api/jobs/apply', {
       method: 'POST',
@@ -1659,12 +1941,14 @@ async function applyToJob(jobId, skipLowFitWarning = false) {
       body: JSON.stringify({ jobId, commit: false })
     });
     const data = await res.json();
+    if (reqSeq !== window._activeModalRequestSeq) return;
     if (data.success && data.appliedJob) {
       showApplicationPrompt(data.appliedJob, { jobId, committed: false });
     } else {
       showToast('Could not apply: ' + (data.error || 'Unknown error'), 'error');
     }
   } catch (e) {
+    if (reqSeq !== window._activeModalRequestSeq) return;
     showToast('Application error: ' + e.message, 'error');
   } finally {
     if (btn) {
@@ -1712,9 +1996,9 @@ function extractCleanSkillString(item, targetRole = '') {
 }
 
 window.switchPackageTab = function (tabName) {
-  if (tabName !== 'letter') tabName = 'overview';
+  if (tabName !== 'letter' && tabName !== 'qa') tabName = 'overview';
 
-  const tabs = ['overview', 'letter'];
+  const tabs = ['overview', 'letter', 'qa'];
   tabs.forEach(t => {
     const btn = document.getElementById(`pkg-tab-btn-${t}`);
     const panel = document.getElementById(`pkg-tab-panel-${t}`);
@@ -1747,6 +2031,9 @@ window.ensureModalArtifactsBuilt = async function () {
       jobId: targetId,
       approvedReformulations: window.currentApprovedReformulations || {},
       approvedDeletions: window.currentApprovedDeletions || {},
+      customReformulations: window.currentCustomReformulations || {},
+      customSummary: currentModalJob.custom_summary || '',
+      customCoverLetter: currentModalJob.custom_cover_letter || '',
       commit: Boolean(currentModalOpts?.committed),
       job: currentModalJob
     })
@@ -1760,10 +2047,48 @@ window.ensureModalArtifactsBuilt = async function () {
     throw new Error((data && data.error) || `Failed to build resume artifacts (HTTP ${res.status})`);
   }
   if (data.appliedJob) {
-    currentModalJob = { ...currentModalJob, ...data.appliedJob, docx_filename: data.docx_filename, pdf_filename: data.pdf_filename, artifactsGenerated: true };
+    currentModalJob = {
+      ...currentModalJob,
+      ...data.appliedJob,
+      docx_filename: data.docx_filename,
+      pdf_filename: data.pdf_filename,
+      cover_docx_filename: data.cover_docx_filename || data.appliedJob.cover_docx_filename,
+      cover_pdf_filename: data.cover_pdf_filename || data.appliedJob.cover_pdf_filename,
+      artifactsGenerated: true
+    };
     window._reformulationApprovalDirty = false;
   }
   return currentModalJob;
+};
+
+window.downloadModalCoverDocx = async function () {
+  try {
+    showToast('Preparing Cover Letter Word (.docx)...', 'info');
+    const updated = await window.ensureModalArtifactsBuilt();
+    const fname = updated?.cover_docx_filename;
+    if (fname) {
+      window.location.href = `/api/resume/download/${encodeURIComponent(fname)}`;
+    } else {
+      showToast('Cover Letter Word document not found', 'error');
+    }
+  } catch (err) {
+    showToast('Failed to build Cover Letter DOCX: ' + err.message, 'error');
+  }
+};
+
+window.downloadModalCoverPdf = async function () {
+  try {
+    showToast('Preparing Cover Letter PDF (.pdf)...', 'info');
+    const updated = await window.ensureModalArtifactsBuilt();
+    const fname = updated?.cover_pdf_filename;
+    if (fname) {
+      window.location.href = `/api/resume/download/${encodeURIComponent(fname)}`;
+    } else {
+      showToast('Cover Letter PDF document not found', 'error');
+    }
+  } catch (err) {
+    showToast('Failed to build Cover Letter PDF: ' + err.message, 'error');
+  }
 };
 
 window.downloadModalDocx = async function () {
@@ -1884,14 +2209,625 @@ window.toggleDeletionApproval = async function (key, removeApproved) {
   }
 };
 
-window.confirmModalSkill = async function (btn, rawSkill, jobId) {
+function renderInlineWordDiff(wordDiff, fallbackText) {
+  if (!Array.isArray(wordDiff) || wordDiff.length === 0) {
+    return escapeHtml(fallbackText || '');
+  }
+  return wordDiff.map(seg => {
+    const val = escapeHtml(seg.value || '');
+    if (seg.removed) {
+      return `<span class="bg-rose-500/15 text-rose-300 line-through px-0.5 rounded">${val}</span>`;
+    }
+    if (seg.added) {
+      return `<span class="bg-emerald-500/20 text-emerald-300 font-semibold px-0.5 rounded">${val}</span>`;
+    }
+    return val;
+  }).join('');
+}
+
+window.approveAllReformulations = async function () {
+  const cards = Array.from(document.querySelectorAll('#pkg-modal-diff-roles-container [data-reform-key]'));
+  const reformKeys = cards
+    .filter(c => c.querySelector('.btn-approve-reform'))
+    .map(c => c.getAttribute('data-reform-key'))
+    .filter(Boolean);
+  if (reformKeys.length === 0) return;
+
+  window.currentApprovedReformulations = window.currentApprovedReformulations || {};
+  for (const key of reformKeys) {
+    window.currentApprovedReformulations[key] = true;
+    const card = document.querySelector(`[data-reform-key="${key}"]`);
+    if (card) {
+      const appBtn = card.querySelector('.btn-approve-reform');
+      const denBtn = card.querySelector('.btn-deny-reform');
+      const statusPill = card.querySelector('.reform-status-pill');
+      const tailoredBox = card.querySelector('.reform-tailored-box');
+      if (appBtn && denBtn) {
+        appBtn.className = 'btn-approve-reform px-2.5 py-0.5 rounded text-[10px] font-semibold border cursor-pointer transition-colors bg-emerald-600 text-white border-emerald-600 shadow-xs';
+        denBtn.className = 'btn-deny-reform px-2.5 py-0.5 rounded text-[10px] font-semibold border cursor-pointer transition-colors bg-rose-500/10 text-rose-400 border-rose-500/30 hover:bg-rose-500/20';
+      }
+      if (statusPill) {
+        statusPill.className = 'reform-status-pill px-2 py-0.5 rounded text-[10px] font-medium border bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
+        statusPill.textContent = '✓ Approved';
+      }
+      if (tailoredBox) {
+        tailoredBox.className = 'reform-tailored-box pl-2 border-l-2 text-[11px] transition-opacity text-[#E8E6E1] border-emerald-500';
+      }
+    }
+  }
+  window._reformulationApprovalDirty = true;
+  if (typeof currentModalJob !== 'undefined' && currentModalJob) {
+    currentModalJob.approved_reformulations = { ...window.currentApprovedReformulations };
+  }
+  const targetId = typeof currentModalJob !== 'undefined' && currentModalJob ? (currentModalJob.id || currentModalJob.jobId) : null;
+  if (targetId) {
+    try {
+      await fetch('/api/jobs/reformulations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jobId: targetId, approvedReformulations: window.currentApprovedReformulations })
+      });
+    } catch (_) { }
+  }
+  if (typeof showToast === 'function') {
+    showToast(`✓ Approved all ${reformKeys.length} tailored bullet updates`, 'success');
+  }
+};
+
+window.toggleEditReformulation = function (key) {
+  const card = document.querySelector(`[data-reform-key="${key}"]`);
+  if (!card) return;
+  const editWrap = card.querySelector('.reform-edit-wrap');
+  const displayWrap = card.querySelector('.reform-display-text');
+  if (!editWrap) return;
+  const isHidden = editWrap.classList.contains('hidden');
+  editWrap.classList.toggle('hidden', !isHidden);
+  if (displayWrap) displayWrap.classList.toggle('hidden', isHidden);
+};
+
+window.saveCustomReformulation = async function (key) {
+  const card = document.querySelector(`[data-reform-key="${key}"]`);
+  if (!card) return;
+  const input = card.querySelector('.reform-edit-input');
+  const newText = input ? input.value.trim() : '';
+  if (!newText) return;
+
+  window.currentApprovedReformulations = window.currentApprovedReformulations || {};
+  window.currentCustomReformulations = window.currentCustomReformulations || {};
+  window.currentCustomReformulations[key] = newText;
+  window.currentApprovedReformulations[key] = true;
+  window._reformulationApprovalDirty = true;
+
+  if (typeof currentModalJob !== 'undefined' && currentModalJob) {
+    currentModalJob.approved_reformulations = { ...window.currentApprovedReformulations };
+    currentModalJob.custom_reformulations = { ...window.currentCustomReformulations };
+  }
+
+  const displayWrap = card.querySelector('.reform-display-text');
+  if (displayWrap) displayWrap.textContent = newText;
+  window.toggleEditReformulation(key);
+
+  const appBtn = card.querySelector('.btn-approve-reform');
+  if (appBtn) {
+    const denBtn = card.querySelector('.btn-deny-reform');
+    const statusPill = card.querySelector('.reform-status-pill');
+    const tailoredBox = card.querySelector('.reform-tailored-box');
+    appBtn.className = 'btn-approve-reform px-2.5 py-0.5 rounded text-[10px] font-semibold border cursor-pointer transition-colors bg-emerald-600 text-white border-emerald-600 shadow-xs';
+    if (denBtn) denBtn.className = 'btn-deny-reform px-2.5 py-0.5 rounded text-[10px] font-semibold border cursor-pointer transition-colors bg-rose-500/10 text-rose-400 border-rose-500/30 hover:bg-rose-500/20';
+    if (statusPill) {
+      statusPill.className = 'reform-status-pill px-2 py-0.5 rounded text-[10px] font-medium border bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
+      statusPill.textContent = '✓ Approved';
+    }
+    if (tailoredBox) tailoredBox.className = 'reform-tailored-box pl-2 border-l-2 text-[11px] transition-opacity text-[#E8E6E1] border-emerald-500';
+  } else {
+    const customBadge = card.querySelector('.custom-edit-pill');
+    if (customBadge) customBadge.classList.remove('hidden');
+  }
+
+  const targetId = typeof currentModalJob !== 'undefined' && currentModalJob ? (currentModalJob.id || currentModalJob.jobId) : null;
+  if (targetId) {
+    try {
+      await fetch('/api/jobs/reformulations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jobId: targetId,
+          approvedReformulations: window.currentApprovedReformulations,
+          customReformulations: window.currentCustomReformulations
+        })
+      });
+    } catch (_) { }
+  }
+  if (typeof showToast === 'function') {
+    showToast('Saved custom bullet edit for Word/PDF export', 'success');
+  }
+};
+
+window.useRewriteAlternative = async function (key, encodedAlt) {
+  const altText = decodeURIComponent(encodedAlt || '').trim();
+  if (!altText) return;
+  const card = document.querySelector(`[data-reform-key="${key}"]`);
+  if (card) {
+    const input = card.querySelector('.reform-edit-input');
+    if (input) input.value = altText;
+    const displayWrap = card.querySelector('.reform-display-text');
+    if (displayWrap) displayWrap.textContent = altText;
+  }
+  window.currentApprovedReformulations = window.currentApprovedReformulations || {};
+  window.currentCustomReformulations = window.currentCustomReformulations || {};
+  window.currentCustomReformulations[key] = altText;
+  window.currentApprovedReformulations[key] = true;
+  window._reformulationApprovalDirty = true;
+  if (currentModalJob) {
+    currentModalJob.approved_reformulations = { ...window.currentApprovedReformulations };
+    currentModalJob.custom_reformulations = { ...window.currentCustomReformulations };
+  }
+  await window.toggleReformulationApproval(key, true);
+  const targetId = currentModalJob ? (currentModalJob.id || currentModalJob.jobId) : null;
+  if (targetId) {
+    try {
+      await fetch('/api/jobs/reformulations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jobId: targetId,
+          approvedReformulations: window.currentApprovedReformulations,
+          customReformulations: window.currentCustomReformulations
+        })
+      });
+    } catch (_) { }
+  }
+  if (typeof showToast === 'function') showToast('Applied alternate phrasing and approved', 'success');
+};
+
+window.regenerateModalTailoring = async function (overrideDepth) {
+  if (!currentModalJob) return;
+  const targetId = currentModalJob.id || currentModalJob.jobId;
+  if (!targetId) return;
+  const depthEl = document.getElementById('pkg-modal-depth-select');
+  const depth = overrideDepth || (depthEl ? depthEl.value : (currentModalJob.tailoring_depth || 'standard'));
+  const regenBtn = document.getElementById('btn-modal-regenerate-ai');
+  if (regenBtn) {
+    regenBtn.disabled = true;
+    regenBtn.textContent = '↻ Tailoring...';
+  }
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 28000);
+  try {
+    const res = await fetch('/api/jobs/apply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        jobId: targetId,
+        commit: Boolean(currentModalOpts?.committed),
+        forceReTailor: true,
+        tailoringDepth: depth
+      })
+    });
+    const data = await res.json();
+    if (res.ok && data && data.appliedJob) {
+      showApplicationPrompt(data.appliedJob, { jobId: targetId, committed: Boolean(currentModalOpts?.committed) });
+      if (typeof showToast === 'function') showToast(`Re-tailored package (${depth} depth)`, 'success');
+    } else if (typeof showToast === 'function') {
+      showToast((data && data.error) || 'Failed to regenerate tailoring', 'error');
+    }
+  } catch (err) {
+    if (typeof showToast === 'function') {
+      const msg = err?.name === 'AbortError'
+        ? 'Tailoring took too long — please retry or switch to Light depth'
+        : `Regenerate failed: ${err.message}`;
+      showToast(msg, 'error');
+    }
+  } finally {
+    clearTimeout(timeoutId);
+    if (regenBtn) {
+      regenBtn.disabled = false;
+      regenBtn.textContent = '↻ Regenerate';
+    }
+  }
+};
+
+window.changeTailoringDepth = function (depth) {
+  return window.regenerateModalTailoring(depth);
+};
+
+window.toggleEditModalSummary = function () {
+  const wrap = document.getElementById('pkg-modal-summary-edit-wrap');
+  const display = document.getElementById('pkg-modal-diff-summary-after');
+  const input = document.getElementById('pkg-modal-summary-edit-input');
+  if (!wrap || !display) return;
+  const opening = wrap.classList.contains('hidden');
+  if (opening && input && currentModalJob) {
+    input.value = currentModalJob.custom_summary || currentModalJob.tailored_summary || display.textContent || '';
+  }
+  wrap.classList.toggle('hidden', !opening);
+  display.classList.toggle('hidden', opening);
+};
+
+window.saveModalCustomSummary = async function () {
+  if (!currentModalJob) return;
+  const input = document.getElementById('pkg-modal-summary-edit-input');
+  const display = document.getElementById('pkg-modal-diff-summary-after');
+  const newSum = input ? input.value.trim() : '';
+  if (!newSum) return;
+  currentModalJob.custom_summary = newSum;
+  currentModalJob.tailored_summary = newSum;
+  window._reformulationApprovalDirty = true;
+  if (display) display.textContent = newSum;
+  window.toggleEditModalSummary();
+  const targetId = currentModalJob.id || currentModalJob.jobId;
+  if (targetId) {
+    try {
+      await fetch('/api/jobs/reformulations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jobId: targetId, customSummary: newSum })
+      });
+    } catch (_) { }
+  }
+  if (typeof showToast === 'function') showToast('Saved custom summary for resume download', 'success');
+};
+
+window.toggleEditModalCoverLetter = function () {
+  const wrap = document.getElementById('pkg-modal-letter-edit-wrap');
+  const display = document.getElementById('pkg-modal-letter');
+  const input = document.getElementById('pkg-modal-letter-edit-input');
+  if (!wrap || !display) return;
+  const opening = wrap.classList.contains('hidden');
+  if (opening && input && currentModalJob) {
+    input.value = currentModalJob.custom_cover_letter || currentModalJob.cover_letter || display.textContent || '';
+  }
+  wrap.classList.toggle('hidden', !opening);
+  display.classList.toggle('hidden', opening);
+};
+
+window.saveModalCustomCoverLetter = async function () {
+  if (!currentModalJob) return;
+  const input = document.getElementById('pkg-modal-letter-edit-input');
+  const display = document.getElementById('pkg-modal-letter');
+  const countEl = document.getElementById('pkg-modal-letter-count');
+  const newLetter = input ? input.value.trim() : '';
+  if (!newLetter) return;
+  currentModalJob.custom_cover_letter = newLetter;
+  currentModalJob.cover_letter = newLetter;
+  window._reformulationApprovalDirty = true;
+  if (display) display.textContent = newLetter;
+  if (countEl) countEl.textContent = `${newLetter.split(/\s+/).filter(Boolean).length} words`;
+  window.toggleEditModalCoverLetter();
+  const targetId = currentModalJob.id || currentModalJob.jobId;
+  if (targetId) {
+    try {
+      await fetch('/api/jobs/reformulations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jobId: targetId, customCoverLetter: newLetter })
+      });
+    } catch (_) { }
+  }
+  if (typeof showToast === 'function') showToast('Saved custom cover letter', 'success');
+};
+
+window.copyQaDraft = async function (qaId) {
+  const input = document.getElementById(`qa-draft-input-${qaId}`);
+  const text = input ? input.value : '';
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    if (typeof showToast === 'function') showToast('Copied answer to clipboard', 'success');
+  } catch (_) { }
+};
+
+window.saveModalMetricInput = async function (idx) {
+  if (!currentModalJob) return;
+  const input = document.getElementById(`pkg-modal-metric-input-${idx}`);
+  const val = input ? input.value.trim() : '';
+  if (!val) return;
+  const targetId = currentModalJob.id || currentModalJob.jobId;
+  currentModalJob.custom_metrics = { ...(currentModalJob.custom_metrics || {}), [String(idx)]: { value: val } };
+  window._reformulationApprovalDirty = true;
+  if (targetId) {
+    try {
+      await fetch('/api/jobs/reformulations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jobId: targetId, customMetrics: currentModalJob.custom_metrics })
+      });
+    } catch (_) { }
+  }
+  if (typeof showToast === 'function') showToast('Saved quantified metric note for this application', 'success');
+};
+
+window._qaViewMode = window._qaViewMode || {};
+
+function renderModalQaDraftsList(appliedJob) {
+  const qaListEl = document.getElementById('pkg-modal-qa-list');
+  if (!qaListEl || !appliedJob) return;
+  const qaDrafts = Array.isArray(appliedJob.application_qa_drafts) ? appliedJob.application_qa_drafts : [];
+  const customQa = appliedJob.custom_qa_drafts || {};
+  if (qaDrafts.length > 0) {
+    qaListEl.innerHTML = qaDrafts.map(qa => {
+      const qaId = String(qa.id || '').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const mode = (qa.interviewCues && window._qaViewMode[qaId] === 'interview') ? 'interview' : 'portal';
+      const val = mode === 'interview'
+        ? qa.interviewCues
+        : (customQa[qa.id] !== undefined ? customQa[qa.id] : (qa.answer || ''));
+      const fwBadge = qa.framework
+        ? `<span class="px-1.5 py-0.2 rounded text-[9px] font-mono bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">${escapeHtml(qa.framework)}</span>`
+        : '';
+      const modeToggle = qa.interviewCues
+        ? `<button type="button" onclick="toggleQaViewMode('${qaId}')" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 cursor-pointer" title="Switch between copy-paste Application Portal Prose and 90s Interview STAR+ Speaking Cues">${mode === 'interview' ? '🎙 Interview STAR+ Cues' : '📄 Portal Prose'}</button>`
+        : '';
+      const guidanceHtml = qa.guidance
+        ? `<details class="text-[11px] text-[#9AA0A6] pt-0.5"><summary class="cursor-pointer hover:text-[#E8E6E1] select-none font-medium text-[#D9A441]/90">How to answer in an interview vs. written portal</summary><p class="mt-1 pl-2 border-l border-[#2B3036] text-[11px] text-[#9AA0A6] leading-relaxed">${escapeHtml(qa.guidance)}</p></details>`
+        : '';
+      return `
+        <div class="p-3.5 rounded-lg bg-[#111317] border border-[#2B3036] space-y-2 text-xs">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2 flex-wrap min-w-0">
+              ${fwBadge}
+              <span class="font-bold text-[#E8E6E1]">${escapeHtml(qa.question || 'Application Question')}</span>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              ${qa.isCustomQuestion ? '<span class="px-1.5 py-0.2 rounded text-[9px] bg-[#D9A441]/15 text-[#D9A441] border border-[#D9A441]/30">Custom</span>' : ''}
+              ${modeToggle}
+              <button type="button" id="btn-polish-qa-${qaId}" onclick="polishQaDraftWithAi('${qaId}')" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-[#D9A441] border border-[#D9A441]/30 cursor-pointer" title="Polish this specific answer using AI grounded strictly in your resume">✨ Polish with AI</button>
+              <button type="button" onclick="saveCustomQaDraft('${qaId}')" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#1C2026] hover:bg-[#252B33] text-emerald-300 border border-emerald-500/30 cursor-pointer">Save Edit</button>
+              <button type="button" onclick="copyQaDraft('${qaId}')" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#242830] hover:bg-[#2B3036] text-[#D9A441] border border-[#2B3036] cursor-pointer">Copy</button>
+            </div>
+          </div>
+          ${guidanceHtml}
+          <textarea id="qa-draft-input-${qaId}" rows="4" class="w-full rounded bg-[#16191E] border border-[#2B3036] p-2 text-xs text-[#CBD5E1] leading-relaxed focus:outline-none focus:border-[#D9A441]">${escapeHtml(val)}</textarea>
+        </div>
+      `;
+    }).join('');
+  } else {
+    qaListEl.innerHTML = `<div class="p-3 rounded bg-[#111317] border border-[#2B3036] text-xs text-[#9AA0A6]">Click ↻ Regenerate to build Application Q&amp;A &amp; STAR drafts for this listing.</div>`;
+  }
+}
+
+window.toggleQaViewMode = function (qaId) {
+  if (!currentModalJob) return;
+  window._qaViewMode = window._qaViewMode || {};
+  const nextMode = window._qaViewMode[qaId] === 'interview' ? 'portal' : 'interview';
+  window._qaViewMode[qaId] = nextMode;
+  renderModalQaDraftsList(currentModalJob);
+};
+
+window.polishQaDraftWithAi = async function (qaId) {
+  if (!currentModalJob) return;
+  const qaList = Array.isArray(currentModalJob.application_qa_drafts) ? currentModalJob.application_qa_drafts : [];
+  const qaItem = qaList.find(q => String(q.id || '').replace(/[^a-zA-Z0-9_-]/g, '_') === qaId);
+  if (!qaItem || !qaItem.question) return;
+  const targetId = currentModalJob.id || currentModalJob.jobId;
+  if (!targetId) return;
+  const btn = document.getElementById(`btn-polish-qa-${qaId}`);
+  if (btn) { btn.disabled = true; btn.textContent = '✨ Polishing...'; }
+  try {
+    const res = await fetch(`/api/jobs/${encodeURIComponent(targetId)}/draft-answer`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        question: qaItem.question,
+        questionType: qaItem.category || 'portal',
+        replaceQaId: qaItem.id,
+        job: currentModalJob
+      })
+    });
+    const data = await res.json();
+    if (res.ok && data && data.success) {
+      currentModalJob.application_qa_drafts = data.application_qa_drafts || currentModalJob.application_qa_drafts;
+      currentModalJob.custom_qa_drafts = data.custom_qa_drafts || currentModalJob.custom_qa_drafts;
+      window._qaViewMode[qaId] = 'portal';
+      renderModalQaDraftsList(currentModalJob);
+      if (typeof showToast === 'function') showToast('Polished Q&A draft with AI (truth-verified)', 'success');
+    } else if (typeof showToast === 'function') {
+      showToast((data && data.error) || 'Failed to polish answer', 'error');
+    }
+  } catch (err) {
+    if (typeof showToast === 'function') showToast('Polish error: ' + err.message, 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '✨ Polish with AI'; }
+  }
+};
+
+window.draftCustomModalQuestion = async function () {
+  if (!currentModalJob) return;
+  const input = document.getElementById('pkg-modal-custom-qa-input');
+  const btn = document.getElementById('btn-modal-draft-qa');
+  const question = input ? input.value.trim() : '';
+  if (!question) {
+    if (typeof showToast === 'function') showToast('Please paste an employer question first', 'info');
+    return;
+  }
+  const targetId = currentModalJob.id || currentModalJob.jobId;
+  if (!targetId) return;
+  if (btn) { btn.disabled = true; btn.textContent = 'Drafting...'; }
+  try {
+    const res = await fetch(`/api/jobs/${encodeURIComponent(targetId)}/draft-answer`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question, job: currentModalJob })
+    });
+    const data = await res.json();
+    if (res.ok && data && data.success) {
+      currentModalJob.application_qa_drafts = data.application_qa_drafts || [];
+      currentModalJob.custom_qa_drafts = data.custom_qa_drafts || {};
+      if (input) input.value = '';
+      renderModalQaDraftsList(currentModalJob);
+      if (typeof showToast === 'function') showToast('Drafted truth-grounded answer', 'success');
+    } else if (typeof showToast === 'function') {
+      showToast((data && data.error) || 'Failed to draft answer', 'error');
+    }
+  } catch (err) {
+    if (typeof showToast === 'function') showToast('Draft answer error: ' + err.message, 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Draft Grounded Answer'; }
+  }
+};
+
+window.saveCustomQaDraft = async function (qaId) {
+  if (!currentModalJob) return;
+  const input = document.getElementById(`qa-draft-input-${qaId}`);
+  if (!input) return;
+  const val = input.value.trim();
+  currentModalJob.custom_qa_drafts = { ...(currentModalJob.custom_qa_drafts || {}), [qaId]: val };
+  const targetId = currentModalJob.id || currentModalJob.jobId;
+  if (targetId) {
+    try {
+      await fetch('/api/jobs/reformulations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jobId: targetId, customQaDrafts: currentModalJob.custom_qa_drafts })
+      });
+      if (typeof showToast === 'function') showToast('Saved Q&A answer draft', 'success');
+    } catch (_) { }
+  }
+};
+
+window.addAllEvidencedSkills = function () {
+  if (!currentModalJob) return Promise.resolve();
+  const targetJobId = currentModalJob.id || currentModalJob.jobId;
+  if (!targetJobId) return Promise.resolve();
+  const buttons = Array.from(document.querySelectorAll('#pkg-modal-skills-list button[data-skill]'));
+  const toAdd = buttons.map(b => b.getAttribute('data-skill')).filter(Boolean);
+  if (toAdd.length === 0) return Promise.resolve();
+
+  const btnAll = document.getElementById('pkg-modal-add-all-evidenced');
+  if (btnAll) {
+    btnAll.disabled = true;
+    btnAll.textContent = 'Adding...';
+  }
+  return _enqueueModalSkillMutation(async () => {
+    const keepCommitted = Boolean(currentModalOpts?.committed);
+    try {
+      const existingConf = Array.isArray(currentModalJob?.confirmed_skills) ? currentModalJob.confirmed_skills : [];
+      const mergedConf = [...new Set([...existingConf, ...toAdd])];
+      const applyRes = await fetch('/api/jobs/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jobId: targetJobId,
+          job: currentModalJob || undefined,
+          confirmedSkills: mergedConf,
+          skipLlm: true,
+          commit: keepCommitted
+        })
+      });
+      const applyData = await applyRes.json();
+      if (applyData && applyData.success && applyData.appliedJob) {
+        _syncModalJobInLists(targetJobId, applyData.appliedJob);
+        const activeModalId = currentModalJob && (currentModalJob.id || currentModalJob.jobId);
+        if (!activeModalId || String(activeModalId) === String(targetJobId)) {
+          showApplicationPrompt(applyData.appliedJob, { jobId: targetJobId, committed: keepCommitted });
+        }
+        showToast(`✨ Added all ${toAdd.length} evidenced skills to tailored resume!`, 'success');
+      }
+    } catch (err) {
+      console.error('Error batch adding evidenced skills:', err);
+      showToast('Failed to add evidenced skills.', 'error');
+    } finally {
+      if (btnAll) {
+        btnAll.disabled = false;
+        btnAll.textContent = '+ Add All';
+      }
+    }
+  });
+};
+
+let _confirmSkillQueue = Promise.resolve();
+
+function _enqueueModalSkillMutation(taskFn) {
+  const next = _confirmSkillQueue.then(taskFn, taskFn);
+  _confirmSkillQueue = next.catch(() => { });
+  return next;
+}
+
+function renderCardRequiredStackHtml(job) {
+  if (!job || typeof job !== 'object') return '';
+  const toLabel = (x) => String(typeof x === 'string' ? x : (x?.term || x?.skill || x?.name || '')).trim();
+
+  const matchedSkills = (Array.isArray(job.key_matched_skills) ? job.key_matched_skills : [])
+    .map(toLabel)
+    .filter(Boolean)
+    .slice(0, 8);
+  const matchedLower = new Set(matchedSkills.map(s => s.toLowerCase()));
+
+  const supportedSkills = (Array.isArray(job.supported_by_resume) ? job.supported_by_resume : [])
+    .map(toLabel)
+    .filter(s => s && !matchedLower.has(s.toLowerCase()))
+    .slice(0, 4);
+  const coveredLower = new Set([...matchedLower, ...supportedSkills.map(s => s.toLowerCase())]);
+
+  const rawMissing = Array.isArray(job.missing_skills) ? job.missing_skills : (Array.isArray(job.hard_gaps) ? job.hard_gaps : []);
+  const missingSkills = rawMissing
+    .map(toLabel)
+    .filter(s => s && !coveredLower.has(s.toLowerCase()))
+    .slice(0, 4);
+
+  const hasCanonical = matchedSkills.length > 0 || supportedSkills.length > 0 || missingSkills.length > 0;
+  const boardSkills = !hasCanonical ? (job.skills || job.required_skills || []) : [];
+  const otherSkills = boardSkills
+    .map(toLabel)
+    .filter(s => s && !coveredLower.has(s.toLowerCase()))
+    .slice(0, 5);
+
+  return `
+    <span class="text-[10px] text-[#9AA0A6] uppercase tracking-wider font-semibold shrink-0">Required Stack:</span>
+    ${matchedSkills.map(s => `
+      <span class="px-2 py-0.5 text-[11px] font-mono rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1">
+        <svg class="w-3 h-3 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+        <span>${escapeHtml(s)}</span>
+      </span>
+    `).join('')}
+    ${supportedSkills.map(s => `
+      <span class="px-2 py-0.5 text-[11px] font-mono rounded-md bg-sky-500/10 text-sky-300 border border-sky-500/20 inline-flex items-center gap-1" title="Evidenced in work experience">
+        <span>ℹ</span>
+        <span>${escapeHtml(s)}</span>
+      </span>
+    `).join('')}
+    ${otherSkills.map(s => `
+      <span class="px-2 py-0.5 text-[11px] font-mono rounded-md bg-[#242830] text-[#CBD5E1] border border-[#2B3036]">
+        ${escapeHtml(s)}
+      </span>
+    `).join('')}
+    ${missingSkills.map(s => `
+      <span class="px-2 py-0.5 text-[10px] font-mono rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/20">
+        Needs: ${escapeHtml(s)}
+      </span>
+    `).join('')}
+  `;
+}
+
+function _syncModalJobInLists(targetJobId, updatedJob) {
+  if (!targetJobId || !updatedJob) return;
+  const mergeLists = (arr) => {
+    if (!Array.isArray(arr)) return;
+    const idx = arr.findIndex(j => String(j.id) === String(targetJobId));
+    if (idx !== -1) arr[idx] = { ...arr[idx], ...updatedJob };
+  };
+  mergeLists(window.pendingJobs);
+  mergeLists(window._allPendingJobs);
+  mergeLists(window.appliedJobs);
+
+  if (typeof document !== 'undefined') {
+    const cardEl = document.getElementById(`job-card-${targetJobId}`);
+    if (cardEl) {
+      const stackEl = cardEl.querySelector('.js-card-required-stack');
+      if (stackEl) {
+        stackEl.innerHTML = renderCardRequiredStackHtml(updatedJob);
+      }
+    }
+  }
+}
+
+window.confirmModalSkill = function (btn, rawSkill, jobId) {
   const effectiveSkill = rawSkill !== undefined ? rawSkill : (btn && btn.dataset ? btn.dataset.skill : '');
   const effectiveJobId = jobId !== undefined ? jobId : (btn && btn.dataset ? btn.dataset.jobId : '');
   const skillName = extractCleanSkillString(effectiveSkill);
-  if (!skillName) return;
+  if (!skillName) return Promise.resolve();
 
   const targetJobId = effectiveJobId || (currentModalJob && (currentModalJob.id || currentModalJob.jobId));
-  const keepCommitted = Boolean(currentModalOpts?.committed);
 
   if (btn) {
     btn.disabled = true;
@@ -1901,58 +2837,96 @@ window.confirmModalSkill = async function (btn, rawSkill, jobId) {
     }
   }
 
-  try {
-    // Strict Master Profile Immortality Invariant:
-    // NEVER touch /api/profile/confirmed-additions or master_profile.json.
-    // The confirmed skill is scoped exclusively to this job application.
-    if (targetJobId) {
+  return _enqueueModalSkillMutation(async () => {
+    const keepCommitted = Boolean(currentModalOpts?.committed);
+    try {
+      // Strict Master Profile Immortality Invariant:
+      // NEVER touch /api/profile/confirmed-additions or master_profile.json.
+      // The confirmed skill is scoped exclusively to this job application.
+      if (targetJobId) {
+        const applyRes = await fetch('/api/jobs/apply', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            jobId: targetJobId,
+            job: currentModalJob || undefined,
+            confirmedSkills: currentModalJob?.confirmed_skills || [],
+            skipLlm: true,
+            commit: keepCommitted,
+            confirmedSkill: skillName
+          })
+        });
+        const applyData = await applyRes.json();
+        if (applyData && applyData.success && applyData.appliedJob) {
+          _syncModalJobInLists(targetJobId, applyData.appliedJob);
+          const activeModalId = currentModalJob && (currentModalJob.id || currentModalJob.jobId);
+          if (!activeModalId || String(activeModalId) === String(targetJobId)) {
+            showApplicationPrompt(applyData.appliedJob, { jobId: targetJobId, committed: keepCommitted });
+            if (typeof window.switchPackageTab === 'function') {
+              window.switchPackageTab('match');
+            }
+          }
+          const boostText = applyData.boostDelta ? ` (+${applyData.boostDelta}% boost)` : '';
+          showToast(`✨ Added "${skillName}" to tailored resume! ATS score updated${boostText}.`, 'success');
+          return;
+        }
+      }
+
+      if (btn) {
+        btn.disabled = true;
+        btn.innerText = '✓ Confirmed';
+        btn.className = 'px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-300 font-sans cursor-default';
+      }
+      showToast(`✨ Confirmed "${skillName}" for this role!`, 'success');
+    } catch (err) {
+      console.error('Error confirming skill:', err);
+      if (btn) {
+        btn.disabled = false;
+        if (btn.tagName === 'INPUT') btn.checked = false;
+      }
+      showToast(`Failed to confirm "${skillName}". Please try again.`, 'error');
+    }
+  });
+};
+
+window.unconfirmModalSkill = function (rawSkill, jobId) {
+  const skillName = extractCleanSkillString(rawSkill);
+  if (!skillName) return Promise.resolve();
+  const targetJobId = jobId || (currentModalJob && (currentModalJob.id || currentModalJob.jobId));
+  if (!targetJobId) return Promise.resolve();
+
+  return _enqueueModalSkillMutation(async () => {
+    const keepCommitted = Boolean(currentModalOpts?.committed);
+    try {
       const applyRes = await fetch('/api/jobs/apply', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           jobId: targetJobId,
           job: currentModalJob || undefined,
+          confirmedSkills: currentModalJob?.confirmed_skills || [],
           skipLlm: true,
           commit: keepCommitted,
-          confirmedSkill: skillName
+          unconfirmSkill: skillName
         })
       });
       const applyData = await applyRes.json();
       if (applyData && applyData.success && applyData.appliedJob) {
-        // Sync updated job into in-memory lists so sequential clicks & re-opens stay consistent
-        if (Array.isArray(window.pendingJobs)) {
-          const idx = window.pendingJobs.findIndex(j => String(j.id) === String(targetJobId));
-          if (idx !== -1) window.pendingJobs[idx] = { ...window.pendingJobs[idx], ...applyData.appliedJob };
+        _syncModalJobInLists(targetJobId, applyData.appliedJob);
+        const activeModalId = currentModalJob && (currentModalJob.id || currentModalJob.jobId);
+        if (!activeModalId || String(activeModalId) === String(targetJobId)) {
+          showApplicationPrompt(applyData.appliedJob, { jobId: targetJobId, committed: keepCommitted });
+          if (typeof window.switchPackageTab === 'function') {
+            window.switchPackageTab('match');
+          }
         }
-        if (Array.isArray(window.appliedJobs)) {
-          const idx = window.appliedJobs.findIndex(j => String(j.id) === String(targetJobId));
-          if (idx !== -1) window.appliedJobs[idx] = { ...window.appliedJobs[idx], ...applyData.appliedJob };
-        }
-        showApplicationPrompt(applyData.appliedJob, { jobId: targetJobId, committed: keepCommitted });
-        if (typeof window.switchPackageTab === 'function') {
-          window.switchPackageTab('match');
-        }
-        const boostText = applyData.boostDelta ? ` (+${applyData.boostDelta}% boost)` : '';
-        showToast(`✨ Added "${skillName}" to tailored resume! ATS score updated${boostText}.`, 'success');
-        return;
+        showToast(`↩ Removed "${skillName}" from confirmed skills.`, 'info');
       }
+    } catch (err) {
+      console.error('Error removing confirmed skill:', err);
+      showToast(`Failed to remove "${skillName}".`, 'error');
     }
-
-    if (btn) {
-      btn.disabled = true;
-      btn.innerText = '✓ Confirmed';
-      btn.className = 'px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-300 font-sans cursor-default';
-    }
-    showToast(`✨ Confirmed "${skillName}" for this role!`, 'success');
-  } catch (err) {
-    console.error('Error confirming skill:', err);
-    if (btn) {
-      btn.disabled = true;
-      btn.innerText = '✓ Confirmed';
-      btn.className = 'px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-300 font-sans cursor-default';
-    }
-    showToast(`✨ Confirmed "${skillName}" for this role!`, 'success');
-  }
+  });
 };
 
 function showApplicationPrompt(appliedJob, opts = {}) {
@@ -1975,10 +2949,15 @@ function showApplicationPrompt(appliedJob, opts = {}) {
   const btnNotReady = document.getElementById('btn-pkg-not-ready');
   const btnSubmit = document.getElementById('btn-pkg-submit');
 
+  const prevModalId = currentModalJob && (currentModalJob.id || currentModalJob.jobId);
   currentModalJob = appliedJob;
   currentModalOpts = opts || {};
 
   const jobId = opts.jobId || appliedJob.id || appliedJob.jobId;
+  if (String(prevModalId || '') !== String(jobId || '')) {
+    window._qaViewMode = {};
+  }
+  _syncModalJobInLists(jobId, appliedJob);
   const pdfFile = appliedJob.pdf_filename;
   const docxFile = appliedJob.docx_filename;
 
@@ -2053,12 +3032,63 @@ function showApplicationPrompt(appliedJob, opts = {}) {
   if (nameEl) nameEl.textContent = displayName;
   if (chipEl) chipEl.classList.remove('hidden');
 
+  const depthSelectEl = document.getElementById('pkg-modal-depth-select');
+  if (depthSelectEl) {
+    depthSelectEl.value = appliedJob.tailoring_depth || 'standard';
+  }
+
+  const secStatusEl = document.getElementById('pkg-modal-section-status-line');
+  const secStatus = appliedJob.section_status || null;
+  if (secStatusEl) {
+    if (secStatus) {
+      const sumLbl = secStatus.summary?.mode === 'llm' ? 'Summary: AI ✓' : 'Summary: Grounded';
+      const rwSt = secStatus.rewrites || {};
+      const rwLbl = rwSt.status === 'ok'
+        ? `Rewrites: ${rwSt.count || 0} suggested`
+        : (rwSt.status === 'skipped_already_aligned'
+          ? 'Rewrites: Already aligned'
+          : (rwSt.status === 'skipped' ? 'Rewrites: Light mode' : 'Rewrites: Kept originals'));
+      const ltrLbl = secStatus.coverLetter?.mode === 'llm' ? 'Letter: AI ✓' : 'Letter: Evidence-based';
+      secStatusEl.textContent = `${sumLbl} • ${rwLbl} • ${ltrLbl}`;
+    } else {
+      secStatusEl.textContent = '';
+    }
+  }
+
   const degradedBanner = document.getElementById('pkg-modal-degraded-banner');
+  const degradedTextEl = document.getElementById('pkg-modal-degraded-text');
   if (degradedBanner) {
-    if (appliedJob.tailoring_degraded) {
+    const isDegraded = Boolean(
+      appliedJob.tailoring_degraded ||
+      secStatus?.rewrites?.status === 'failed_llm' ||
+      secStatus?.coverLetter?.status === 'failed_llm'
+    );
+    if (isDegraded) {
+      if (degradedTextEl) {
+        degradedTextEl.textContent = appliedJob.tailoring_degraded_reason
+          ? `AI timed out (${appliedJob.tailoring_degraded_reason.slice(0, 80)}) — showing verified fallback. Click ↻ Retry AI anytime.`
+          : 'AI timed out on one or more sections — showing verified fallback. Click ↻ Retry AI anytime.';
+      }
       degradedBanner.classList.remove('hidden');
     } else {
       degradedBanner.classList.add('hidden');
+    }
+  }
+
+  const signalsBox = document.getElementById('pkg-modal-posting-signals');
+  const postFlags = Array.isArray(appliedJob.posting_signals?.flags) ? appliedJob.posting_signals.flags : [];
+  if (signalsBox) {
+    if (postFlags.length > 0) {
+      signalsBox.classList.remove('hidden');
+      signalsBox.innerHTML = postFlags.map(fl => {
+        const cls = fl.severity === 'high'
+          ? 'bg-rose-500/10 border-rose-500/30 text-rose-200'
+          : 'bg-amber-500/10 border-amber-500/30 text-amber-200';
+        return `<div class="p-2.5 rounded-lg border text-xs ${cls}"><strong>⚠ ${escapeHtml(fl.label || 'Posting Notice')}:</strong> ${escapeHtml(fl.detail || '')}</div>`;
+      }).join('');
+    } else {
+      signalsBox.classList.add('hidden');
+      signalsBox.innerHTML = '';
     }
   }
 
@@ -2349,7 +3379,14 @@ function showApplicationPrompt(appliedJob, opts = {}) {
     }
   }
 
-  // 1. Evidenced in Your Experience (supportedByResume)
+  // 1. Evidenced in Your Experience (supportedByResume) — hydrate rich bullet/role evidence from gap_analysis
+  const gapSupportedRich = Array.isArray(appliedJob.gap_analysis?.supportedByResume) ? appliedJob.gap_analysis.supportedByResume : [];
+  const gapEvidenceByTerm = new Map();
+  for (const entry of gapSupportedRich) {
+    if (entry && typeof entry === 'object' && entry.term && entry.evidence) {
+      gapEvidenceByTerm.set(String(entry.term).toLowerCase().trim(), entry.evidence);
+    }
+  }
   const rawSupported = Array.isArray(appliedJob.supported_by_resume) && appliedJob.supported_by_resume.length > 0
     ? appliedJob.supported_by_resume
     : (Array.isArray(appliedJob.suggested_skills_to_confirm) ? appliedJob.suggested_skills_to_confirm : []);
@@ -2364,6 +3401,7 @@ function showApplicationPrompt(appliedJob, opts = {}) {
       term = extractCleanSkillString(item, modalTargetRole);
     }
     if (!term) return null;
+    if (!evidence) evidence = gapEvidenceByTerm.get(term.toLowerCase()) || null;
     if (declaredSkillsIndex.has(term.toLowerCase())) return null;
     return { term, evidence };
   }).filter(Boolean);
@@ -2389,6 +3427,10 @@ function showApplicationPrompt(appliedJob, opts = {}) {
   const totalGaps = supportedItems.length + hardGapItems.length + metricQuestions.length;
 
   if (skillsCountEl) skillsCountEl.textContent = `${supportedItems.length} evidenced`;
+  const addAllBtn = document.getElementById('pkg-modal-add-all-evidenced');
+  if (addAllBtn) {
+    addAllBtn.classList.toggle('hidden', supportedItems.length < 2);
+  }
   if (unmatchedCountEl) unmatchedCountEl.textContent = `${hardGapItems.length} gaps`;
 
   if (tabGapBadge) {
@@ -2435,6 +3477,16 @@ function showApplicationPrompt(appliedJob, opts = {}) {
     ...(Array.isArray(appliedJob.supported_by_resume) ? appliedJob.supported_by_resume : [])
   ].map(s => String(s || '').toLowerCase().trim()));
   const filteredHardGaps = hardGapItems.filter(g => !matchedAndEvidencedSet.has(String(g || '').toLowerCase().trim()));
+  if (unmatchedCountEl) unmatchedCountEl.textContent = `${filteredHardGaps.length} gaps`;
+  const effectiveTotalGaps = supportedItems.length + filteredHardGaps.length + metricQuestions.length;
+  if (tabGapBadge) {
+    if (effectiveTotalGaps > 0) {
+      tabGapBadge.textContent = String(effectiveTotalGaps);
+      tabGapBadge.classList.remove('hidden');
+    } else {
+      tabGapBadge.classList.add('hidden');
+    }
+  }
   const confirmGates = Array.isArray(appliedJob.confirmBeforeApplying)
     ? appliedJob.confirmBeforeApplying
     : (typeof result !== 'undefined' && Array.isArray(result?.confirmBeforeApplying) ? result.confirmBeforeApplying : []);
@@ -2447,14 +3499,21 @@ function showApplicationPrompt(appliedJob, opts = {}) {
 
   if (unmatchedList && unmatchedBox) {
     if (filteredHardGaps.length > 0) {
+      const reqSkillsLower = new Set((Array.isArray(appliedJob.required_skills) ? appliedJob.required_skills : []).map(s => String(s || '').toLowerCase().trim()));
+      const prefSkillsLower = new Set((Array.isArray(appliedJob.preferred_skills) ? appliedJob.preferred_skills : []).map(s => String(s || '').toLowerCase().trim()));
       unmatchedBox.classList.remove('hidden');
       unmatchedList.innerHTML = gatesHtml + filteredHardGaps.map((itemLabel, idx) => {
+        const isPreferred = prefSkillsLower.has(String(itemLabel || '').toLowerCase().trim()) && !reqSkillsLower.has(String(itemLabel || '').toLowerCase().trim());
+        const bonusPill = isPreferred
+          ? '<span class="px-1.5 py-0.2 rounded text-[9px] bg-slate-500/20 text-slate-300 border border-slate-500/30 font-sans shrink-0">Bonus</span>'
+          : '';
         return `
         <li class="flex items-center justify-between gap-2 p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-amber-200">
           <div class="flex items-center gap-2.5 min-w-0">
             <input type="checkbox" id="gap-chk-${idx}" data-skill="${escapeHtml(itemLabel)}" data-job-id="${escapeHtml(jobId)}" onchange="if(this.checked){ confirmModalSkill(this); }"
               class="rounded border-amber-500/40 text-amber-500 focus:ring-amber-400 cursor-pointer h-4 w-4 bg-[#14161A] shrink-0" />
             <label for="gap-chk-${idx}" class="text-xs truncate cursor-pointer font-medium">${escapeHtml(itemLabel)}</label>
+            ${bonusPill}
           </div>
           <button type="button" data-skill="${escapeHtml(itemLabel)}" data-job-id="${escapeHtml(jobId)}" onclick="confirmModalSkill(this)"
             class="px-2 py-0.5 rounded text-[10px] bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 font-semibold cursor-pointer transition-colors shrink-0 whitespace-nowrap">
@@ -2489,14 +3548,21 @@ function showApplicationPrompt(appliedJob, opts = {}) {
 
   if (metricsList && metricsBox) {
     if (metricQuestions.length > 0) {
+      const savedMetricsMap = appliedJob.custom_metrics || {};
       metricsBox.classList.remove('hidden');
-      metricsList.innerHTML = metricQuestions.map(item => `
+      metricsList.innerHTML = metricQuestions.map((item, idx) => {
+        const savedVal = savedMetricsMap[String(idx)]?.value || savedMetricsMap[String(idx)] || '';
+        return `
         <li class="p-2.5 rounded bg-[#16191E] border border-[#2B3036] space-y-1.5">
           <div class="text-slate-300 text-xs">${escapeHtml(item)}</div>
-          <input type="text" placeholder="e.g. 40% query latency reduction, 50M records processed..."
-            class="w-full bg-[#111317] border border-[#2B3036] rounded px-2.5 py-1 text-xs text-[#E8E6E1] focus:outline-none focus:border-emerald-500" />
+          <div class="flex items-center gap-2">
+            <input type="text" id="pkg-modal-metric-input-${idx}" value="${escapeHtml(typeof savedVal === 'string' ? savedVal : '')}" placeholder="e.g. 40% query latency reduction, 50M records processed..."
+              class="flex-1 bg-[#111317] border border-[#2B3036] rounded px-2.5 py-1 text-xs text-[#E8E6E1] focus:outline-none focus:border-emerald-500" />
+            <button type="button" onclick="saveModalMetricInput(${idx})" class="px-2.5 py-1 rounded text-[10px] font-semibold bg-emerald-600/80 hover:bg-emerald-500 text-white cursor-pointer shrink-0">Save</button>
+          </div>
         </li>
-      `).join('');
+      `;
+      }).join('');
     } else {
       metricsBox.classList.add('hidden');
     }
@@ -2520,16 +3586,36 @@ function showApplicationPrompt(appliedJob, opts = {}) {
 
   // A. Keyword Coverage Telemetry
   if (covData) {
+    const itemizedList = Array.isArray(covData.itemized) ? covData.itemized : [];
+    const effMatched = covData.matchedCount != null
+      ? covData.matchedCount
+      : itemizedList.filter(i => i.status === 'matched').length;
+    const effSupported = Math.max(
+      covData.supportedCount != null ? covData.supportedCount : itemizedList.filter(i => i.status === 'supported').length,
+      supportedItems.length
+    );
+    const effGap = Math.max(
+      covData.missingCount != null ? covData.missingCount : itemizedList.filter(i => i.status === 'missing').length,
+      (typeof filteredHardGaps !== 'undefined' ? filteredHardGaps.length : hardGapItems.length)
+    );
+    const totalKw = Math.max(1, effMatched + effSupported + effGap);
+    const effPct = covData.coveragePct != null
+      ? covData.coveragePct
+      : Math.round(((effMatched + effSupported * 0.5) / totalKw) * 100);
+
     const covPill = document.getElementById('pkg-modal-insights-coverage-pill');
-    if (covPill) covPill.textContent = `${covData.coveragePct}% Match`;
+    if (covPill) covPill.textContent = `${effPct}% Match`;
+    if (insightsBadge) {
+      insightsBadge.textContent = `${effPct}%`;
+      insightsBadge.classList.remove('hidden');
+    }
 
     const barMatched = document.getElementById('pkg-modal-coverage-bar-matched');
     const barSupported = document.getElementById('pkg-modal-coverage-bar-supported');
     const barGap = document.getElementById('pkg-modal-coverage-bar-gap');
 
-    const totalKw = Math.max(1, covData.totalKeywords || (covData.matchedCount + covData.supportedCount + covData.missingCount));
-    const mPct = Math.round(((covData.matchedCount || 0) / totalKw) * 100);
-    const sPct = Math.round(((covData.supportedCount || 0) / totalKw) * 100);
+    const mPct = Math.round((effMatched / totalKw) * 100);
+    const sPct = Math.round((effSupported / totalKw) * 100);
     const gPct = Math.max(0, 100 - mPct - sPct);
 
     if (barMatched) barMatched.style.width = `${mPct}%`;
@@ -2539,9 +3625,15 @@ function showApplicationPrompt(appliedJob, opts = {}) {
     const cMatched = document.getElementById('pkg-modal-cov-matched-count');
     const cSupported = document.getElementById('pkg-modal-cov-supported-count');
     const cGap = document.getElementById('pkg-modal-cov-gap-count');
-    if (cMatched) cMatched.textContent = String(covData.matchedCount || 0);
-    if (cSupported) cSupported.textContent = String(Math.max(covData.supportedCount || 0, supportedItems.length));
-    if (cGap) cGap.textContent = String(Math.max(covData.missingCount || 0, hardGapItems.length));
+    if (cMatched) cMatched.textContent = String(effMatched);
+    if (cSupported) cSupported.textContent = String(effSupported);
+    if (cGap) cGap.textContent = String(effGap);
+
+    const confirmedSkillsLower = new Set(
+      (Array.isArray(appliedJob.confirmed_skills) ? appliedJob.confirmed_skills : [])
+        .map(s => String(s || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
 
     const kwCloud = document.getElementById('pkg-modal-insights-keywords-cloud');
     if (kwCloud && Array.isArray(covData.itemized)) {
@@ -2556,7 +3648,11 @@ function showApplicationPrompt(appliedJob, opts = {}) {
           icon = 'ℹ';
         }
         const thinBadge = item.thin ? '<span class="text-[9px] opacity-75 font-normal ml-0.5">(1x)</span>' : '';
-        return `<span class="px-2 py-0.5 rounded text-[11px] font-mono border flex items-center gap-1 ${badgeClass}"><span>${icon}</span> <span>${item.keyword}</span>${thinBadge}</span>`;
+        const isUserConfirmed = item.status === 'matched' && confirmedSkillsLower.has(String(item.keyword || '').trim().toLowerCase());
+        const undoBtn = isUserConfirmed
+          ? `<button type="button" data-skill="${escapeHtml(item.keyword)}" data-job-id="${escapeHtml(jobId)}" onclick="unconfirmModalSkill(this.dataset.skill, this.dataset.jobId)" title="Remove confirmed skill" class="ml-1 px-1 rounded hover:bg-emerald-500/30 text-emerald-200/80 hover:text-white leading-none cursor-pointer">×</button>`
+          : '';
+        return `<span class="px-2 py-0.5 rounded text-[11px] font-mono border flex items-center gap-1 ${badgeClass}"><span>${icon}</span> <span>${escapeHtml(item.keyword)}</span>${thinBadge}${undoBtn}</span>`;
       }).join('');
     }
   }
@@ -2588,7 +3684,7 @@ function showApplicationPrompt(appliedJob, opts = {}) {
       const tips = Array.isArray(revData.interviewDefenseTips) && revData.interviewDefenseTips.length > 0
         ? revData.interviewDefenseTips
         : (revData.strengths || ['All experience claims verified against master profile truth.']);
-      tipsList.innerHTML = tips.map(tip => `<li>${tip}</li>`).join('');
+      tipsList.innerHTML = tips.map(tip => `<li>${escapeHtml(tip)}</li>`).join('');
     }
   }
 
@@ -2599,13 +3695,28 @@ function showApplicationPrompt(appliedJob, opts = {}) {
     if (metricsPill) {
       metricsPill.textContent = `${m.reorderedCount || 0} reordered • ${m.reformulatedCount || 0} reformulated • ${m.unchangedCount || 0} verbatim`;
     }
+    const approveAllBtn = document.getElementById('pkg-modal-approve-all-reforms');
+    if (approveAllBtn) {
+      approveAllBtn.classList.toggle('hidden', (m.reformulatedCount || 0) < 2);
+    }
 
     const sumBefore = document.getElementById('pkg-modal-diff-summary-before');
     const sumAfter = document.getElementById('pkg-modal-diff-summary-after');
+    const sumEditWrap = document.getElementById('pkg-modal-summary-edit-wrap');
+    if (sumEditWrap) sumEditWrap.classList.add('hidden');
+    if (sumAfter) sumAfter.classList.remove('hidden');
     if (sumBefore) sumBefore.textContent = diffData.summaryDiff?.before || 'Original master profile summary.';
-    if (sumAfter) sumAfter.textContent = diffData.summaryDiff?.after || appliedJob.tailored_summary || 'Tailored summary.';
+    if (sumAfter) {
+      if (appliedJob.custom_summary) {
+        sumAfter.textContent = appliedJob.custom_summary;
+      } else {
+        const afterTxt = diffData.summaryDiff?.after || appliedJob.tailored_summary || 'Tailored summary.';
+        sumAfter.innerHTML = renderInlineWordDiff(diffData.summaryDiff?.wordDiff, afterTxt);
+      }
+    }
 
     window.currentApprovedReformulations = { ...(appliedJob.approved_reformulations || {}) };
+    window.currentCustomReformulations = { ...(appliedJob.custom_reformulations || {}) };
     window.currentApprovedDeletions = { ...(appliedJob.approved_deletions || {}) };
     window._reformulationApprovalDirty = false;
     const suggestedDeletionsList = Array.isArray(appliedJob.suggested_deletions) ? appliedJob.suggested_deletions : [];
@@ -2614,34 +3725,62 @@ function showApplicationPrompt(appliedJob, opts = {}) {
     if (rolesContainer && Array.isArray(diffData.rolesDiff)) {
       rolesContainer.innerHTML = diffData.rolesDiff.map((role, rIdx) => {
         const bulletsHtml = (role.bullets || []).map((b, bIdx) => {
+          const isMovedUp = Boolean(
+            b.movedUp ||
+            b.status === 'reordered' ||
+            (b.originalIndex != null && b.originalIndex !== -1 && b.tailoredIndex != null && b.originalIndex > b.tailoredIndex)
+          );
+          const movePosLabel = (b.originalIndex != null && b.originalIndex !== -1 && b.tailoredIndex != null && b.originalIndex > b.tailoredIndex)
+            ? ` (#${b.originalIndex + 1} → #${b.tailoredIndex + 1})`
+            : '';
+
           let badgeColor = 'bg-slate-500/10 text-slate-400 border-slate-500/30';
           let statusLabel = 'Unchanged';
           let icon = '✔';
           if (b.status === 'reordered') {
             badgeColor = 'bg-amber-500/15 text-amber-300 border-amber-500/30';
-            statusLabel = 'Moved Up';
+            statusLabel = `Moved Up${movePosLabel}`;
             icon = '↑';
+          } else if (b.status === 'verb_adjusted') {
+            badgeColor = 'bg-sky-500/10 text-sky-300 border-sky-500/30';
+            statusLabel = 'Verb Adjusted';
+            icon = '✎';
           } else if (b.status === 'reformulated') {
             badgeColor = 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
             statusLabel = 'Suggested Rewrite';
             icon = '✎';
           }
+          const dualMovedBadge = (b.status === 'reformulated' && isMovedUp)
+            ? `<span class="px-2 py-0.5 rounded text-[10px] font-mono border flex items-center gap-1 bg-amber-500/15 text-amber-300 border-amber-500/30"><span>↑</span> <span class="uppercase font-bold">Moved Up${movePosLabel}</span></span>`
+            : '';
+
           const reformKey = `${rIdx}:${bIdx}`;
           const rawApproval = window.currentApprovedReformulations[reformKey]; // undefined = Pending Review (opt-in!)
           const isApproved = rawApproval === true;
           const isDenied = rawApproval === false;
+          const hasCustomEdit = Boolean(window.currentCustomReformulations[reformKey] && window.currentCustomReformulations[reformKey] !== b.tailoredText);
           const statusPillText = isApproved ? '✓ Approved' : (isDenied ? '✕ Denied — Kept Original' : 'Pending Review');
           const statusPillClass = isApproved
             ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
             : (isDenied ? 'bg-rose-500/15 text-rose-400 border-rose-500/30' : 'bg-slate-500/10 text-slate-400 border-slate-500/30');
+
+          const firstAlt = Array.isArray(b.alternatives) && b.alternatives.length > 0 ? b.alternatives[0] : '';
+          const altBtnHtml = firstAlt
+            ? `<button type="button" data-reform-key="${escapeHtml(reformKey)}" data-alt="${escapeHtml(firstAlt)}" onclick="useRewriteAlternative(this.dataset.reformKey, encodeURIComponent(this.dataset.alt || ''))" class="px-2 py-0.5 rounded text-[10px] font-semibold border border-indigo-500/30 bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/20 cursor-pointer transition-colors" title="Use alternate phrasing: ${escapeHtml(firstAlt)}">⇄ Try Alt</button>`
+            : '';
 
           const approveControls = b.status === 'reformulated'
             ? `<div class="flex items-center gap-1.5 flex-wrap">
                 <span class="reform-status-pill px-2 py-0.5 rounded text-[10px] font-medium border ${statusPillClass}">${statusPillText}</span>
                 <button type="button" onclick="toggleReformulationApproval('${reformKey}', true)" class="btn-approve-reform px-2.5 py-0.5 rounded text-[10px] font-semibold border cursor-pointer transition-colors ${isApproved ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20'}" title="Approve this rewrite">✓ Approve</button>
                 <button type="button" onclick="toggleReformulationApproval('${reformKey}', false)" class="btn-deny-reform px-2.5 py-0.5 rounded text-[10px] font-semibold border cursor-pointer transition-colors ${isDenied ? 'bg-rose-600 text-white border-rose-600 shadow-xs' : 'bg-rose-500/10 text-rose-400 border-rose-500/30 hover:bg-rose-500/20'}" title="Deny and keep original bullet">✕ Deny</button>
+                ${altBtnHtml}
+                <button type="button" onclick="toggleEditReformulation('${reformKey}')" class="px-2 py-0.5 rounded text-[10px] font-semibold border border-[#2B3036] bg-[#1C2026] text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer transition-colors" title="Edit bullet text inline">✎ Edit</button>
               </div>`
-            : '';
+            : `<div class="flex items-center gap-1.5 flex-wrap">
+                <span class="custom-edit-pill px-2 py-0.5 rounded text-[10px] font-medium border bg-emerald-500/15 text-emerald-400 border-emerald-500/30 ${hasCustomEdit ? '' : 'hidden'}">✓ Edited</span>
+                <button type="button" onclick="toggleEditReformulation('${reformKey}')" class="px-2 py-0.5 rounded text-[10px] font-semibold border border-[#2B3036] bg-[#1C2026] text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer transition-colors" title="Edit this bullet inline">✎ Edit</button>
+              </div>`;
 
           const delSuggestion = deletionSuggestionMap.get(reformKey);
           const rawDel = window.currentApprovedDeletions[reformKey];
@@ -2665,24 +3804,37 @@ function showApplicationPrompt(appliedJob, opts = {}) {
                   <span class="px-2 py-0.5 rounded text-[10px] font-mono border flex items-center gap-1 ${badgeColor}">
                     <span>${icon}</span> <span class="uppercase font-bold">${statusLabel}</span>
                   </span>
-                  ${(b.status !== 'unchanged' && Array.isArray(b.serves) && b.serves.length > 0)
-              ? `<span class="px-2 py-0.5 rounded text-[10px] bg-sky-500/10 text-sky-300 border border-sky-500/25">Covers: ${b.serves.map(s => escapeHtml(s)).join(', ')}</span>`
-              : ''}
+                  ${dualMovedBadge}
+                  ${(b.status === 'reformulated' && b.targetRequirement)
+              ? `<span class="px-2 py-0.5 rounded text-[10px] bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 font-medium">Targets JD: ${escapeHtml(b.targetRequirement)}</span>`
+              : ((b.status !== 'unchanged' && Array.isArray(b.serves) && b.serves.length > 0)
+                ? `<span class="px-2 py-0.5 rounded text-[10px] bg-sky-500/10 text-sky-300 border border-sky-500/25">Covers: ${b.serves.map(s => escapeHtml(s)).join(', ')}</span>`
+                : '')}
                 </div>
                 <div class="flex items-center gap-2 flex-wrap">
                   ${approveControls}
                   ${delControls}
                 </div>
               </div>
-              ${b.status !== 'unchanged' ? `
+              ${(b.status === 'reformulated' || isMovedUp) && b.changeReason ? `<div class="text-[10px] text-[#9AA0A6] italic">${escapeHtml(b.changeReason)}</div>` : ''}
+              ${b.status !== 'unchanged' && b.status !== 'reformulated' ? `
                 <div class="text-slate-400 pl-2 border-l-2 border-slate-500/40 text-[11px]">
                   <span class="text-[9px] uppercase font-bold text-slate-500 block">Original:</span>
-                  ${b.originalText || ''}
+                  ${escapeHtml(b.originalText || '')}
                 </div>
               ` : ''}
               <div class="${tailoredBoxClass}">
-                <span class="text-[9px] uppercase font-bold text-emerald-400 block">${b.status !== 'unchanged' ? 'Updated:' : 'Kept:'}</span>
-                ${b.tailoredText || ''}
+                <span class="text-[9px] uppercase font-bold text-emerald-400 block">${b.status === 'reformulated' ? 'Tailored Inline Diff:' : (b.status !== 'unchanged' ? 'Updated:' : 'Kept:')}</span>
+                <div class="reform-display-text">${hasCustomEdit
+              ? escapeHtml(window.currentCustomReformulations[reformKey])
+              : renderInlineWordDiff(b.wordDiff, b.tailoredText || '')}</div>
+                <div class="reform-edit-wrap hidden mt-1.5 space-y-1.5">
+                  <textarea rows="2" class="reform-edit-input w-full rounded bg-[#111317] border border-[#2B3036] p-2 text-xs text-[#E8E6E1] focus:outline-none focus:border-emerald-500">${escapeHtml(window.currentCustomReformulations[reformKey] || b.tailoredText || '')}</textarea>
+                  <div class="flex items-center gap-2">
+                    <button type="button" onclick="saveCustomReformulation('${reformKey}')" class="px-2.5 py-1 rounded text-[10px] font-semibold bg-emerald-600 text-white hover:bg-emerald-500 cursor-pointer">${b.status === 'reformulated' ? 'Save &amp; Approve' : 'Save Edit'}</button>
+                    <button type="button" onclick="toggleEditReformulation('${reformKey}')" class="px-2.5 py-1 rounded text-[10px] bg-[#1C2026] text-[#9AA0A6] border border-[#2B3036] cursor-pointer">Cancel</button>
+                  </div>
+                </div>
               </div>
             </div>
           `;
@@ -2691,8 +3843,8 @@ function showApplicationPrompt(appliedJob, opts = {}) {
         return `
           <div class="p-3 rounded bg-[#1C2026] border border-[#2B3036] space-y-2">
             <div class="flex items-center justify-between text-xs font-bold text-[#E8E6E1]">
-              <span>${role.title || ''} @ ${role.company || ''}</span>
-              <span class="text-[11px] text-[#9AA0A6] font-normal">${role.dates || ''}</span>
+              <span>${escapeHtml(role.title || '')} @ ${escapeHtml(role.company || '')}</span>
+              <span class="text-[11px] text-[#9AA0A6] font-normal">${escapeHtml(role.dates || '')}</span>
             </div>
             <div class="space-y-2">
               ${bulletsHtml}
@@ -2702,6 +3854,13 @@ function showApplicationPrompt(appliedJob, opts = {}) {
       }).join('');
     }
   }
+
+  // 6.5. Reset Cover Letter Edit Mode & Populate Application Q&A + STAR Drafts Tab
+  const letterEditWrap = document.getElementById('pkg-modal-letter-edit-wrap');
+  if (letterEditWrap) letterEditWrap.classList.add('hidden');
+  if (letterEl) letterEl.classList.remove('hidden');
+
+  renderModalQaDraftsList(appliedJob);
 
   // 7. Reset to Overview Tab by Default
   if (typeof switchPackageTab === 'function') {
@@ -2748,10 +3907,11 @@ function showApplicationPrompt(appliedJob, opts = {}) {
       const selectedFormat = (formatEl ? formatEl.value : 'docx').toLowerCase();
 
       // Steps 1-3 MUST run synchronously at the top of the click handler, before any await:
-      // 1. Open job posting
-      if (targetUrl) {
+      // 1. Open job posting (http/https only — block javascript:/data: URIs)
+      const safeTargetUrl = sanitizeExternalUrl(targetUrl);
+      if (safeTargetUrl) {
         try {
-          window.open(targetUrl, '_blank', 'noopener');
+          window.open(safeTargetUrl, '_blank', 'noopener');
         } catch (_) { }
       }
 
@@ -2958,11 +4118,18 @@ window.goToSettingsFromValidation = goToSettingsFromValidation;
 window.goToProfileFromValidation = goToProfileFromValidation;
 window.closePackageModal = closePackageModal;
 window.showApplicationPrompt = showApplicationPrompt;
+window.toggleJobDescription = toggleJobDescription;
+window.hydrateJobDescription = hydrateJobDescription;
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     formatFullJobDescription,
     balanceHtmlTags,
     formatJobDescriptionSummary,
+    normalizeRawJobDescription,
+    isPartialJobDescription,
+    buildPartialJdNoticeHtml,
+    hydrateJobDescription,
+    initJdViewportPrefetch,
   };
 }

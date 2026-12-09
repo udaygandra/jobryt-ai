@@ -15,6 +15,45 @@ const path = require('path');
 const { GEMINI_WATERFALL, getActiveWaterfall, getWaterfallForTask } = require('./gemini-models');
 const { evictDeadModelAndReplace } = require('./model-discovery');
 
+// Process-local synchronous in-flight reservation table to eliminate concurrent RPM/TPM race conditions
+const inFlightMap = new Map();
+
+function _inFlightKey(keyId, modelId) {
+  return `${String(keyId || 'default')}::${String(modelId || '')}`;
+}
+
+function getInFlight(keyId, modelId) {
+  return inFlightMap.get(_inFlightKey(keyId, modelId)) || { count: 0, tokens: 0 };
+}
+
+function reserveInFlight(keyId, modelId, estTokens = 0) {
+  if (!modelId) return;
+  const k = _inFlightKey(keyId, modelId);
+  const cur = inFlightMap.get(k) || { count: 0, tokens: 0 };
+  inFlightMap.set(k, {
+    count: cur.count + 1,
+    tokens: cur.tokens + Math.max(0, Number(estTokens) || 0)
+  });
+}
+
+function releaseInFlight(keyId, modelId, estTokens = 0) {
+  if (!modelId) return;
+  const k = _inFlightKey(keyId, modelId);
+  const cur = inFlightMap.get(k);
+  if (!cur) return;
+  const nextCount = Math.max(0, cur.count - 1);
+  const nextTokens = Math.max(0, cur.tokens - Math.max(0, Number(estTokens) || 0));
+  if (nextCount === 0) {
+    inFlightMap.delete(k);
+  } else {
+    inFlightMap.set(k, { count: nextCount, tokens: nextTokens });
+  }
+}
+
+function resetInFlight() {
+  inFlightMap.clear();
+}
+
 function getWaterfall() {
   return getActiveWaterfall();
 }
@@ -112,15 +151,23 @@ function getLLMState() {
 
 function saveLLMState(state) {
   const filePath = resolveStateFilePath();
+  const payload = JSON.stringify(state, null, 2);
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 6)}.tmp`;
   try {
-    fs.writeFileSync(filePath, JSON.stringify(state, null, 2), 'utf8');
+    fs.writeFileSync(tmpPath, payload, 'utf8');
+    fs.renameSync(tmpPath, filePath);
   } catch (err) {
-    console.error('[LLM State] Error saving state file:', err.message);
+    try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (_) { }
+    try {
+      fs.writeFileSync(filePath, payload, 'utf8');
+    } catch (fallbackErr) {
+      console.error('[LLM State] Error saving state file:', fallbackErr.message || err.message);
+    }
   }
 }
 
 /**
- * Checks if a specific key is available for a given model.
+ * Checks if a specific key is available for a given model (including synchronous in-flight reservations).
  */
 function isKeyModelAvailable(keyId, m, state, estTokens = 0) {
   const contextMax = m.contextWindow || m.max_tokens || 1048576;
@@ -132,14 +179,18 @@ function isKeyModelAvailable(keyId, m, state, estTokens = 0) {
 
   const mid = m.modelId || m.id;
   const s = keyObj.models?.[mid];
-  if (!s || s.blacklisted) return false;
+  if (!s) return false;
 
   const today = getPacificDateStr();
   if (s.day !== today) {
     s.day = today;
     s.calls_today = 0;
     s.blocked_until = 0;
+    s.blacklisted = false;
+    s.minute_tokens = [];
   }
+
+  if (s.blacklisted) return false;
 
   const nowSec = Date.now() / 1000;
   if (s.blocked_until && s.blocked_until <= nowSec) {
@@ -149,16 +200,41 @@ function isKeyModelAvailable(keyId, m, state, estTokens = 0) {
   s.minute = (s.minute || []).filter(t => nowSec - t < 60);
   s.minute_tokens = (s.minute_tokens || []).filter(entry => entry && (nowSec - entry.t < 60));
 
+  const inflight = getInFlight(keyId, mid);
+  const recentTpm = s.minute_tokens.reduce((sum, entry) => sum + (Number(entry.tok) || 0), 0);
+
   if (m.tpm && estTokens > 0) {
-    const recentTpm = s.minute_tokens.reduce((sum, entry) => sum + (Number(entry.tok) || 0), 0);
-    if (recentTpm + estTokens > m.tpm) return false;
+    if (recentTpm + inflight.tokens + estTokens > m.tpm) return false;
   }
 
   return (
     nowSec >= (s.blocked_until || 0) &&
-    s.calls_today < m.rpd &&
-    s.minute.length < m.rpm
+    (s.calls_today + inflight.count) < m.rpd &&
+    (s.minute.length + inflight.count) < m.rpm
   );
+}
+
+/**
+ * Computes real-time remaining capacity headroom in [0, 1] for load balancing across multiple keys.
+ * Weights: 50% RPM headroom + 35% RPD headroom + 15% TPM headroom.
+ */
+function computeKeyHeadroomScore(keyId, m, state) {
+  const mid = m.modelId || m.id;
+  const s = state.keys?.[keyId]?.models?.[mid] || {};
+  const nowSec = Date.now() / 1000;
+  const inflight = getInFlight(keyId, mid);
+
+  const usedRpm = ((s.minute || []).filter(t => nowSec - t < 60).length) + inflight.count;
+  const usedRpd = (s.calls_today || 0) + inflight.count;
+  const usedTpm = ((s.minute_tokens || []).filter(e => e && (nowSec - e.t < 60)).reduce((sum, e) => sum + (Number(e.tok) || 0), 0)) + inflight.tokens;
+
+  const rpmCap = Math.max(1, m.rpm || 1);
+  const rpdCap = Math.max(1, m.rpd || 1);
+  const rpmRatio = Math.max(0, (rpmCap - usedRpm) / rpmCap);
+  const rpdRatio = Math.max(0, (rpdCap - usedRpd) / rpdCap);
+  const tpmRatio = m.tpm ? Math.max(0, (m.tpm - usedTpm) / m.tpm) : 1;
+
+  return (0.50 * rpmRatio) + (0.35 * rpdRatio) + (0.15 * tpmRatio);
 }
 
 /**
@@ -194,7 +270,7 @@ function ensureKeyInState(state, keyItem) {
  * 4. Only if ALL keys are rate-limited on Tier N does it fall back to Tier N+1.
  * 5. As soon as cooldown expires on a higher tier, next request promotes back to top tier immediately.
  */
-function getNextAvailableKeyAndModel({ keys = [], estTokens = 0, taskType = 'default' } = {}) {
+function getNextAvailableKeyAndModel({ keys = [], estTokens = 0, taskType = 'default', reserve = false } = {}) {
   const state = getLLMState();
   const nowSec = Date.now() / 1000;
 
@@ -253,11 +329,25 @@ function getNextAvailableKeyAndModel({ keys = [], estTokens = 0, taskType = 'def
       }
     }
 
-    // If one or more keys are available on this model tier, ROUND-ROBIN across them!
+    // If one or more keys are available on this model tier:
+    // Fast-path for 1 key; Headroom-First + Round-Robin tie-breaker for 2+ keys
     if (availableKeys.length > 0) {
-      const currentIndex = state.round_robin_indexes[mid] || 0;
-      const chosenKey = availableKeys[currentIndex % availableKeys.length];
-      state.round_robin_indexes[mid] = (currentIndex + 1) % availableKeys.length;
+      let chosenKey = availableKeys[0];
+      if (availableKeys.length > 1) {
+        const scored = availableKeys.map(k => ({
+          k,
+          score: computeKeyHeadroomScore(k.id, m, state)
+        }));
+        const maxScore = Math.max(...scored.map(x => x.score));
+        const topPool = scored.filter(x => (maxScore - x.score) <= 0.02).map(x => x.k);
+        const currentIndex = state.round_robin_indexes[mid] || 0;
+        chosenKey = topPool[currentIndex % topPool.length];
+        state.round_robin_indexes[mid] = (currentIndex + 1) % topPool.length;
+      }
+
+      if (reserve) {
+        reserveInFlight(chosenKey.id, mid, estTokens);
+      }
       saveLLMState(state);
 
       return {
@@ -268,6 +358,7 @@ function getNextAvailableKeyAndModel({ keys = [], estTokens = 0, taskType = 'def
         email: chosenKey.email || chosenKey.label || '',
         label: chosenKey.label || chosenKey.email || '',
         waitMs: 0,
+        reserved: Boolean(reserve),
         state
       };
     }
@@ -330,11 +421,21 @@ function recordKeyModelCall(keyId, modelId, estTokens = 0) {
   saveLLMState(state);
 }
 
+function parseRetryDelaySeconds(errMsg = '') {
+  const m = String(errMsg).match(/retry\s+in\s+(\d+(?:\.\d+)?)s/i) ||
+    String(errMsg).match(/"retrydelay"\s*:\s*"(\d+(?:\.\d+)?)s"/i);
+  if (m) {
+    const parsed = Math.ceil(parseFloat(m[1])) + 2;
+    return Math.min(60, Math.max(5, parsed));
+  }
+  return 60;
+}
+
 /**
  * Records a rate limit or server error for a specific key and model.
- * On 429: marks only that key as blocked for 60s, allowing other keys to continue.
+ * On 429: marks only that key as blocked for Google's retryDelay (or 60s), allowing other keys to continue.
  * On daily quota: sets calls_today = model.rpd.
- * On limit:0 (zero free-tier quota) or 404/unsupported: blacklists and evicts model from Top 10.
+ * On limit:0 (zero free-tier quota) or 404/unsupported: blacklists key; globally evicts ONLY if model has 0 calls_today across all keys.
  */
 function recordKeyModelError(keyId, modelId, error) {
   const state = getLLMState();
@@ -342,31 +443,41 @@ function recordKeyModelError(keyId, modelId, error) {
   const today = getPacificDateStr();
   const errMsg = (typeof error === 'string' ? error : (error?.message || '')).toLowerCase();
   const modelConfig = getWaterfall().find(m => (m.modelId === modelId || m.id === modelId));
+  const hasSucceededToday = (state[modelId]?.calls_today || 0) > 0 ||
+    Object.values(state.keys || {}).some(kObj => (kObj?.models?.[modelId]?.calls_today || 0) > 0);
 
-  const applyErrorToState = (s) => {
+  const applyErrorToState = (s, emitLog = true) => {
     const isZeroFreeQuota = /limit:\s*0\b/.test(errMsg) && (errMsg.includes('free_tier') || errMsg.includes('quota'));
     if (isZeroFreeQuota || errMsg.includes('404') || errMsg.includes('not found') || errMsg.includes('no longer available') || errMsg.includes('is not supported for this api') || errMsg.includes('is not supported for generatecontent')) {
       s.blacklisted = true;
-      evictDeadModelAndReplace(modelId, GEMINI_WATERFALL);
-      console.warn(`🚫 Model [${modelId}] blacklisted/evicted for key [${keyId || 'default'}] (${errMsg.slice(0, 80)}).`);
+      if (!hasSucceededToday) {
+        evictDeadModelAndReplace(modelId, GEMINI_WATERFALL);
+        if (emitLog) console.warn(`🚫 Model [${modelId}] blacklisted/evicted for key [${keyId || 'default'}] (${errMsg.slice(0, 80)}).`);
+      } else {
+        if (emitLog) console.warn(`🚫 Model [${modelId}] blacklisted on key [${keyId || 'default'}] only (already succeeded today on another key/tier).`);
+      }
     } else if (errMsg.includes('429') || errMsg.includes('resource_exhausted') || errMsg.includes('quota exceeded')) {
       if (errMsg.includes('per day') || errMsg.includes('daily')) {
         s.calls_today = modelConfig ? modelConfig.rpd : 99999;
-        console.warn(`⏳ Key [${keyId || 'default'}] reached daily quota on [${modelId}].`);
+        if (emitLog) console.warn(`⏳ Key [${keyId || 'default'}] reached daily quota on [${modelId}].`);
       } else {
-        s.blocked_until = nowSec + 60; // 60s rolling cooldown
-        console.warn(`⏳ Key [${keyId || 'default'}] blocked for 60s (RPM/TPM limit) on [${modelId}].`);
+        const waitSec = parseRetryDelaySeconds(errMsg);
+        s.blocked_until = nowSec + waitSec;
+        if (emitLog) console.warn(`⏳ Key [${keyId || 'default'}] blocked for ${waitSec}s (RPM/TPM limit) on [${modelId}].`);
       }
     } else if (errMsg.includes('skipped slow')) {
       s.blocked_until = nowSec + 300; // 5-minute bypass for high-latency tiers during interactive requests
     } else if (errMsg.includes('timeout') || errMsg.includes('aborted') || errMsg.includes('504') || errMsg.includes('etimedout') || errMsg.includes('econnreset') || errMsg.includes('fetch failed')) {
       s.blocked_until = nowSec + 300; // 5-minute cooldown on upstream stall/timeout/network failure so waterfall routes directly to fast tiers
-      console.warn(`⚠️ Key [${keyId || 'default'}] timeout/stall on [${modelId}]. Blocked for 300s.`);
-    } else if (errMsg.includes('500') || errMsg.includes('503') || errMsg.includes('service unavailable')) {
-      s.blocked_until = nowSec + 60; // 60s cooldown so waterfall advances immediately to next model/key
-      console.warn(`⚠️ Key [${keyId || 'default'}] 500/503 error on [${modelId}]. Blocked for 60s.`);
+      if (emitLog) console.warn(`⚠️ Key [${keyId || 'default'}] timeout/stall on [${modelId}]. Blocked for 300s.`);
+    } else if (errMsg.includes('500') || errMsg.includes('503') || errMsg.includes('service unavailable') || errMsg.includes('overloaded') || errMsg.includes('high demand')) {
+      s.blocked_until = nowSec + 60; // 60s model-wide cooldown on 500/503 demand spikes
+      if (emitLog) console.warn(`⚠️ Model [${modelId}] 500/503 error — cooling down 60s across pool.`);
     }
   };
+
+  const isModelWide404 = errMsg.includes('404') || errMsg.includes('not found') || errMsg.includes('no longer available');
+  const isModelWide503 = errMsg.includes('500') || errMsg.includes('503') || errMsg.includes('service unavailable') || errMsg.includes('overloaded') || errMsg.includes('high demand');
 
   if (keyId) {
     state.keys = state.keys || {};
@@ -376,13 +487,23 @@ function recordKeyModelError(keyId, modelId, error) {
     const kObj = state.keys[keyId];
     kObj.models = kObj.models || {};
     const s = kObj.models[modelId] || { calls_today: 0, minute: [], blocked_until: 0, day: today, blacklisted: false };
-    applyErrorToState(s);
+    applyErrorToState(s, true);
     kObj.models[modelId] = s;
+
+    if (isModelWide404 || isModelWide503) {
+      for (const [otherKeyId, otherObj] of Object.entries(state.keys)) {
+        if (otherKeyId === keyId || !otherObj || typeof otherObj !== 'object') continue;
+        otherObj.models = otherObj.models || {};
+        const otherS = otherObj.models[modelId] || { calls_today: 0, minute: [], blocked_until: 0, day: today, blacklisted: false };
+        applyErrorToState(otherS, false);
+        otherObj.models[modelId] = otherS;
+      }
+    }
   }
 
-  // Also apply to top-level model state for backward compatibility
+  // Also apply to top-level model state silently (prevents duplicate log lines)
   const topS = state[modelId] || { calls_today: 0, minute: [], blocked_until: 0, day: today };
-  applyErrorToState(topS);
+  applyErrorToState(topS, !keyId);
   state[modelId] = topS;
 
   saveLLMState(state);
@@ -520,6 +641,65 @@ function getActiveModelInfo(poolKeys = []) {
   };
 }
 
+/**
+ * Computes combined and per-key remaining RPM/RPD capacity across the active pool.
+ */
+function getKeyPoolQuotaSummary(keys = []) {
+  const state = getLLMState();
+  const waterfall = getWaterfall();
+  let activeKeys = Array.isArray(keys) && keys.length > 0 ? keys : [];
+  if (activeKeys.length === 0) {
+    try {
+      const { getSettings } = require('../core/settings-helper');
+      const s = getSettings();
+      if (Array.isArray(s?.api_keys?.gemini_keys)) {
+        activeKeys = s.api_keys.gemini_keys.filter(k => k && k.is_active !== false && k.key);
+      }
+    } catch (_) { }
+  }
+
+  let combinedFlashLiteRpm = 0;
+  let combinedFlashLiteRpd = 0;
+  let combinedFlagshipRpd = 0;
+
+  const keySummaries = activeKeys.map(k => {
+    let remLiteRpd = 0;
+    let remLiteRpm = 0;
+    let remFlagshipRpd = 0;
+    for (const m of waterfall) {
+      const mid = m.modelId || m.id;
+      const s = state.keys?.[k.id]?.models?.[mid] || { calls_today: 0, minute: [], blacklisted: false };
+      if (s.blacklisted) continue;
+      const remDay = Math.max(0, (m.rpd || 0) - (s.calls_today || 0));
+      const remMin = Math.max(0, (m.rpm || 0) - ((s.minute || []).length));
+      if (mid.includes('flash-lite')) {
+        remLiteRpd += remDay;
+        remLiteRpm += remMin;
+      } else if (!mid.startsWith('gemma')) {
+        remFlagshipRpd += remDay;
+      }
+    }
+    combinedFlashLiteRpm += remLiteRpm;
+    combinedFlashLiteRpd += remLiteRpd;
+    combinedFlagshipRpd += remFlagshipRpd;
+    return {
+      id: k.id,
+      label: k.label || k.email || k.id,
+      remainingFlashLiteRpm: remLiteRpm,
+      remainingFlashLiteRpd: remLiteRpd,
+      remainingFlagshipRpd: remFlagshipRpd
+    };
+  });
+
+  return {
+    activeKeyCount: activeKeys.length,
+    combinedFlashLiteRpm,
+    combinedFlashLiteRpd,
+    combinedFlagshipRpd,
+    keys: keySummaries
+  };
+}
+
 module.exports = {
   WATERFALL,
   GEMINI_WATERFALL,
@@ -534,5 +714,12 @@ module.exports = {
   isModelAvailable,
   recordModelCall,
   recordModelError,
-  getActiveModelInfo
+  getActiveModelInfo,
+  parseRetryDelaySeconds,
+  getInFlight,
+  reserveInFlight,
+  releaseInFlight,
+  resetInFlight,
+  computeKeyHeadroomScore,
+  getKeyPoolQuotaSummary
 };

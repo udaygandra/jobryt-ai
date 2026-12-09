@@ -1874,7 +1874,7 @@ function hasConnectedAiKey() {
     if (localKey && localKey.trim() !== '') return true;
   } catch (_) {}
   if (window.currentStatus && window.currentStatus.llm && window.currentStatus.llm.hasKey) return true;
-  if (window.currentSettings && window.currentSettings.api_keys && (window.currentSettings.api_keys.llm?.key || window.currentSettings.api_keys.gemini || (Array.isArray(window.currentSettings.api_keys.gemini_keys) && window.currentSettings.api_keys.gemini_keys.length > 0))) {
+  if (window.currentSettings && window.currentSettings.api_keys && (window.currentSettings.api_keys.llm?.hasKey || window.currentSettings.api_keys.llm?.key || window.currentSettings.api_keys.gemini || (Array.isArray(window.currentSettings.api_keys.gemini_keys) && window.currentSettings.api_keys.gemini_keys.length > 0))) {
     return true;
   }
   const env = window.currentEnv || {};
@@ -2636,24 +2636,13 @@ async function loadGeminiKeyPool() {
 
     if (countEl) countEl.innerText = String(keys.length);
     if (capEl) {
-      const flagshipCap = activeKeys.length * 10;
+      const flagshipCap = activeKeys.length * 5;
       const liteCap = activeKeys.length * 15;
       capEl.innerText = `${flagshipCap} RPM Flagship • ${liteCap} RPM Lite Capacity`;
     }
 
-    const activeModelId = data.active_model_info?.active_model || data.active_model_info?.top_model || 'gemini-3.8-flash';
-
     if (currentModelBadge) {
-      if (activeKeys.length > 0) {
-        currentModelBadge.classList.remove('hidden');
-        currentModelBadge.innerText = `Active: ${activeModelId}`;
-      } else {
-        currentModelBadge.classList.add('hidden');
-      }
-    }
-
-    if (topModelEl && data.active_model_info) {
-      topModelEl.innerText = `${activeModelId}`;
+      currentModelBadge.classList.add('hidden');
     }
 
     if (statusBadge) {

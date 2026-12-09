@@ -154,10 +154,33 @@ function extractOpenXmlDocxParts(buf) {
     }
 
     const xmlParts = [];
+    const MAX_ZIP_ENTRIES = 200;
+    const MAX_TOTAL_UNCOMP_BYTES = 15 * 1024 * 1024; // 15 MB cumulative uncompressed cap
+    const MAX_PART_UNCOMP_BYTES = 10 * 1024 * 1024;  // 10 MB per-entry inflate cap
 
     if (eocdOffset !== -1) {
       const cdOffset = buf.readUInt32LE(eocdOffset + 16);
       const totalEntries = buf.readUInt16LE(eocdOffset + 10);
+      if (totalEntries > MAX_ZIP_ENTRIES) {
+        throw new Error(`DOCX ZIP archive exceeds maximum entry count (${totalEntries} > ${MAX_ZIP_ENTRIES})`);
+      }
+
+      // Pre-scan Central Directory declared uncompressed sizes before inflating anything
+      let preOffset = cdOffset;
+      let totalUncompBytes = 0;
+      for (let i = 0; i < totalEntries && preOffset < eocdOffset; i++) {
+        if (buf.readUInt32LE(preOffset) !== 0x02014b50) break;
+        const uncompSize = buf.readUInt32LE(preOffset + 24);
+        const fnLen = buf.readUInt16LE(preOffset + 28);
+        const exLen = buf.readUInt16LE(preOffset + 30);
+        const cmLen = buf.readUInt16LE(preOffset + 32);
+        totalUncompBytes += uncompSize;
+        if (uncompSize > MAX_PART_UNCOMP_BYTES || totalUncompBytes > MAX_TOTAL_UNCOMP_BYTES) {
+          throw new Error('DOCX archive rejected: uncompressed size exceeds safety limit (possible ZIP bomb)');
+        }
+        preOffset += 46 + fnLen + exLen + cmLen;
+      }
+
       let offset = cdOffset;
       const targetXmls = {};
 
@@ -177,9 +200,12 @@ function extractOpenXmlDocxParts(buf) {
             const localExtraLen = buf.readUInt16LE(localHeaderOffset + 28);
             const dataStart = localHeaderOffset + 30 + localFileNameLen + localExtraLen;
             const compData = buf.slice(dataStart, dataStart + compSize);
-            const xml = compMethod === 8 ? zlib.inflateRawSync(compData).toString('utf8') : compData.toString('utf8');
+            const xml = compMethod === 8
+              ? zlib.inflateRawSync(compData, { maxOutputLength: MAX_PART_UNCOMP_BYTES }).toString('utf8')
+              : compData.toString('utf8');
             targetXmls[fileName] = xml;
           } catch (e) {
+            if (/maxOutputLength|buffer length|ZIP bomb/i.test(e.message)) throw e;
             console.warn(`[Docx Part Decompress Warning] ${fileName}: ${e.message}`);
           }
         }
@@ -200,9 +226,11 @@ function extractOpenXmlDocxParts(buf) {
 
     // 2. Fallback: Local File Header Scan
     let localOffset = 0;
+    let localEntries = 0;
     const localParts = { header: [], body: '', footer: [] };
-    while (localOffset < buf.length - 30) {
+    while (localOffset < buf.length - 30 && localEntries < MAX_ZIP_ENTRIES) {
       if (buf.readUInt32LE(localOffset) === 0x04034b50) {
+        localEntries++;
         const compMethod = buf.readUInt16LE(localOffset + 8);
         const compSize = buf.readUInt32LE(localOffset + 18);
         const fileNameLen = buf.readUInt16LE(localOffset + 26);
@@ -212,14 +240,18 @@ function extractOpenXmlDocxParts(buf) {
         if ((fileName === 'word/document.xml' || fileName.startsWith('word/header') || fileName.startsWith('word/footer')) && compSize > 0) {
           try {
             const compData = buf.slice(dataStart, dataStart + compSize);
-            const xml = compMethod === 8 ? zlib.inflateRawSync(compData).toString('utf8') : compData.toString('utf8');
+            const xml = compMethod === 8
+              ? zlib.inflateRawSync(compData, { maxOutputLength: MAX_PART_UNCOMP_BYTES }).toString('utf8')
+              : compData.toString('utf8');
             const txt = xmlToText(xml);
             if (txt) {
               if (fileName.startsWith('word/header')) localParts.header.push(txt);
               else if (fileName.startsWith('word/footer')) localParts.footer.push(txt);
               else localParts.body = txt;
             }
-          } catch (_) { }
+          } catch (e) {
+            if (/maxOutputLength|buffer length|ZIP bomb/i.test(e.message)) throw e;
+          }
         }
         localOffset = dataStart + Math.max(1, compSize);
       } else {
@@ -231,6 +263,9 @@ function extractOpenXmlDocxParts(buf) {
     const fullText = [headerText, localParts.body, footerText].filter(Boolean).join('\n\n');
     if (fullText) return { headerText, bodyText: localParts.body, footerText, fullText };
   } catch (e) {
+    if (/ZIP bomb|safety limit|maximum entry count|maxOutputLength/i.test(e.message)) {
+      throw e;
+    }
     console.warn('[Docx Extraction Warning]', e.message);
   }
 

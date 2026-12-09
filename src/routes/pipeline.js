@@ -35,6 +35,26 @@ const GENERIC_COMPANY_PLACEHOLDERS = new Set([
   'usfederalgovernment', 'confidentialemployer', 'recruitingfirm', 'client'
 ]);
 
+function formatConciseLLMReason(rawMsg = '') {
+  const s = String(rawMsg || '').replace(/\s+/g, ' ').trim();
+  if (!s) return 'LLM response unavailable';
+  if (/http\s*429/i.test(s) || /resource_exhausted/i.test(s) || /quota exceeded/i.test(s)) {
+    const modelMatch = s.match(/"model"\s*:\s*"([^"]+)"/i) || s.match(/model[:\s]+([a-z0-9.\-]+)/i);
+    const retryMatch = s.match(/retry\s+in\s+(\d+(?:\.\d+)?)s/i) || s.match(/"retryDelay"\s*:\s*"(\d+)s"/i);
+    const isTpm = /input_token|tokens per minute|tpm/i.test(s);
+    const isDaily = /per day|daily/i.test(s);
+    const modelPart = modelMatch ? ` on ${modelMatch[1]}` : '';
+    const kindPart = isDaily ? 'RPD daily quota' : (isTpm ? 'TPM limit' : 'RPM limit');
+    const retryPart = retryMatch ? ` (retry in ${Math.ceil(parseFloat(retryMatch[1]))}s)` : '';
+    return `HTTP 429 ${kindPart}${modelPart}${retryPart}`;
+  }
+  const httpMatch = s.match(/^(HTTP\s+\d{3})/i);
+  if (httpMatch && s.length > 120) {
+    return `${httpMatch[1]} error from Gemini upstream`;
+  }
+  return s.length > 120 ? `${s.slice(0, 117)}...` : s;
+}
+
 let activeScanState = null;
 
 function getLastScanResult() {
@@ -252,10 +272,14 @@ async function executePipelineScan(overrides = {}) {
   if (targetTitles[0]) process.env.ADZUNA_SEARCH_ROLE = targetTitles[0];
   if (targetLocations[0]) process.env.ADZUNA_SEARCH_LOCATION = targetLocations[0];
 
-  // Dynamic Host Resource Profiling for Auto-Scaling Concurrency
+  // Dynamic Host Resource & Multi-Key Pool Profiling for Auto-Scaling Concurrency
   const optimalProfile = getOptimalConcurrency();
-  const SCORING_CONCURRENCY = Math.min(2, optimalProfile.scoringConcurrency || 2);
+  const activePoolKeys = settingsHelper.getGeminiKeysPool ? settingsHelper.getGeminiKeysPool().filter(k => k && k.is_active !== false && k.key) : [];
+  const activeKeyCount = Math.max(1, activePoolKeys.length || (process.env.GEMINI_API_KEY ? 1 : 0));
+  const SCORING_CONCURRENCY = activeKeyCount <= 1 ? 1 : Math.min(activeKeyCount, optimalProfile.scoringConcurrency || 4, 4);
+  const SLICE_PACING_MS = activeKeyCount <= 1 ? 450 : 250;
   const NETWORK_CONCURRENCY = optimalProfile.networkConcurrency || 16;
+  addLog(`Gemini Key Pool: ${activeKeyCount} active key(s) | Scoring Concurrency: ${SCORING_CONCURRENCY} | Pacing: ${SLICE_PACING_MS}ms`);
 
   // Real-time tracking structures for progressive streaming ingestion
   const seenThisScan = new Set();
@@ -272,6 +296,7 @@ async function executePipelineScan(overrides = {}) {
 
   let streamChain = Promise.resolve();
   let activeScanLLMFailures = 0;
+  let circuitOpenUntil = 0;
 
   // Progressive Micro-Batch Streaming Handler
   async function processMicroBatch(batch, sourceInfo = {}) {
@@ -427,6 +452,12 @@ async function executePipelineScan(overrides = {}) {
     for (let i = 0; i < unseenBatch.length; i += SCORING_CONCURRENCY) {
       if (signal.aborted) break;
       const slice = unseenBatch.slice(i, i + SCORING_CONCURRENCY);
+      if (circuitOpenUntil > 0 && Date.now() >= circuitOpenUntil) {
+        activeScanLLMFailures = 0;
+        circuitOpenUntil = 0;
+        addLog('[Gemini Scoring] Circuit breaker cooldown elapsed — resuming Gemini scoring.', 'info');
+      }
+
       const scoredSlice = await Promise.all(slice.map(async (job) => {
         let scoredItem = null;
         let fallbackReason = '';
@@ -436,8 +467,8 @@ async function executePipelineScan(overrides = {}) {
           fallbackReason = 'Skip LLM mode enabled';
         } else if (signal.aborted) {
           fallbackReason = 'Scan aborted';
-        } else if (activeScanLLMFailures >= 8) {
-          fallbackReason = 'Circuit breaker active (8+ consecutive LLM failures)';
+        } else if (circuitOpenUntil > Date.now()) {
+          fallbackReason = 'Circuit breaker cooling down (auto-resuming Gemini shortly)';
         } else {
           try {
             const prompt = buildDynamicScoringPrompt(
@@ -446,10 +477,11 @@ async function executePipelineScan(overrides = {}) {
               job.description
             );
             const llmPromise = callLLMProvider({ prompt, options: { taskType: 'score' } });
-            const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('LLM scoring timeout (15s)')), 15000));
+            const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('LLM scoring timeout (30s)')), 30000));
             const llmRes = await Promise.race([llmPromise, timeoutPromise]);
             if (llmRes && llmRes.success) {
               activeScanLLMFailures = 0;
+              circuitOpenUntil = 0;
               modelUsed = llmRes.model_used || llmRes.model || '';
               job.rawText = llmRes.rawText;
               scoredItem = runParseScore(
@@ -468,19 +500,24 @@ async function executePipelineScan(overrides = {}) {
               }
             } else {
               activeScanLLMFailures++;
-              fallbackReason = (llmRes && llmRes.error) ? llmRes.error : 'LLM provider returned failure';
+              fallbackReason = formatConciseLLMReason((llmRes && llmRes.error) ? llmRes.error : 'LLM provider returned failure');
+              if (activeScanLLMFailures >= 8 && circuitOpenUntil <= Date.now()) {
+                circuitOpenUntil = Date.now() + 25000;
+                addLog(`LLM provider rate-limited (${fallbackReason}). Pausing Gemini for 25s before auto-resuming.`, 'warn');
+              }
             }
           } catch (llmErr) {
             activeScanLLMFailures++;
-            fallbackReason = llmErr.message || 'LLM scoring error';
-            if (activeScanLLMFailures >= 8) {
-              addLog(`LLM provider busy or rate-limited (${llmErr.message}). Instant heuristic scorer active for remaining jobs.`, 'warn');
+            fallbackReason = formatConciseLLMReason(llmErr.message || 'LLM scoring error');
+            if (activeScanLLMFailures >= 8 && circuitOpenUntil <= Date.now()) {
+              circuitOpenUntil = Date.now() + 25000;
+              addLog(`LLM provider rate-limited (${fallbackReason}). Pausing Gemini for 25s before auto-resuming.`, 'warn');
             }
           }
         }
 
         if (!scoredItem || typeof scoredItem.score !== 'number') {
-          const reasonText = fallbackReason || 'LLM response unavailable';
+          const reasonText = formatConciseLLMReason(fallbackReason || 'LLM response unavailable');
           const heuristic = computeHeuristicScore(
             job,
             { ...profile, locations: targetLocations, target_titles: targetTitles, country_scope: activeScope, work_type: activeWorkType },
@@ -494,7 +531,7 @@ async function executePipelineScan(overrides = {}) {
         }
 
         if (scoredItem.scored_by === 'Heuristic') {
-          const reasonText = scoredItem.heuristic_reason || fallbackReason || 'Fallback heuristic scoring';
+          const reasonText = formatConciseLLMReason(scoredItem.heuristic_reason || fallbackReason || 'Fallback heuristic scoring');
           scoredItem.heuristic_reason = reasonText;
           currentScan.stats.scoredByHeuristic++;
           currentScan.stats.heuristicReasons[reasonText] = (currentScan.stats.heuristicReasons[reasonText] || 0) + 1;
@@ -524,17 +561,17 @@ async function executePipelineScan(overrides = {}) {
         };
       }));
 
-      // Immediate Progressive Persistence to SQLite per slice
+      // Immediate ACID Progressive Persistence to SQLite per slice
       const sliceQualified = scoredSlice.filter(j => (j.score || 0) >= minThreshold && j.should_apply !== false);
       const sliceRejected = scoredSlice.filter(j => (j.score || 0) < minThreshold || j.should_apply === false);
 
+      jobsDb.persistScoredSlice({ qualified: sliceQualified, rejected: sliceRejected });
+
       for (const q of sliceQualified) {
-        jobsDb.savePendingJob(q);
         allQualifiedJobs.push(q);
         existingPendingIds.add(String(q.id));
       }
       for (const r of sliceRejected) {
-        jobsDb.saveRejectedJob(r);
         allRejectedJobs.push(r);
         existingRejectedIds.add(String(r.id));
         currentScan.stats.rejectedScore++;
@@ -560,7 +597,7 @@ async function executePipelineScan(overrides = {}) {
 
       await yieldEventLoop();
       if (!overrides.skipLLM && i + SCORING_CONCURRENCY < unseenBatch.length) {
-        await new Promise(r => setTimeout(r, 300));
+        await new Promise(r => setTimeout(r, SLICE_PACING_MS));
       }
     }
 
@@ -934,4 +971,4 @@ router.post('/evaluate-custom', async (req, res) => {
   }
 });
 
-module.exports = { router, executePipelineScan, validateScanCriteria };
+module.exports = { router, executePipelineScan, validateScanCriteria, formatConciseLLMReason };

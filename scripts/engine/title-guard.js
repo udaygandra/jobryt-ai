@@ -10,6 +10,8 @@
 
 'use strict';
 
+const { isLocationOrScheduleTag } = require('../core/geo-helper');
+
 /**
  * Normalizes a company name or string for fuzzy identity matching.
  * @param {string} str
@@ -167,14 +169,77 @@ function parseRoleStructure(rawTitle = '') {
   };
 }
 
+function stripWorkplaceAndNoiseTokens(raw = '') {
+  return String(raw || '')
+    .replace(/\s*\(([^)]+)\)/g, (full, inner) => (isLocationOrScheduleTag(inner) ? '' : full))
+    .replace(/\s*(?:[-–—|]\s*)(?:Remote|Hybrid|Onsite|On-Site|WFO|WFH|Night\s+Shift|Day\s+Shift|Rotating\s+Shifts?|Per\s+Diem|PRN|Full[- ]Time|Part[- ]Time|Contract|FTC|Mac\s+Expert)\b.*$/gi, '')
+    .replace(/\s*(?:[-–—|,]\s*)?(?:\b(?:Remote|Hybrid|Onsite|On-Site|WFO|WFH)\b)/gi, '')
+    .replace(/\s*\b(?:Mac\s+Expert)\b/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/[\s\-–—,|/:]+$/g, '')
+    .trim();
+}
+
+const MODIFIER_DEPENDENT_HEAD_NOUNS = new Set([
+  'engineer', 'analyst', 'manager', 'director', 'specialist', 'coordinator', 'consultant',
+  'advisor', 'associate', 'assistant', 'officer', 'administrator', 'lead', 'head', 'chief',
+  'vp', 'president', 'partner', 'representative', 'executive', 'technician', 'operator',
+  'inspector', 'designer', 'supervisor', 'planner', 'researcher', 'scientist', 'worker'
+]);
+
+const GENERIC_TITLE_MODIFIERS = new Set([
+  'senior', 'junior', 'jr', 'sr', 'lead', 'principal', 'staff', 'associate', 'assistant',
+  'chief', 'corporate', 'commercial', 'industrial', 'clinical', 'regional', 'global',
+  'enterprise', 'intermediate', 'mid-level', 'mid', 'certified', 'registered', 'licensed'
+]);
+
+const SOFTWARE_CONTEXT_RE = /\b(?:software|full[- ]?stack|front[- ]?end|back[- ]?end|web|cloud|devops|site\s+reliability|sre|platform|mobile|ios|android|ui|ux|application|api|systems?\s+integration|data|ml|ai|embedded|firmware|qa|automation)\b/i;
+
+function normalizeOccupationFamily(coreStr = '') {
+  let s = String(coreStr || '')
+    .toLowerCase()
+    .replace(/\b(?:fullstack|full-stack)\b/g, 'full stack')
+    .replace(/\b(?:front-end|frontend)\b/g, 'frontend')
+    .replace(/\b(?:back-end|backend)\b/g, 'backend')
+    .replace(/\b(?:solicitor|barrister|attorney|legal\s+counsel)\b/g, 'lawyer')
+    .replace(/\bphysical\s+therapist\b/g, 'physiotherapist')
+    .replace(/\b(?:educator|instructor|schoolteacher)\b/g, 'teacher')
+    .replace(/\b(?:chartered\s+accountant|certified\s+public\s+accountant|cpa)\b/g, 'accountant')
+    .replace(/\bindustrial\s+mechanic\b/g, 'millwright')
+    .replace(/\b(?:intermediate|mid-level|mid)\b/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (/\b(?:developer|programmer)\b/i.test(s) || (/\bengineer\b/i.test(s) && SOFTWARE_CONTEXT_RE.test(s))) {
+    s = s.replace(/\b(?:developer|engineer|programmer)\b/g, 'software_builder');
+  }
+  return s;
+}
+
+function filterFocusByVerifiedProfile(focusStr = '', profile = {}) {
+  const clean = stripWorkplaceAndNoiseTokens(focusStr);
+  if (!clean) return '';
+  // If slash-separated tech stack like "TypeScript/Python/C#", keep only tokens verified in profile
+  if (/\/|,/.test(clean) && !/\b(?:CI\/CD|UI\/UX|R&D|S&OP)\b/i.test(clean)) {
+    const profileCorpus = [
+      ...(Array.isArray(profile.skills) ? profile.skills : []),
+      ...(Array.isArray(profile.all_skills) ? profile.all_skills : []),
+      profile.summary || '',
+      ...((Array.isArray(profile.experience) ? profile.experience : []).flatMap(e => e.bullets || []))
+    ].join(' ').toLowerCase();
+    const tokens = clean.split(/[\/,&]+/).map(t => t.trim()).filter(Boolean);
+    const verified = tokens.filter(t => {
+      const esc = t.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`(?:^|[^a-z0-9+#])${esc}(?:$|[^a-z0-9+#])`, 'i').test(profileCorpus);
+    });
+    return verified.length > 0 ? verified.join(' & ') : '';
+  }
+  return clean;
+}
+
 /**
  * Resolves the candidate's verified occupational identity and determines whether a target JD title
  * is a direct occupation match or an adjacent role transition.
- *
- * Ensures Summary Sentence 1 ALWAYS leads with the candidate's truthful profession title
- * (e.g., "Data Analyst", "Registered Nurse", "Senior Financial Accountant", "Structural Engineer")
- * and never claims X years of experience in an unheld role title (e.g., "Business Analyst",
- * "Clinical Quality Specialist", "Internal Audit Manager", "BIM Infrastructure Coordinator").
  */
 function resolveVerifiedCandidateIdentity(profile = {}, jdTitle = '') {
   const rawCandidatePrimary = profile?.title ||
@@ -185,7 +250,7 @@ function resolveVerifiedCandidateIdentity(profile = {}, jdTitle = '') {
 
   const candStruct = parseRoleStructure(rawCandidatePrimary);
   // Keep candidate's clean primary title (without level numerals like II/III or project subtitles)
-  const verifiedTitle = candStruct.baseSegment.replace(/\s+(?:II|III|IV|V)$/i, '').trim() || 'Professional';
+  const verifiedTitle = candStruct.baseSegment.replace(/\s+(?:II|III|IV|V|1|2|3)$/i, '').trim() || 'Professional';
 
   if (!jdTitle || !String(jdTitle).trim()) {
     return {
@@ -195,10 +260,11 @@ function resolveVerifiedCandidateIdentity(profile = {}, jdTitle = '') {
     };
   }
 
-  const jdStruct = parseRoleStructure(jdTitle);
+  const jdStruct = parseRoleStructure(stripWorkplaceAndNoiseTokens(jdTitle));
   const jdCoreLower = jdStruct.coreHeadNoun.toLowerCase();
+  const jdFamilyLower = normalizeOccupationFamily(jdCoreLower);
 
-  // Collect all historical titles actually held by the candidate
+  // Collect held titles + explicitly declared target_titles for equivalent builder titles
   const heldTitles = [
     profile?.title,
     profile?.role,
@@ -211,29 +277,77 @@ function resolveVerifiedCandidateIdentity(profile = {}, jdTitle = '') {
     const htCoreLower = htStruct.coreHeadNoun.toLowerCase();
     if (!htCoreLower || !jdCoreLower) continue;
 
-    // Exact occupational head noun match (e.g. "Data Analyst" === "Data Analyst", "Financial Analyst" === "Financial Analyst")
     if (htCoreLower === jdCoreLower) {
       hasHeldJdOccupation = true;
       break;
     }
-    // Same core profession when both end in the same head noun AND share the primary domain modifier
-    // (e.g. "Registered Nurse" / "Staff Nurse" vs "Clinical Nurse", but NOT "Data Analyst" vs "Business Analyst" or "Structural Engineer" vs "BIM Coordinator")
-    const htWords = htCoreLower.split(/\s+/);
-    const jdWords = jdCoreLower.split(/\s+/);
-    const htLast = htWords[htWords.length - 1];
-    const jdLast = jdWords[jdWords.length - 1];
-    if (htLast === jdLast && ['nurse', 'pharmacist', 'physician'].includes(htLast)) {
+    const htFamily = normalizeOccupationFamily(htCoreLower);
+    if (htFamily === jdFamilyLower) {
       hasHeldJdOccupation = true;
       break;
     }
+    const htWords = htFamily.split(/\s+/).filter(Boolean);
+    const jdWords = jdFamilyLower.split(/\s+/).filter(Boolean);
+    const htLast = htWords[htWords.length - 1];
+    const jdLast = jdWords[jdWords.length - 1];
+    if (htLast && htLast === jdLast) {
+      if (htLast.length >= 4 && !MODIFIER_DEPENDENT_HEAD_NOUNS.has(htLast)) {
+        hasHeldJdOccupation = true;
+        break;
+      }
+      if (MODIFIER_DEPENDENT_HEAD_NOUNS.has(htLast)) {
+        const htDomainMods = htWords.slice(0, -1).filter(w => w.length >= 2 && !GENERIC_TITLE_MODIFIERS.has(w));
+        const jdDomainMods = jdWords.slice(0, -1).filter(w => w.length >= 2 && !GENERIC_TITLE_MODIFIERS.has(w));
+        if (htDomainMods.length > 0 && jdDomainMods.length > 0 && htDomainMods.some(m => jdDomainMods.includes(m))) {
+          hasHeldJdOccupation = true;
+          break;
+        }
+      }
+    }
   }
 
-  let headlineTitle = jdStruct.cleaned;
+  if (!hasHeldJdOccupation && Array.isArray(profile?.target_titles)) {
+    const jdNoLevel = jdCoreLower.replace(/\b(?:intermediate|junior|jr\.?|i|ii|iii|1|2|3)\b/gi, '').replace(/\s+/g, ' ').trim();
+    if (profile.target_titles.some(tt => {
+      const tLow = String(tt || '').toLowerCase().trim();
+      return tLow === jdNoLevel || normalizeOccupationFamily(tLow) === normalizeOccupationFamily(jdNoLevel);
+    })) {
+      hasHeldJdOccupation = true;
+    }
+  }
+
+  // Clean headline: avoid injecting unverified stack tokens or workplace fluff
+  let cleanHeadline = stripWorkplaceAndNoiseTokens(jdStruct.cleaned)
+    .replace(/\b(?:Intermediate)\s+/i, '')
+    .trim();
+  const parenStackMatch = cleanHeadline.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+  if (parenStackMatch) {
+    const keptParen = filterFocusByVerifiedProfile(parenStackMatch[2], profile);
+    cleanHeadline = keptParen
+      ? `${parenStackMatch[1].trim()} (${keptParen})`
+      : parenStackMatch[1].trim();
+  }
+
+  let headlineTitle = cleanHeadline || verifiedTitle;
   if (!hasHeldJdOccupation) {
-    const focus = jdStruct.specialtyFocus || jdStruct.coreHeadNoun;
-    headlineTitle = (focus && !verifiedTitle.toLowerCase().includes(focus.toLowerCase()))
-      ? `${verifiedTitle} — ${focus}`
+    const rawFocus = filterFocusByVerifiedProfile(jdStruct.specialtyFocus || jdStruct.coreHeadNoun, profile);
+    const trivialOrRedundant = !rawFocus ||
+      verifiedTitle.toLowerCase().includes(rawFocus.toLowerCase()) ||
+      /^(?:software|engineering|developer|specialist|analyst|manager|engineer)$/i.test(rawFocus) ||
+      (rawFocus.split(/\s+/).some(w => w.length >= 5 && verifiedTitle.toLowerCase().includes(w.toLowerCase())) && rawFocus.split(/\s+/).length <= 3);
+    headlineTitle = !trivialOrRedundant
+      ? `${verifiedTitle} — ${rawFocus}`
       : verifiedTitle;
+  } else if (headlineTitle.toLowerCase().startsWith(verifiedTitle.toLowerCase())) {
+    const trailingWords = headlineTitle
+      .slice(verifiedTitle.length)
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean);
+    const verifiedTokenSet = new Set(verifiedTitle.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
+    if (trailingWords.length > 0 && trailingWords.every(w => verifiedTokenSet.has(w) || /^(?:role|position|specialist|professional)$/i.test(w))) {
+      headlineTitle = verifiedTitle;
+    }
   }
 
   return {

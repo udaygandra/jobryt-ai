@@ -16,7 +16,7 @@
  */
 
 const path = require('path');
-const { getDataDir, readJsonFile, writeJsonFile } = require('./common-utils');
+const { getDataDir, readJsonFile, writeJsonFile, maskSecret } = require('./common-utils');
 
 function getSystemTimezone() {
   try {
@@ -753,6 +753,55 @@ function updateGeminiKeyInPool(id, updates = {}) {
   return item;
 }
 
+/**
+ * Returns a deep clone of settings safe to send to browser clients:
+ * strips all raw API keys while keeping `hasKey` / `masked` metadata so UI
+ * indicators, key-pool management, and onboarding checks continue working identically.
+ */
+function redactSettingsForClient(rawSettings) {
+  if (!rawSettings || typeof rawSettings !== 'object') return rawSettings;
+  const clone = JSON.parse(JSON.stringify(rawSettings));
+  if (!clone.api_keys || typeof clone.api_keys !== 'object') return clone;
+
+  const redactedKeys = {};
+  for (const [k, v] of Object.entries(clone.api_keys)) {
+    if (k === 'gemini_keys' && Array.isArray(v)) {
+      redactedKeys.gemini_keys = v.map(item => {
+        if (!item || typeof item !== 'object') return item;
+        const { key, ...rest } = item;
+        return {
+          ...rest,
+          hasKey: Boolean(key || rest.masked),
+          masked: rest.masked || maskSecret(key)
+        };
+      });
+    } else if (k === 'llm' && v && typeof v === 'object') {
+      const { key, ...rest } = v;
+      redactedKeys.llm = {
+        ...rest,
+        hasKey: Boolean(key),
+        masked: maskSecret(key)
+      };
+    } else if (typeof v === 'string') {
+      redactedKeys[k] = v ? maskSecret(v) : '';
+    } else if (v && typeof v === 'object' && !Array.isArray(v)) {
+      const nested = {};
+      for (const [nk, nv] of Object.entries(v)) {
+        if (typeof nv === 'string' && nv.trim()) {
+          nested[nk] = /key|token|secret|password|app_id/i.test(nk) ? maskSecret(nv) : nv;
+        } else {
+          nested[nk] = nv;
+        }
+      }
+      redactedKeys[k] = nested;
+    } else {
+      redactedKeys[k] = v;
+    }
+  }
+  clone.api_keys = redactedKeys;
+  return clone;
+}
+
 module.exports = {
   DEFAULT_SETTINGS,
   SCHEDULE_PRESETS,
@@ -760,6 +809,7 @@ module.exports = {
   getSettings,
   updateSettings,
   sanitizeSettings,
+  redactSettingsForClient,
   factoryResetSettings,
   parseHumanSchedule,
   renderSettingsDashboard,

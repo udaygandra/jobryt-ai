@@ -11,6 +11,12 @@
   <meta property="og:description"
     content="Autonomous multi-board job discovery, scoring, and ATS resume tailoring application.">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#14161A">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="JobRyt AI">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link rel="alternate icon" type="image/svg+xml"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect width='24' height='24' rx='6' fill='%2314161A'/%3E%3Cpath d='M12 7L16 3.5L20 7' stroke='%23D9A441' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M5.5 13.5C5.5 17 8 19.5 11.5 19.5C13.8 19.5 15.2 17.5 16 3.5' stroke='%23D9A441' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 
@@ -819,6 +825,17 @@
           </svg>
         </button>
 
+        <!-- Install PWA App Button (shown automatically when installable) -->
+        <button onclick="triggerPwaInstall()" id="btn-pwa-install" aria-label="Install JobRyt AI App"
+          title="Install JobRyt AI desktop/mobile app"
+          class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] active:scale-[0.98] transition-colors shrink-0 cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-[#D9A441]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+          </svg>
+          <span class="hidden sm:inline">Install App</span>
+        </button>
+
         <!-- Theme Toggle Button -->
         <button onclick="toggleTheme()" id="theme-toggle" aria-label="Toggle between Light and Dark mode"
           title="Toggle theme (Light / Dark)"
@@ -884,8 +901,6 @@
           <div><span>Queue:</span> <span id="metric-pending" class="text-[#D9A441] font-semibold">-</span></div>
           <span class="text-[#3D444D]" aria-hidden="true">·</span>
           <div><span>Applied:</span> <span id="metric-applied" class="text-[#5FA8A0] font-semibold">-</span></div>
-          <span class="text-[#3D444D]" aria-hidden="true">·</span>
-          <div><span>Model:</span> <span id="metric-model" class="text-[#E8E6E1]">gemini-3.8-flash</span></div>
         </div>
       </div>
     </section>
@@ -1053,6 +1068,13 @@
               <button type="button" onclick="setWorktypeFilter('hybrid')" data-worktype="hybrid"
                 class="opp-work-btn px-2 py-1 rounded text-[11px] font-medium text-[#9AA0A6] hover:text-[#E8E6E1] transition-all">Hybrid</button>
             </div>
+
+            <!-- Clean Matches Only Filter (Zero-Token Quality Shield) -->
+            <button type="button" id="opp-clean-only-btn" onclick="toggleCleanMatchesOnly()" data-active="0"
+              class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-[#111317] text-[#9AA0A6] hover:text-[#E8E6E1] border border-[#2B3036] transition-all cursor-pointer"
+              title="Hide low-fit (<62%) and flagged postings">
+              🛡 Clean Matches Only
+            </button>
           </div>
 
           <!-- Filtered Count Badge -->
@@ -1065,55 +1087,41 @@
 
       <!-- Pending Jobs Container -->
       <div id="pending-jobs-list" class="space-y-4">
-        <script>
-          (function() {
-            try {
-              localStorage.removeItem('jobryt_cached_pending_html');
-              var cachedHtml = localStorage.getItem('jobryt_cached_pending_html_v2');
-              if (cachedHtml && cachedHtml.length > 50) {
-                document.write(cachedHtml);
-              } else {
-                document.write(`
-                  <div class="skeleton-card skeleton-shimmer space-y-3.5 p-5 sm:p-6 rounded-xl border border-[#2B3036] bg-[#16191E]">
-                    <div class="flex items-center justify-between">
-                      <div class="flex items-center gap-3.5">
-                        <div class="w-11 h-11 rounded-xl skeleton-box"></div>
-                        <div class="space-y-1.5">
-                          <div class="w-48 sm:w-64 h-4 skeleton-box"></div>
-                          <div class="w-32 h-3 skeleton-box"></div>
-                        </div>
-                      </div>
-                      <div class="w-16 h-6 rounded-full skeleton-box"></div>
-                    </div>
-                    <div class="flex gap-2">
-                      <div class="w-20 h-5 skeleton-box"></div>
-                      <div class="w-24 h-5 skeleton-box"></div>
-                      <div class="w-16 h-5 skeleton-box"></div>
-                    </div>
-                    <div class="w-full h-12 skeleton-box rounded-md"></div>
-                  </div>
-                  <div class="skeleton-card skeleton-shimmer space-y-3.5 p-5 sm:p-6 rounded-xl border border-[#2B3036] bg-[#16191E]">
-                    <div class="flex items-center justify-between">
-                      <div class="flex items-center gap-3.5">
-                        <div class="w-11 h-11 rounded-xl skeleton-box"></div>
-                        <div class="space-y-1.5">
-                          <div class="w-40 sm:w-56 h-4 skeleton-box"></div>
-                          <div class="w-28 h-3 skeleton-box"></div>
-                        </div>
-                      </div>
-                      <div class="w-16 h-6 rounded-full skeleton-box"></div>
-                    </div>
-                    <div class="flex gap-2">
-                      <div class="w-16 h-5 skeleton-box"></div>
-                      <div class="w-20 h-5 skeleton-box"></div>
-                    </div>
-                    <div class="w-full h-12 skeleton-box rounded-md"></div>
-                  </div>
-                `);
-              }
-            } catch (e) {}
-          })();
-        </script>
+        <div class="skeleton-card skeleton-shimmer space-y-3.5 p-5 sm:p-6 rounded-xl border border-[#2B3036] bg-[#16191E]">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3.5">
+              <div class="w-11 h-11 rounded-xl skeleton-box"></div>
+              <div class="space-y-1.5">
+                <div class="w-48 sm:w-64 h-4 skeleton-box"></div>
+                <div class="w-32 h-3 skeleton-box"></div>
+              </div>
+            </div>
+            <div class="w-16 h-6 rounded-full skeleton-box"></div>
+          </div>
+          <div class="flex gap-2">
+            <div class="w-20 h-5 skeleton-box"></div>
+            <div class="w-24 h-5 skeleton-box"></div>
+            <div class="w-16 h-5 skeleton-box"></div>
+          </div>
+          <div class="w-full h-12 skeleton-box rounded-md"></div>
+        </div>
+        <div class="skeleton-card skeleton-shimmer space-y-3.5 p-5 sm:p-6 rounded-xl border border-[#2B3036] bg-[#16191E]">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3.5">
+              <div class="w-11 h-11 rounded-xl skeleton-box"></div>
+              <div class="space-y-1.5">
+                <div class="w-40 sm:w-56 h-4 skeleton-box"></div>
+                <div class="w-28 h-3 skeleton-box"></div>
+              </div>
+            </div>
+            <div class="w-16 h-6 rounded-full skeleton-box"></div>
+          </div>
+          <div class="flex gap-2">
+            <div class="w-16 h-5 skeleton-box"></div>
+            <div class="w-20 h-5 skeleton-box"></div>
+          </div>
+          <div class="w-full h-12 skeleton-box rounded-md"></div>
+        </div>
       </div>
 
 
@@ -1705,10 +1713,6 @@
                     <span id="llm-active-status-badge"
                       class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-amber-500/10 text-amber-400 border border-amber-500/25">
                       ○ Checking Pool...
-                    </span>
-                    <span id="llm-current-model-badge"
-                      class="hidden px-2 py-0.5 rounded-full text-[10px] font-mono font-medium text-[#9AA0A6] bg-[#111317] border border-[#2B3036]">
-                      Active Model: gemini-3.8-flash
                     </span>
                   </div>
                   <p class="text-[12px] text-[#9AA0A6] mt-0.5">
@@ -3218,6 +3222,13 @@
           </svg>
           <span>Cover Letter</span>
         </button>
+        <button type="button" id="pkg-tab-btn-qa" onclick="switchPackageTab('qa')"
+          class="flex-1 py-1.5 px-3 rounded text-xs font-medium flex items-center justify-center gap-1.5 transition-all text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer whitespace-nowrap">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+          </svg>
+          <span>Q&amp;A &amp; STAR</span>
+        </button>
         <!-- Legacy tab button shims for backward compatibility -->
         <button type="button" id="pkg-tab-btn-match" onclick="switchPackageTab('overview')" class="hidden"></button>
         <button type="button" id="pkg-tab-btn-boost" onclick="switchPackageTab('overview')" class="hidden"></button>
@@ -3243,22 +3254,40 @@
               <div class="min-w-0">
                 <span id="pkg-modal-resume-name" class="font-semibold text-[#E8E6E1] truncate block">Resume.docx</span>
                 <span id="pkg-modal-boost-comparison" class="text-[11px] text-[#9AA0A6] block mt-0.5">Tailored for this role</span>
+                <span id="pkg-modal-section-status-line" class="text-[10px] text-[#9AA0A6] font-mono block mt-0.5"></span>
               </div>
             </div>
-            <span id="pkg-modal-boost-delta-pill" class="self-start sm:self-auto px-2.5 py-0.5 rounded text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
-              Ready
-            </span>
+            <div class="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+              <label for="pkg-modal-depth-select" class="sr-only">Tailoring Depth</label>
+              <select id="pkg-modal-depth-select" onchange="changeTailoringDepth(this.value)" title="Tailoring Depth (Light = reorder &amp; keywords only; Standard = up to 4 JD rewrites; Deep = up to 6 JD rewrites)"
+                class="px-2 py-0.5 rounded text-[11px] font-medium bg-[#1C2026] text-[#E8E6E1] border border-[#2B3036] focus:outline-none focus:border-[#D9A441] cursor-pointer">
+                <option value="light">Depth: Light</option>
+                <option value="standard" selected>Depth: Standard</option>
+                <option value="deep">Depth: Deep</option>
+              </select>
+              <button type="button" id="btn-modal-regenerate-ai" onclick="regenerateModalTailoring()" title="Re-run AI tailoring for this job"
+                class="px-2.5 py-0.5 rounded text-[11px] font-semibold bg-[#1C2026] hover:bg-[#252B33] text-[#D9A441] border border-[#2B3036] cursor-pointer transition-colors whitespace-nowrap">
+                ↻ Regenerate
+              </button>
+              <span id="pkg-modal-boost-delta-pill" class="px-2.5 py-0.5 rounded text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
+                Ready
+              </span>
+            </div>
             <select id="pkg-modal-format" class="hidden"><option value="docx" selected></option></select>
             <a id="pkg-modal-resume-preview" href="#" class="hidden"></a>
           </div>
 
-          <!-- Tailoring Degraded Notice (shown only when AI rewrite timed out / failed) -->
-          <div id="pkg-modal-degraded-banner" class="hidden p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-center gap-2">
-            <svg class="w-4 h-4 shrink-0 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86l-7.5 13A1 1 0 003.65 18h16.7a1 1 0 00.86-1.5l-7.5-13a1 1 0 00-1.72 0z" />
-            </svg>
-            <span id="pkg-modal-degraded-text">Tailoring degraded — AI rewrite timed out; showing relevance-ordered original bullets.</span>
+          <!-- Tailoring Degraded / Posting Signal Notice -->
+          <div id="pkg-modal-degraded-banner" class="hidden p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <svg class="w-4 h-4 shrink-0 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86l-7.5 13A1 1 0 003.65 18h16.7a1 1 0 00.86-1.5l-7.5-13a1 1 0 00-1.72 0z" />
+              </svg>
+              <span id="pkg-modal-degraded-text">Tailoring degraded — AI rewrite timed out; showing relevance-ordered original bullets.</span>
+            </div>
+            <button type="button" onclick="regenerateModalTailoring()" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-500/30 cursor-pointer shrink-0 whitespace-nowrap">↻ Retry AI</button>
           </div>
+          <div id="pkg-modal-posting-signals" class="hidden space-y-1.5"></div>
 
           <!-- Skill Match & Gaps Card -->
           <div class="p-4 rounded-lg bg-[#111317] border border-[#2B3036] space-y-3">
@@ -3288,12 +3317,15 @@
           <div class="p-4 rounded-lg bg-[#111317] border border-[#2B3036] space-y-4">
             <!-- 1. Skills Found in Your Experience -->
             <div id="pkg-modal-skills-box" class="space-y-2">
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
                 <div>
                   <div class="text-xs font-bold text-sky-400 uppercase tracking-wider">Skills Found in Your Experience</div>
-                  <p class="text-[11px] text-[#9AA0A6] mt-0.5">Add any of these to your tailored skills list:</p>
+                  <p class="text-[11px] text-[#9AA0A6] mt-0.5">Already proven in your past bullets — safe 1-click add to your Skills section.</p>
                 </div>
-                <span id="pkg-modal-skills-count" class="text-[10px] text-[#9AA0A6] font-mono">0 skills</span>
+                <div class="flex items-center gap-2">
+                  <button type="button" id="pkg-modal-add-all-evidenced" onclick="addAllEvidencedSkills()" class="hidden px-2 py-0.5 rounded text-[10px] font-semibold bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 border border-sky-500/30 cursor-pointer transition-colors whitespace-nowrap">+ Add All</button>
+                  <span id="pkg-modal-skills-count" class="text-[10px] text-[#9AA0A6] font-mono">0 skills</span>
+                </div>
               </div>
               <div id="pkg-modal-skills-list" class="space-y-2 pt-1"></div>
             </div>
@@ -3303,7 +3335,7 @@
               <div class="flex items-center justify-between">
                 <div>
                   <div class="text-xs font-bold text-amber-400 uppercase tracking-wider">Missing Skills to Confirm</div>
-                  <p class="text-[11px] text-[#9AA0A6] mt-0.5">Confirm if you have experience with these skills:</p>
+                  <p class="text-[11px] text-[#9AA0A6] mt-0.5">Not found anywhere on your resume — confirm only if you genuinely have this skill.</p>
                 </div>
                 <span id="pkg-modal-unmatched-count" class="text-[10px] text-[#9AA0A6] font-mono">0 skills</span>
               </div>
@@ -3321,13 +3353,19 @@
           <div class="p-4 rounded-lg bg-[#111317] border border-[#2B3036] space-y-3">
             <div class="flex items-center justify-between flex-wrap gap-2">
               <span class="text-xs font-bold text-[#E8E6E1] uppercase tracking-wider">Resume Updates</span>
-              <span id="pkg-modal-diff-metrics-pill" class="text-[11px] text-[#9AA0A6] font-mono">
-                0 reordered • 0 updated
-              </span>
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" id="pkg-modal-approve-all-reforms" onclick="approveAllReformulations()" class="hidden px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 cursor-pointer transition-colors whitespace-nowrap">✓ Approve All</button>
+                <span id="pkg-modal-diff-metrics-pill" class="text-[11px] text-[#9AA0A6] font-mono">
+                  0 reordered • 0 updated
+                </span>
+              </div>
             </div>
 
             <div id="pkg-modal-diff-summary-box" class="p-3 rounded bg-[#1C2026] border border-[#2B3036] space-y-2 text-xs">
-              <div class="font-bold text-[#E8E6E1]">Summary Update</div>
+              <div class="flex items-center justify-between gap-2">
+                <div class="font-bold text-[#E8E6E1]">Summary Update</div>
+                <button type="button" onclick="toggleEditModalSummary()" class="px-2 py-0.5 rounded text-[10px] font-semibold border border-[#2B3036] bg-[#14161A] text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer transition-colors">✎ Edit Summary</button>
+              </div>
               <div class="space-y-1.5 text-slate-300">
                 <div class="p-2 rounded bg-[#14161A] border border-red-500/20 text-red-200">
                   <span class="text-[10px] uppercase font-bold text-red-400 block mb-0.5">Original:</span>
@@ -3335,13 +3373,53 @@
                 </div>
                 <div class="p-2 rounded bg-[#14161A] border border-emerald-500/20 text-emerald-200">
                   <span class="text-[10px] uppercase font-bold text-emerald-400 block mb-0.5">Updated:</span>
-                  <span id="pkg-modal-diff-summary-after" class="text-slate-300"></span>
+                  <div id="pkg-modal-diff-summary-after" class="text-slate-300"></div>
+                  <div id="pkg-modal-summary-edit-wrap" class="hidden mt-2 space-y-1.5">
+                    <textarea id="pkg-modal-summary-edit-input" rows="3" class="w-full rounded bg-[#111317] border border-[#2B3036] p-2 text-xs text-[#E8E6E1] focus:outline-none focus:border-emerald-500"></textarea>
+                    <div class="flex items-center gap-2">
+                      <button type="button" onclick="saveModalCustomSummary()" class="px-2.5 py-1 rounded text-[10px] font-semibold bg-emerald-600 text-white hover:bg-emerald-500 cursor-pointer">Save Summary</button>
+                      <button type="button" onclick="toggleEditModalSummary()" class="px-2.5 py-1 rounded text-[10px] bg-[#1C2026] text-[#9AA0A6] border border-[#2B3036] cursor-pointer">Cancel</button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
 
             <div id="pkg-modal-diff-roles-container" class="space-y-3 pt-1"></div>
           </div>
+
+          <!-- Hiring Manager Readiness & Interview Defense Card (0 extra tokens) -->
+          <details id="pkg-modal-reviewer-card" class="p-3.5 rounded-lg bg-[#111317] border border-[#2B3036] text-xs group">
+            <summary class="flex items-center justify-between gap-2 cursor-pointer select-none list-none">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-[#E8E6E1] uppercase tracking-wider">Hiring Manager Readiness &amp; Interview Defense</span>
+                <span class="text-[10px] text-[#9AA0A6] group-open:hidden">(Click to inspect)</span>
+              </div>
+              <span id="pkg-modal-reviewer-score-pill" class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                Readiness: 90 / 100
+              </span>
+            </summary>
+            <div class="mt-3 pt-3 border-t border-[#242830] space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div class="p-2 rounded bg-[#16191E] border border-[#242830]">
+                  <div class="text-[10px] uppercase text-[#9AA0A6]">Interview Backtrack</div>
+                  <div id="pkg-modal-check-backtrack" class="text-xs font-bold text-emerald-400 mt-0.5">PASS</div>
+                </div>
+                <div class="p-2 rounded bg-[#16191E] border border-[#242830]">
+                  <div class="text-[10px] uppercase text-[#9AA0A6]">Factual Grounding</div>
+                  <div id="pkg-modal-check-grounding" class="text-xs font-bold text-emerald-400 mt-0.5">PASS</div>
+                </div>
+                <div class="p-2 rounded bg-[#16191E] border border-[#242830]">
+                  <div class="text-[10px] uppercase text-[#9AA0A6]">Voice DNA &amp; Clarity</div>
+                  <div id="pkg-modal-check-voicedna" class="text-xs font-bold text-emerald-400 mt-0.5">PASS</div>
+                </div>
+              </div>
+              <div class="space-y-1">
+                <div class="text-[10px] font-semibold uppercase tracking-wider text-[#D9A441]">Interview Defense Tips</div>
+                <ul id="pkg-modal-reviewer-tips-list" class="list-disc pl-4 space-y-1 text-[11px] text-[#CBD5E1]"></ul>
+              </div>
+            </div>
+          </details>
 
           <!-- Hidden backward-compatibility shims -->
           <div id="pkg-tab-panel-match" class="hidden"></div>
@@ -3362,10 +3440,13 @@
 
         <!-- TAB 3: Tailored Cover Letter Panel -->
         <div id="pkg-tab-panel-letter" class="hidden space-y-2">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between flex-wrap gap-2">
             <label class="text-xs font-semibold text-[#9AA0A6] uppercase tracking-wider">Tailored Cover Letter</label>
             <div class="flex items-center gap-2">
               <span id="pkg-modal-letter-count" class="text-[11px] text-[#9AA0A6] font-mono">0 words</span>
+              <button type="button" onclick="downloadModalCoverDocx()" id="btn-modal-cover-docx" class="px-2 py-1 rounded text-[11px] font-semibold bg-[#1C2026] hover:bg-[#252B33] text-blue-300 border border-[#2B3036] cursor-pointer">Word (.docx)</button>
+              <button type="button" onclick="downloadModalCoverPdf()" id="btn-modal-cover-pdf" class="px-2 py-1 rounded text-[11px] font-semibold bg-[#1C2026] hover:bg-[#252B33] text-rose-300 border border-[#2B3036] cursor-pointer">PDF (.pdf)</button>
+              <button type="button" onclick="toggleEditModalCoverLetter()" class="px-2.5 py-1 rounded text-xs font-medium bg-[#1C2026] hover:bg-[#252B33] text-[#9AA0A6] hover:text-[#E8E6E1] border border-[#2B3036] cursor-pointer">✎ Edit Letter</button>
               <button type="button" onclick="copyModalCoverLetter()" id="btn-modal-copy-letter"
                 class="px-2.5 py-1 rounded text-xs font-medium bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] flex items-center gap-1 cursor-pointer">
                 <svg class="w-3 h-3 text-[#D9A441]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -3378,6 +3459,32 @@
           <div id="pkg-modal-letter"
             class="p-4 rounded-lg bg-[#111317] border border-[#2B3036] text-xs text-[#CBD5E1] leading-relaxed whitespace-pre-wrap font-sans select-text max-h-[55vh] overflow-y-auto">
           </div>
+          <div id="pkg-modal-letter-edit-wrap" class="hidden space-y-2">
+            <textarea id="pkg-modal-letter-edit-input" rows="12" class="w-full rounded-lg bg-[#111317] border border-[#2B3036] p-3 text-xs text-[#E8E6E1] leading-relaxed focus:outline-none focus:border-emerald-500"></textarea>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="saveModalCustomCoverLetter()" class="px-3 py-1.5 rounded text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-500 cursor-pointer">Save Letter</button>
+              <button type="button" onclick="toggleEditModalCoverLetter()" class="px-3 py-1.5 rounded text-xs bg-[#1C2026] text-[#9AA0A6] border border-[#2B3036] cursor-pointer">Cancel</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: Human-in-the-Loop Application Q&A & STAR Story Drafts Panel -->
+        <div id="pkg-tab-panel-qa" class="hidden space-y-3">
+          <div class="p-3 rounded-lg bg-[#111317] border border-[#2B3036] text-xs text-[#9AA0A6] flex items-center justify-between gap-2 flex-wrap">
+            <span>Grounded in your verified profile &amp; experience — review, edit, and copy into employer application forms (never auto-submitted).</span>
+          </div>
+          <div class="p-3 rounded-lg bg-[#111317] border border-[#2B3036] space-y-2">
+            <label for="pkg-modal-custom-qa-input" class="text-[11px] font-semibold text-[#D9A441] uppercase tracking-wider block">Paste Custom Employer Portal Question</label>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input type="text" id="pkg-modal-custom-qa-input" placeholder="e.g. Describe your experience leading cross-functional compliance audits..."
+                class="flex-1 rounded bg-[#16191E] border border-[#2B3036] px-2.5 py-1.5 text-xs text-[#E8E6E1] focus:outline-none focus:border-[#D9A441]" />
+              <button type="button" id="btn-modal-draft-qa" onclick="draftCustomModalQuestion()"
+                class="px-3 py-1.5 rounded text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] cursor-pointer whitespace-nowrap">
+                Draft Grounded Answer
+              </button>
+            </div>
+          </div>
+          <div id="pkg-modal-qa-list" class="space-y-3"></div>
         </div>
       </div>
 

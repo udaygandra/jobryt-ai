@@ -17,11 +17,22 @@ router.get('/search', (req, res) => {
 
     const profile = getMasterProfile();
     const candidateRole = (profile.target_titles && profile.target_titles[0]) || 'Specialist';
+    const { detectCountryFromLocation, GLOBAL_MARKETS } = require('../../scripts/core/geo-helper');
+    const rawCountry = (
+      req.query.country ||
+      profile.country_code ||
+      detectCountryFromLocation(city || profile.contact?.location || (profile.locations && profile.locations[0]) || '') ||
+      ''
+    ).toString().trim();
+    const marketObj = (GLOBAL_MARKETS || []).find(m => m.code.toUpperCase() === rawCountry.toUpperCase());
+    const countryName = marketObj ? marketObj.name : rawCountry;
 
-    // Generate Google X-Ray Search queries for LinkedIn
-    const locQuery = city ? `("${city}" OR Canada OR USA)` : '(Canada OR USA)';
-    const xRayQuery1 = `site:linkedin.com/in/ ("recruiter" OR "talent acquisition" OR "technical recruiter" OR "hiring manager") "${company}" ${locQuery}`;
-    const xRayQuery2 = `site:linkedin.com/in/ ("engineering manager" OR "director" OR "head of") "${company}" ${locQuery}`;
+    // Generate universal global Google X-Ray Search queries for LinkedIn
+    const locQuery = city
+      ? (countryName ? `("${city}" OR "${countryName}")` : `"${city}"`)
+      : (countryName ? `"${countryName}"` : '');
+    const xRayQuery1 = `site:linkedin.com/in/ ("recruiter" OR "talent acquisition" OR "technical recruiter" OR "hiring manager") "${company}" ${locQuery}`.trim();
+    const xRayQuery2 = `site:linkedin.com/in/ ("hiring manager" OR "director" OR "head of" OR "department lead") "${company}" ${locQuery}`.trim();
 
     const googleSearchUrl1 = `https://www.google.com/search?q=${encodeURIComponent(xRayQuery1)}`;
     const googleSearchUrl2 = `https://www.google.com/search?q=${encodeURIComponent(xRayQuery2)}`;
