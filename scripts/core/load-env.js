@@ -108,6 +108,12 @@ function parseEnvFile(filePath, override = false) {
 function sanitizeEnvFile(filePath) {
   if (!filePath || !fs.existsSync(filePath)) return;
   try {
+    const { isTestExecutionContext } = require('./common-utils');
+    if (isTestExecutionContext() && !process.env.ENV_FILE && process.env.JOBRYT_ALLOW_REAL_DATA_IN_TEST !== '1') {
+      return; // Never rewrite real .env on disk during test execution
+    }
+  } catch (_) {}
+  try {
     const raw = fs.readFileSync(filePath, 'utf8');
     const lines = raw.split(/\r?\n/);
     let changed = false;

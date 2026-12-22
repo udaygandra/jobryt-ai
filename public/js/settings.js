@@ -211,11 +211,12 @@ async function validateAndSaveApiKey() {
   }
 
   try {
-    const res = await fetch('/api/settings/validate-key', {
+    const fetcher = typeof window.apiFetch === 'function' ? window.apiFetch : fetch;
+    const res = await fetcher('/api/settings/validate-key', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ board: boardId, credentials })
-    });
+    }, { timeoutMs: 25000, retries: 0 });
     const data = await res.json();
 
     if (data.success) {
@@ -589,9 +590,9 @@ function onCountryScopeChange() {
 
   if (countryStatus && meta) {
     if (scope === 'AUTO' && window.detectedProfileCountry) {
-      countryStatus.innerHTML = `<span class="text-emerald-400 font-semibold">✓ 🤖 Auto (${meta.flag} ${meta.name})</span>`;
+      countryStatus.innerHTML = `<span class="text-emerald-400 font-semibold">✓ 🤖 Auto (${escapeHtml(meta.flag)} ${escapeHtml(meta.name)})</span>`;
     } else {
-      countryStatus.innerHTML = `<span class="text-emerald-400 font-semibold">✓ ${meta.flag} ${meta.name}</span>`;
+      countryStatus.innerHTML = `<span class="text-emerald-400 font-semibold">✓ ${escapeHtml(meta.flag)} ${escapeHtml(meta.name)}</span>`;
     }
   }
   if (citiesBadge && meta) {
@@ -886,7 +887,7 @@ function renderRoleTags() {
     if (roleCount >= MAX_ROLES) {
       roleInput.placeholder = 'Maximum 10 roles reached';
     } else {
-      roleInput.placeholder = 'e.g. Data Analyst, Python Developer...';
+      roleInput.placeholder = 'e.g. Registered Nurse, Financial Analyst, Project Manager, Software Engineer...';
     }
   }
 
@@ -1151,11 +1152,16 @@ function hydrateFromCachedSettings() {
 }
 window.hydrateFromCachedSettings = hydrateFromCachedSettings;
 
-async function loadSettings() {
+async function loadSettings(preloadedSettings = null) {
   window._isLoadingSettings = true;
   try {
-    const res = await fetch('/api/settings');
-    currentSettings = await res.json();
+    if (preloadedSettings && typeof preloadedSettings === 'object') {
+      currentSettings = preloadedSettings;
+    } else {
+      const res = await fetch('/api/settings');
+      currentSettings = await res.json();
+    }
+    window.currentSettings = currentSettings;
     try {
       localStorage.setItem('jobryt_cached_settings', JSON.stringify(currentSettings));
     } catch (_) {}
@@ -1173,13 +1179,20 @@ async function loadSettings() {
     const cfgWorktype = document.getElementById('cfg-worktype');
     if (cfgWorktype) cfgWorktype.value = currentSettings.work_type || 'Open to All';
 
-    try {
-      const envRes = await fetch('/api/env');
-      const envData = await envRes.json();
-      if (envData.success && envData.env) {
-        window.currentEnv = envData.env;
-      }
-    } catch (_) {}
+    if (!preloadedSettings) {
+      try {
+        const envRes = await fetch('/api/env');
+        const envData = await envRes.json();
+        if (envData.success && envData.env) {
+          window.currentEnv = envData.env;
+        }
+      } catch (_) {}
+    } else if (typeof activeTab !== 'undefined' && activeTab === 'config') {
+      // Non-blocking background sync of masked env map only when Settings is active
+      fetch('/api/env').then(r => r.json()).then(envData => {
+        if (envData && envData.success && envData.env) window.currentEnv = envData.env;
+      }).catch(() => {});
+    }
 
     setupTagInputListeners();
 
@@ -1200,6 +1213,8 @@ async function loadSettings() {
     } else {
       window.targetLocationsList = [];
     }
+    window.targetCompaniesList = Array.isArray(currentSettings.target_companies) ? [...currentSettings.target_companies] : [];
+    if (typeof renderTargetCompaniesWatchlist === 'function') renderTargetCompaniesWatchlist();
 
     // 3. Fallback to profile ONLY on initial cold start if settings lists are completely empty
     let detectedProfileCountry = null;
@@ -1317,10 +1332,10 @@ async function runManualScanWithOverrides() {
       await loadStatus();
       switchTab('feed');
     } else if (logs) {
-      logs.innerHTML += `<div class="text-rose-400">> Error: ${data.error}</div>`;
+      logs.innerHTML += `<div class="text-rose-400">> Error: ${escapeHtml(data.error)}</div>`;
     }
   } catch (e) {
-    if (logs) logs.innerHTML += `<div class="text-rose-400">> Network error: ${e.message}</div>`;
+    if (logs) logs.innerHTML += `<div class="text-rose-400">> Network error: ${escapeHtml(e.message)}</div>`;
   }
 }
 
@@ -1552,59 +1567,7 @@ window.triggerSettingsAutoSave = triggerSettingsAutoSave;
 window.executeSettingsAutoSave = executeSettingsAutoSave;
 window.updateSettingsSaveIndicator = updateSettingsSaveIndicator;
 
-async function searchRecruiters() {
-  const company = document.getElementById('rec-company')?.value.trim();
-  const city = document.getElementById('rec-city')?.value.trim();
-  if (!company) {
-    showToast('Please enter a company name.', 'error');
-    return;
-  }
-
-  const resDiv = document.getElementById('rec-results');
-  if (!resDiv) return;
-  resDiv.classList.remove('hidden');
-  resDiv.innerHTML = `<p class="text-xs text-slate-400 font-mono">Searching recruiter intelligence for ${company}...</p>`;
-
-  try {
-    const res = await fetch(`/api/recruiters/search?company=${encodeURIComponent(company)}&city=${encodeURIComponent(city || '')}`);
-    const data = await res.json();
-    if (data.success) {
-      resDiv.innerHTML = `
-        <div class="app-card p-6 space-y-4">
-          <h3 class="text-sm font-bold text-[#E8E6E1] tracking-tight flex items-center gap-2">
-            <span>Direct Search Links for ${escapeHtml(company)}</span>
-          </h3>
-          
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <a href="${data.xRaySearchUrl}" target="_blank" rel="noopener noreferrer" class="p-3.5 rounded-md bg-[#111317] border border-[#2B3036] hover:border-[#3D444D] flex items-center justify-between text-xs text-[#E8E6E1] transition-all active:scale-[0.98]">
-              <div class="flex items-center gap-2">
-                <span class="text-[#D9A441] font-bold">1-Tap Google X-Ray</span>
-                <span>Hiring Team & Recruiters</span>
-              </div>
-              <svg class="w-4 h-4 text-[#9AA0A6] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-            </a>
-            <a href="${data.linkedInSearchUrl}" target="_blank" rel="noopener noreferrer" class="p-3.5 rounded-md bg-[#111317] border border-[#2B3036] hover:border-[#3D444D] flex items-center justify-between text-xs text-[#E8E6E1] transition-all active:scale-[0.98]">
-              <div class="flex items-center gap-2">
-                <span class="text-[#5FA8A0] font-bold">LinkedIn People</span>
-                <span>Internal Talent Acquisition</span>
-              </div>
-              <svg class="w-4 h-4 text-[#9AA0A6] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-            </a>
-          </div>
-
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wider text-[#9AA0A6] mb-1.5">Tailored LinkedIn Connection Note (≤300 chars):</p>
-            <div class="p-3.5 rounded-md bg-[#111317] border border-[#2B3036] text-xs text-[#E8E6E1] font-mono select-all leading-relaxed">
-              ${escapeHtml(data.draftLinkedInNote)}
-            </div>
-          </div>
-        </div>
-      `;
-    }
-  } catch (e) {
-    resDiv.innerHTML = `<p class="text-xs text-rose-400 font-mono">Search error: ${e.message}</p>`;
-  }
-}
+// Recruiter search & outreach UI is owned exclusively by public/js/recruiters.js
 
 async function loadTelegramStatus() {
   try {
@@ -1957,7 +1920,7 @@ function updateSettingsTabBadges() {
     if (connected) {
       llmStatusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25';
       const provider = (window.currentSettings?.llm_provider || window.currentStatus?.llm?.provider || 'AI').toUpperCase();
-      llmStatusBadge.innerHTML = `● ${provider} Connected`;
+      llmStatusBadge.textContent = `● ${provider} Connected`;
     } else {
       llmStatusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-amber-500/10 text-amber-400 border border-amber-500/25';
       llmStatusBadge.innerHTML = `○ Not Connected`;
@@ -1996,11 +1959,15 @@ function updateSettingsTabBadges() {
   const wizardBtn = document.getElementById('btn-setup-wizard');
   const freshStartBanner = document.getElementById('fresh-start-banner');
 
-  // Toggle global setup banner across all pages/tabs with dynamic itemization
+  // Toggle global setup banner across all pages/tabs with single authoritative readiness stepper
   if (globalBanner) {
-    globalBanner.classList.toggle('hidden', !incomplete);
-    if (missingText && incomplete) {
-      missingText.textContent = `Finish setup to start getting matches. Missing: ${missingItems.join(', ')}.`;
+    if (window.currentStatus && window.currentStatus.readiness && typeof window.renderAppJourneyStepper === 'function') {
+      window.renderAppJourneyStepper(window.currentStatus.readiness);
+    } else {
+      globalBanner.classList.toggle('hidden', !incomplete);
+      if (missingText && incomplete) {
+        missingText.textContent = `Finish setup to start getting matches. Missing: ${missingItems.join(', ')}.`;
+      }
     }
   }
 
@@ -2545,6 +2512,15 @@ async function executeSettingsReset(action) {
         window.targetRolesList = [];
         window.targetLocationsList = [];
         try { localStorage.removeItem('jobryt_cached_pending_jobs'); } catch (_) {}
+        if (action === 'fresh_start') {
+          window._llmKeyConnected = false;
+          window.currentEnv = {};
+          try {
+            localStorage.removeItem('jobryt_llm_api_key');
+            localStorage.removeItem('jobryt_cached_status');
+            localStorage.removeItem('jobryt_cached_applied_jobs');
+          } catch (_) {}
+        }
         if (typeof renderRoleTags === 'function') renderRoleTags();
         if (typeof renderLocationTags === 'function') renderLocationTags();
         if (typeof loadProfileData === 'function') await loadProfileData();
@@ -2612,7 +2588,7 @@ function toggleLlmKeyVisibility() {
 }
 window.toggleLlmKeyVisibility = toggleLlmKeyVisibility;
 
-async function loadGeminiKeyPool() {
+async function loadGeminiKeyPool(preloadedAiKeys = null) {
   const tbody = document.getElementById('gemini-keys-table-body');
   const countEl = document.getElementById('gemini-pool-count');
   const capEl = document.getElementById('gemini-pool-capacity-badge');
@@ -2621,8 +2597,14 @@ async function loadGeminiKeyPool() {
   const topModelEl = document.getElementById('gemini-top-model-label');
 
   try {
-    const res = await fetch('/api/settings/ai-keys');
-    const data = await safeParseApiResponse(res);
+    let data;
+    if (preloadedAiKeys && typeof preloadedAiKeys === 'object' && Array.isArray(preloadedAiKeys.keys)) {
+      data = preloadedAiKeys;
+      window._aiKeysBootHydrated = true;
+    } else {
+      const res = await fetch('/api/settings/ai-keys');
+      data = await safeParseApiResponse(res);
+    }
 
     if (!data.success || !Array.isArray(data.keys)) {
       if (tbody) {
@@ -2632,13 +2614,11 @@ async function loadGeminiKeyPool() {
     }
 
     const keys = data.keys;
-    const activeKeys = keys.filter(k => k.is_active);
+    const activeKeys = keys.filter(k => k.is_active && !k.needs_reentry);
 
     if (countEl) countEl.innerText = String(keys.length);
     if (capEl) {
-      const flagshipCap = activeKeys.length * 5;
-      const liteCap = activeKeys.length * 15;
-      capEl.innerText = `${flagshipCap} RPM Flagship • ${liteCap} RPM Lite Capacity`;
+      capEl.innerText = `${activeKeys.length} Active Key${activeKeys.length === 1 ? '' : 's'}`;
     }
 
     if (currentModelBadge) {
@@ -2648,7 +2628,7 @@ async function loadGeminiKeyPool() {
     if (statusBadge) {
       if (activeKeys.length > 0) {
         statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25';
-        statusBadge.innerHTML = `● ${activeKeys.length} Account${activeKeys.length > 1 ? 's' : ''} Connected`;
+        statusBadge.textContent = `● ${activeKeys.length} Account${activeKeys.length > 1 ? 's' : ''} Connected`;
         window._llmKeyConnected = true;
       } else {
         statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-amber-500/10 text-amber-400 border border-amber-500/25';
@@ -2675,7 +2655,9 @@ async function loadGeminiKeyPool() {
 
     tbody.innerHTML = keys.map(k => {
       let statusHtml = '';
-      if (!k.is_active) {
+      if (k.needs_reentry) {
+        statusHtml = `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-rose-500/15 text-rose-400 border border-rose-500/30" title="Click Edit to re-enter your API key">⚠ RE-ENTER KEY</span>`;
+      } else if (!k.is_active) {
         statusHtml = `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-[#222] text-[#777] border border-[#333]">PAUSED</span>`;
       } else if (k.is_cooling) {
         statusHtml = `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-amber-500/15 text-amber-400 border border-amber-500/30">COOLDOWN (${k.cooldown_seconds}s)</span>`;
@@ -2683,14 +2665,17 @@ async function loadGeminiKeyPool() {
         statusHtml = `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">● ACTIVE</span>`;
       }
 
-      const emailDisplay = k.email ? `<span class="font-medium text-[#E8E6E1]">${escapeHtml(k.email)}</span>` : `<span class="text-[#9AA0A6]">Account</span>`;
-      const labelSub = k.label && k.label !== k.email ? `<div class="text-[10px] text-[#9AA0A6]">${escapeHtml(k.label)}</div>` : '';
+      const primaryLabel = k.label || k.email || 'Gemini Key';
+      const emailDisplay = `<span class="font-medium text-[#E8E6E1]">${escapeHtml(primaryLabel)}</span>`;
+      const verifiedMeta = typeof k.models_count === 'number' && k.models_count > 0
+        ? `<div class="text-[10px] text-emerald-400/90 font-mono">✓ Verified · ${k.models_count} models</div>`
+        : (k.email && k.label && k.label !== k.email ? `<div class="text-[10px] text-[#9AA0A6]">${escapeHtml(k.email)}</div>` : '');
 
       return `
         <tr class="hover:bg-[#14161A]/50 transition-colors">
           <td class="py-2.5 px-3">
             ${emailDisplay}
-            ${labelSub}
+            ${verifiedMeta}
           </td>
           <td class="py-2.5 px-3 font-mono text-[#D9A441] text-xs">
             ${escapeHtml(k.masked)}
@@ -2716,6 +2701,12 @@ async function loadGeminiKeyPool() {
       `;
     }).join('');
 
+    if (typeof window.loadWizardGeminiKeyPool === 'function') {
+      const wizModal = document.getElementById('onboarding-wizard-modal');
+      if (wizModal && !wizModal.classList.contains('hidden')) {
+        window.loadWizardGeminiKeyPool();
+      }
+    }
   } catch (err) {
     console.warn('[Settings] Error loading Gemini key pool:', err.message);
   }
@@ -2758,7 +2749,7 @@ async function verifyAndSaveLlmKey() {
     if (data.success) {
       if (feedback) {
         feedback.className = 'text-xs p-2.5 rounded-md border font-medium bg-emerald-500/10 border-emerald-500/30 text-emerald-400 block';
-        feedback.innerHTML = `✅ ${data.message} Connected key: <code class="font-mono text-emerald-300">${data.maskedKey}</code>`;
+        feedback.innerHTML = `✅ ${escapeHtml(data.message)} Connected key: <code class="font-mono text-emerald-300">${escapeHtml(data.maskedKey)}</code>`;
       }
       showToast(`🎉 Gemini key added to pool successfully!`);
       if (keyInput) keyInput.value = '';
@@ -2902,7 +2893,9 @@ window.saveEditedGeminiKey = saveEditedGeminiKey;
 // Auto-hydrate key pool on load
 if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', () => {
-    loadGeminiKeyPool();
+    if (!window._aiKeysBootHydrated) {
+      loadGeminiKeyPool();
+    }
   });
   // Also hook if settings sub-tab is clicked
   const aiTabBtn = document.getElementById('tab-btn-llm');
@@ -2912,5 +2905,122 @@ if (typeof document !== 'undefined') {
     });
   }
 }
+
+function renderTargetCompaniesWatchlist() {
+  const listEl = document.getElementById('target-companies-list');
+  const countEl = document.getElementById('target-companies-count');
+  const items = Array.isArray(window.targetCompaniesList) ? window.targetCompaniesList : [];
+  if (countEl) countEl.textContent = `${items.length} / 25`;
+  if (!listEl) return;
+  if (items.length === 0) {
+    listEl.innerHTML = `<span class="text-[11px] text-[#9AA0A6]">No target companies added yet. Your scan searches enabled job boards automatically.</span>`;
+    return;
+  }
+  const esc = typeof escapeHtml === 'function' ? escapeHtml : (s) => String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  listEl.innerHTML = items.map((c) => `
+    <div class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#111317] border border-[#2B3036] text-xs">
+      <span class="font-semibold text-[#E8E6E1]">${esc(c.company || 'Company')}</span>
+      <span class="px-1.5 py-0.5 rounded text-[10px] font-mono uppercase bg-[#242830] text-[#D9A441]">${esc(c.ats || 'ats')}</span>
+      <button type="button" data-remove-tc="${esc(c.id || '')}" onclick="removeTargetCompanyWatchlist(this.getAttribute('data-remove-tc'))"
+        class="text-[#9AA0A6] hover:text-rose-400 cursor-pointer ml-0.5" title="Remove company" aria-label="Remove company">✕</button>
+    </div>
+  `).join('');
+}
+window.renderTargetCompaniesWatchlist = renderTargetCompaniesWatchlist;
+
+async function persistTargetCompaniesWatchlist(nextList) {
+  const fetcher = typeof window.apiFetch === 'function' ? window.apiFetch : fetch;
+  const res = await fetcher('/api/settings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ target_companies: nextList })
+  }, { timeoutMs: 15000, retries: 0 });
+  const data = await res.json();
+  if (data.success) {
+    window.targetCompaniesList = Array.isArray(data.target_companies) ? data.target_companies : nextList;
+    if (window.currentSettings) window.currentSettings.target_companies = window.targetCompaniesList;
+    renderTargetCompaniesWatchlist();
+    return true;
+  }
+  return false;
+}
+
+async function addTargetCompanyWatchlist() {
+  const input = document.getElementById('target-company-url-input');
+  const btn = document.getElementById('btn-add-target-company');
+  const helperEl = document.getElementById('target-company-helper');
+  const query = input ? input.value.trim() : '';
+  if (!query || query.length < 2) {
+    if (typeof showToast === 'function') showToast('Enter at least 2 characters for a company name or paste a valid https:// URL.', 'error');
+    return;
+  }
+  if (query.length > 500 || /^(?:javascript|data|file|vbscript):/i.test(query)) {
+    if (typeof showToast === 'function') showToast('Please enter a valid company name or https:// careers URL.', 'error');
+    return;
+  }
+  const current = Array.isArray(window.targetCompaniesList) ? window.targetCompaniesList : [];
+  if (current.length >= 25) {
+    if (typeof showToast === 'function') showToast('Maximum 25 target companies reached.', 'error');
+    return;
+  }
+  const orig = btn ? btn.textContent : '+ Add Company';
+  if (btn) { btn.disabled = true; btn.textContent = 'Verifying...'; }
+  if (helperEl) { helperEl.classList.add('hidden'); helperEl.innerHTML = ''; }
+  try {
+    const fetcher = typeof window.apiFetch === 'function' ? window.apiFetch : fetch;
+    const dRes = await fetcher('/api/settings/target-companies/detect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query })
+    }, { timeoutMs: 15000, retries: 0 });
+    const d = await dRes.json();
+    if (!d.success) {
+      if (helperEl && d.findCareersSearchUrl) {
+        const esc = typeof escapeHtml === 'function' ? escapeHtml : (s) => String(s || '');
+        helperEl.innerHTML = `
+          <span>${esc(d.error || 'Not auto-detected.')}</span>
+          <a href="${esc(d.findCareersSearchUrl)}" target="_blank" rel="noopener noreferrer"
+            class="ml-1.5 text-[#D9A441] hover:underline font-semibold">Find ${esc(d.company || query)} Careers URL ↗</a>
+        `;
+        helperEl.classList.remove('hidden');
+      } else if (typeof showToast === 'function') {
+        showToast(d.error || 'Could not verify careers portal.', 'error');
+      }
+      return;
+    }
+    if (d.alreadyFollowed) {
+      if (input) input.value = '';
+      if (typeof showToast === 'function') showToast(`${d.company} is already in your Target Companies list.`, 'info');
+      return;
+    }
+    const nextList = [...current, {
+      id: `tc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      company: d.company,
+      url: d.url,
+      ats: d.ats,
+      added_at: new Date().toISOString()
+    }];
+    const ok = await persistTargetCompaniesWatchlist(nextList);
+    if (ok) {
+      if (input) input.value = '';
+      const countNote = d.openRolesCount ? ` · ${d.openRolesCount} open roles` : '';
+      if (typeof showToast === 'function') showToast(`Verified & added ${d.company} (${d.ats}${countNote})!`, 'success');
+    }
+  } catch (err) {
+    if (typeof showToast === 'function') showToast(err.message || 'Could not add company.', 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = orig; }
+  }
+}
+window.addTargetCompanyWatchlist = addTargetCompanyWatchlist;
+
+async function removeTargetCompanyWatchlist(id) {
+  if (!id) return;
+  const current = Array.isArray(window.targetCompaniesList) ? window.targetCompaniesList : [];
+  const nextList = current.filter(c => String(c.id) !== String(id));
+  const ok = await persistTargetCompaniesWatchlist(nextList);
+  if (ok && typeof showToast === 'function') showToast('Removed company from Target Companies Watchlist.');
+}
+window.removeTargetCompanyWatchlist = removeTargetCompanyWatchlist;
 
 

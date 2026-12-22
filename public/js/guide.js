@@ -28,81 +28,53 @@ async function refreshWorkflowGuide() {
     const cronDesc = schedRes.description || 'Daily at 9:00 AM';
     const cronEnabled = schedRes.enabled !== false;
 
-    // Update Step 1 Status
+    // Update Step 1 Status (Resume)
     const step1Badge = document.getElementById('guide-step1-status');
     const step1Desc = document.getElementById('guide-step1-desc');
     if (step1Badge) {
       if (hasResume) {
         step1Badge.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
-        step1Badge.innerHTML = '✓ Resume Imported';
-        if (step1Desc) step1Desc.innerText = `Active candidate: ${candidate.name} (${candidate.skills_count} skills, ${candidate.experience_count} roles).`;
+        step1Badge.textContent = '✓ Ready';
+        if (step1Desc) step1Desc.textContent = `Profile loaded for ${candidate.name} (${candidate.skills_count} skills).`;
       } else {
         step1Badge.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20';
-        step1Badge.innerHTML = '⚠ Needs Resume';
-        if (step1Desc) step1Desc.innerText = 'Upload your PDF or paste resume text to automatically populate your baseline.';
+        step1Badge.textContent = 'Needs Resume';
+        if (step1Desc) step1Desc.textContent = 'Upload your resume once so your profile and skills stay accurate.';
       }
     }
 
-    // Update Step 2 Status
-    const step2Badge = document.getElementById('guide-step2-status');
-    const step2Desc = document.getElementById('guide-step2-desc');
-    if (step2Badge) {
-      if (hasResume && candidate.skills_count > 0) {
-        step2Badge.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
-        step2Badge.innerHTML = '✓ Profile Active';
-        if (step2Desc) step2Desc.innerText = `Profile ready with ${candidate.skills_count} verified skills and career timeline.`;
-      } else {
-        step2Badge.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-slate-500/10 text-slate-400 border border-slate-500/20';
-        step2Badge.innerHTML = 'Pending Profile';
-        if (step2Desc) step2Desc.innerText = 'Ensure your roles, bullet points, and skills are accurate.';
-      }
-    }
-
-    // Update Step 3 Status
+    // Update Step 2 Status (Preferences & AI Key)
     const step3Badge = document.getElementById('guide-step3-status');
     const step3Desc = document.getElementById('guide-step3-desc');
     if (step3Badge) {
       if (targetTitles.length > 0) {
         step3Badge.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
-        step3Badge.innerHTML = '✓ Rules Configured';
-        if (step3Desc) step3Desc.innerText = `Targeting "${targetTitles.slice(0, 2).join(', ')}" in "${locations.slice(0, 2).join(', ')}" (${minScore}+ score).`;
+        step3Badge.textContent = '✓ Configured';
+        if (step3Desc) step3Desc.textContent = `Searching for ${targetTitles.slice(0, 2).join(', ')} in ${locations.slice(0, 2).join(', ') || 'selected areas'}.`;
       } else {
         step3Badge.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20';
-        step3Badge.innerHTML = '⚠ Needs Preferences';
+        step3Badge.textContent = 'Needs Setup';
       }
     }
 
-    // Update Step 4 Status
-    const step4Badge = document.getElementById('guide-step4-status');
-    const step4Desc = document.getElementById('guide-step4-desc');
-    if (step4Badge) {
-      if (cronEnabled) {
-        step4Badge.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
-        step4Badge.innerHTML = '✓ Cron Active';
-        if (step4Desc) step4Desc.innerText = `Automated scan runs ${cronDesc} (${cronSchedule}) across 6+ multi-board aggregators.`;
-      } else {
-        step4Badge.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20';
-        step4Badge.innerHTML = 'Cron Paused';
-        if (step4Desc) step4Desc.innerText = 'Scheduler is paused. You can trigger scans manually or re-enable the cron.';
-      }
-    }
-
-    // Update Step 5 Status
+    // Update Step 3 Status (Matches)
     const step5Badge = document.getElementById('guide-step5-status');
     const step5Desc = document.getElementById('guide-step5-desc');
     if (step5Badge) {
       step5Badge.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-purple-500/10 text-purple-400 border border-purple-500/20';
-      step5Badge.innerHTML = `${counts.pending} In Discovery Queue`;
-      if (step5Desc) step5Desc.innerText = `${counts.pending} pre-scored opportunities waiting for review, 1-click ATS tailoring, and approval.`;
+      step5Badge.textContent = `${counts.pending} Matches`;
+      if (step5Desc) step5Desc.textContent = counts.pending > 0
+        ? `${counts.pending} matched jobs ready to review and tailor in one click.`
+        : 'Run a scan to get matched roles and generate a tailored resume in one click.';
     }
 
-    // Update Step 6 Status
+    // Update Step 4 Status (Applications)
     const step6Badge = document.getElementById('guide-step6-status');
     const step6Desc = document.getElementById('guide-step6-desc');
     if (step6Badge) {
       step6Badge.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20';
-      step6Badge.innerHTML = `${counts.applied} Tracked Applications`;
-      if (step6Desc) step6Desc.innerText = `Full LinkedIn-style stage manager tracking: Tailored ➔ Applied ➔ Interviewing ➔ Offer.`;
+      step6Badge.textContent = `${counts.applied} Tracked`;
+      if (step6Desc) step6Desc.textContent = 'Manage application stages, interviews, and tailored PDFs in one place.';
     }
 
   } catch (err) {
@@ -118,34 +90,34 @@ let wizardCurrentStep = 1;
 let wizardRolesList = [];
 let wizardLocationsList = [];
 let wizardSchedulePreset = 'DAILY';
-let wizardCountryCode = 'CA';
+let wizardCountryCode = '';
 let isWizardParsingResume = false;
 
 function openWelcomeWizard() {
   wizardCurrentStep = 1;
 
-  // Initialize roles from global state or defaults
+  // Initialize roles strictly from saved settings/profile (zero hardcoded profession defaults)
   if (Array.isArray(window.targetRolesList) && window.targetRolesList.length) {
     wizardRolesList = [...window.targetRolesList];
   } else if (typeof currentProfile !== 'undefined' && currentProfile && (currentProfile.role || currentProfile.target_titles)) {
     wizardRolesList = Array.isArray(currentProfile.target_titles) && currentProfile.target_titles.length
       ? [...currentProfile.target_titles]
-      : (currentProfile.role ? [currentProfile.role] : ['Full Stack Developer']);
+      : (currentProfile.role ? [currentProfile.role] : []);
   } else {
-    wizardRolesList = ['Full Stack Developer'];
+    wizardRolesList = [];
   }
 
-  // Initialize locations from global state or defaults
+  // Initialize locations strictly from saved settings/profile (zero hardcoded city defaults)
   if (Array.isArray(window.targetLocationsList) && window.targetLocationsList.length) {
     wizardLocationsList = [...window.targetLocationsList];
   } else if (typeof currentProfile !== 'undefined' && currentProfile && currentProfile.locations && currentProfile.locations.length) {
     wizardLocationsList = [...currentProfile.locations];
   } else {
-    wizardLocationsList = ['Toronto, Ontario', 'Remote'];
+    wizardLocationsList = [];
   }
 
-  // Detect candidate country from settings or master profile
-  let detectedCountry = 'CA';
+  // Detect candidate country dynamically from settings or master profile (zero hardcoded country fallback)
+  let detectedCountry = '';
   if (typeof currentSettings !== 'undefined' && currentSettings && currentSettings.country_scope && currentSettings.country_scope !== 'AUTO') {
     detectedCountry = currentSettings.country_scope;
   } else if (typeof currentProfile !== 'undefined' && currentProfile) {
@@ -256,6 +228,11 @@ function goToWizardStep(stepNum) {
       if (i === stepNum) el.classList.remove('hidden');
       else el.classList.add('hidden');
     }
+  }
+
+  // Hydrate live AI Pool whenever Step 1 is displayed
+  if (stepNum === 1 && typeof loadWizardGeminiKeyPool === 'function') {
+    loadWizardGeminiKeyPool();
   }
 
   // Prev button
@@ -552,72 +529,136 @@ function toggleWizardLlmKeyVisibility() {
   input.type = input.type === 'password' ? 'text' : 'password';
 }
 
-async function verifyWizardAiKey() {
-  const provider = document.getElementById('wizard-llm-provider')?.value || 'gemini';
-  const input = document.getElementById('wizard-llm-key-input');
-  const apiKey = (input?.value || '').trim();
-  const feedback = document.getElementById('wizard-ai-feedback');
+async function loadWizardGeminiKeyPool() {
+  const tbody = document.getElementById('wizard-gemini-keys-tbody');
+  const countEl = document.getElementById('wizard-pool-count');
+  const capEl = document.getElementById('wizard-pool-capacity-badge');
   const statusBadge = document.getElementById('wizard-ai-status-badge');
+
+  try {
+    const res = await fetch('/api/settings/ai-keys');
+    const data = await res.json();
+    if (!data || !data.success) return;
+
+    const keys = Array.isArray(data.keys) ? data.keys : [];
+    const activeKeys = keys.filter(k => k.is_active && !k.needs_reentry);
+    const estRpm = activeKeys.length * 15;
+
+    if (countEl) countEl.textContent = String(keys.length);
+    if (capEl) capEl.textContent = `${estRpm} RPM Capacity`;
+
+    if (statusBadge) {
+      if (activeKeys.length > 0) {
+        statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25';
+        statusBadge.textContent = `● ${activeKeys.length} Connected`;
+        window._llmKeyConnected = true;
+      } else {
+        statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-amber-500/10 text-amber-400 border border-amber-500/25';
+        statusBadge.textContent = '○ Not Connected';
+        window._llmKeyConnected = false;
+      }
+    }
+
+    if (!tbody) return;
+    if (keys.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="4" class="py-3.5 text-center text-[#9AA0A6] text-xs">No keys in pool yet. Add a Gmail &amp; API key above with <strong>+</strong>.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = keys.map(k => {
+      const safeId = escapeHtml(String(k.id || ''));
+      const accountName = escapeHtml(k.email || k.label || 'Google Account');
+      const maskedKey = escapeHtml(k.masked || '');
+      let statusHtml = '';
+      if (k.needs_reentry) {
+        statusHtml = '<span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-rose-500/15 text-rose-400 border border-rose-500/30">⚠ RE-ENTER KEY</span>';
+      } else if (!k.is_active) {
+        statusHtml = '<span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#222] text-[#777] border border-[#333]">PAUSED</span>';
+      } else if (k.is_cooling) {
+        statusHtml = `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-amber-500/15 text-amber-400 border border-amber-500/30">COOLDOWN (${Number(k.cooldown_seconds) || 0}s)</span>`;
+      } else {
+        statusHtml = '<span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">● ACTIVE</span>';
+      }
+
+      return `
+        <tr class="hover:bg-[#14161A]/50 transition-colors">
+          <td class="py-2 px-3 font-medium text-[#E8E6E1] truncate max-w-[140px]" title="${accountName}">${accountName}</td>
+          <td class="py-2 px-3 font-mono text-[#D9A441] text-[11px]">${maskedKey}</td>
+          <td class="py-2 px-3">${statusHtml}</td>
+          <td class="py-2 px-3 text-right space-x-1 whitespace-nowrap">
+            <button type="button" onclick="toggleGeminiKey('${safeId}', ${!k.is_active})"
+              class="px-1.5 py-0.5 text-[10px] rounded border border-[#2B3036] hover:bg-[#1C2024] text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer">
+              ${k.is_active ? 'Pause' : 'Enable'}
+            </button>
+            <button type="button" onclick="deleteGeminiKey('${safeId}')"
+              class="px-1.5 py-0.5 text-[10px] rounded border border-rose-500/30 text-rose-400 hover:bg-rose-500/10 cursor-pointer">
+              Remove
+            </button>
+          </td>
+        </tr>`;
+    }).join('');
+  } catch (err) {
+    console.warn('[Wizard] Error loading AI pool:', err.message);
+  }
+}
+window.loadWizardGeminiKeyPool = loadWizardGeminiKeyPool;
+
+async function verifyWizardAiKey() {
+  const emailInput = document.getElementById('wizard-llm-email-input');
+  const keyInput = document.getElementById('wizard-llm-key-input');
+  const email = (emailInput?.value || '').trim();
+  const apiKey = (keyInput?.value || '').trim();
+  const feedback = document.getElementById('wizard-ai-feedback');
   const btn = document.getElementById('wizard-btn-verify-key');
   const btnText = document.getElementById('wizard-btn-verify-text');
 
   if (!apiKey) {
     if (feedback) {
-      feedback.className = 'text-xs p-2.5 rounded-lg border font-medium bg-rose-500/10 border-rose-500/30 text-rose-400 block';
-      feedback.innerText = '⚠️ Please enter an API key to test & connect.';
+      feedback.className = 'text-xs p-2 rounded-md border font-medium bg-rose-500/10 border-rose-500/30 text-rose-400 block';
+      feedback.textContent = '⚠️ Paste a Gemini API key (AIzaSy...) first.';
     }
     return;
   }
 
   if (btn) btn.disabled = true;
-  if (btnText) btnText.innerText = 'Verifying with live API...';
+  if (btnText) btnText.textContent = '...';
   if (feedback) feedback.className = 'hidden';
 
   try {
-    const res = await fetch('/api/settings/llm-key', {
+    const res = await fetch('/api/settings/ai-keys', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ provider, apiKey })
+      body: JSON.stringify({ apiKey, email, label: email || 'Google Account' })
     });
     const data = await res.json();
 
     if (data.success) {
       window._llmKeyConnected = true;
-      try {
-        localStorage.removeItem('jobryt_llm_api_key');
-        localStorage.setItem('jobryt_llm_provider', provider);
-      } catch (_) {}
+      if (emailInput) emailInput.value = '';
+      if (keyInput) keyInput.value = '';
       if (feedback) {
-        feedback.className = 'text-xs p-2.5 rounded-lg border font-medium bg-emerald-500/10 border-emerald-500/30 text-emerald-400 block';
-        feedback.innerHTML = `✅ ${escapeHtml(data.message)} <span class="font-mono text-emerald-300">(${escapeHtml(data.maskedKey)})</span>`;
+        feedback.className = 'text-xs p-2 rounded-md border font-medium bg-emerald-500/10 border-emerald-500/30 text-emerald-400 block';
+        feedback.innerHTML = `✅ Added to AI Pool <span class="font-mono text-emerald-300">(${escapeHtml(data.maskedKey || '')})</span>`;
       }
-      if (statusBadge) {
-        statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25';
-        statusBadge.innerHTML = `● ${escapeHtml(provider.toUpperCase())} Connected`;
-      }
-      if (typeof updateSettingsTabBadges === 'function') {
-        updateSettingsTabBadges();
-      }
-      if (typeof showToast === 'function') {
-        showToast(`🎉 ${provider.toUpperCase()} connected successfully!`);
-      }
+      await loadWizardGeminiKeyPool();
+      if (typeof window.loadGeminiKeyPool === 'function') await window.loadGeminiKeyPool();
+      if (typeof updateSettingsTabBadges === 'function') updateSettingsTabBadges();
+      if (typeof showToast === 'function') showToast('🎉 Gemini key added to AI pool!');
     } else {
       if (feedback) {
-        feedback.className = 'text-xs p-2.5 rounded-lg border font-medium bg-rose-500/10 border-rose-500/30 text-rose-400 block';
-        feedback.innerText = `❌ ${data.error || 'API validation failed. Check your key.'}`;
+        feedback.className = 'text-xs p-2 rounded-md border font-medium bg-rose-500/10 border-rose-500/30 text-rose-400 block';
+        feedback.textContent = `❌ ${data.error || 'API validation failed. Check your key.'}`;
       }
-      if (typeof showToast === 'function') {
-        showToast('API key validation failed', 'error');
-      }
+      if (typeof showToast === 'function') showToast('API key validation failed', 'error');
     }
   } catch (err) {
     if (feedback) {
-      feedback.className = 'text-xs p-2.5 rounded-lg border font-medium bg-rose-500/10 border-rose-500/30 text-rose-400 block';
-      feedback.innerText = `❌ Network error: ${err.message}`;
+      feedback.className = 'text-xs p-2 rounded-md border font-medium bg-rose-500/10 border-rose-500/30 text-rose-400 block';
+      feedback.textContent = `❌ Network error: ${err.message}`;
     }
   } finally {
     if (btn) btn.disabled = false;
-    if (btnText) btnText.innerText = 'Test & Connect Key';
+    if (btnText) btnText.textContent = 'Add';
   }
 }
 

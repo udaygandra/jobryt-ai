@@ -1,0 +1,1055 @@
+{
+  "generatedAt": "2026-12-14T17:51:32.434Z",
+  "realDataIntegrityVerified": true,
+  "results": [
+    {
+      "file": "01_US_Raleigh_ICU_Registered_Nurse_Hannah_Miller.docx",
+      "family": "Healthcare / ICU Nursing",
+      "country": "US",
+      "city": "Raleigh, NC, United States",
+      "parsed": {
+        "name": "Hannah Miller",
+        "currentRole": "Critical Care Registered Nurse (Medical-Surgical / Trauma ICU)",
+        "targetRoles": [
+          "Hannah Miller, BSN, RN, CCRN",
+          "Progressive Care Unit (PCU) Registered Nurse"
+        ],
+        "skillsCount": 10,
+        "experienceCount": 4,
+        "certificationsCount": 5
+      },
+      "scan": {
+        "retrievedRaw": 5,
+        "scoredTarget": 5,
+        "stoppedEarlyAt": 5,
+        "jobs": [
+          {
+            "title": "Infection Prevention Control Officer RN",
+            "company": "Southern HealthCare Management",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 4,
+            "supportedCount": 0,
+            "missingCount": 10,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [
+              "REGISTERED NURSE",
+              "NURSING",
+              "RN",
+              "NC"
+            ],
+            "sampleMissing": [
+              "asn",
+              "cdc - ipco certification",
+              "ipco certification",
+              "infection prevention",
+              "communicable diseases"
+            ]
+          },
+          {
+            "title": "Registered Nurse, ICU",
+            "company": "Lifepoint Health®",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 25,
+            "preferredCount": 2,
+            "matchedCount": 0,
+            "supportedCount": 5,
+            "missingCount": 20,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "Central Carolina Hospital",
+              "ICU",
+              "compassion",
+              "stepdown",
+              "telemetry levels of care",
+              "stabilization"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "Central Carolina Hospital",
+              "compassion",
+              "stepdown",
+              "telemetry levels of care",
+              "stabilization"
+            ]
+          },
+          {
+            "title": "RN New Graduate Nurse - Cardiovascular Intensive Care (CICU)",
+            "company": "UNC Health",
+            "source": "LinkedIn Jobs",
+            "score": 78,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 5,
+            "preferredCount": 0,
+            "matchedCount": 0,
+            "supportedCount": 1,
+            "missingCount": 4,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "Current NC RN license",
+              "Current NC RN",
+              "Healthcare Providers",
+              "BLS",
+              "000 teammates"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "Current NC RN license",
+              "Current NC RN",
+              "Healthcare Providers",
+              "000 teammates"
+            ]
+          },
+          {
+            "title": "RN New Graduate Nurse- 5 West-  Acute Care Neuroscience",
+            "company": "UNC Health",
+            "source": "LinkedIn Jobs",
+            "score": 78,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 3,
+            "preferredCount": 0,
+            "matchedCount": 0,
+            "supportedCount": 2,
+            "missingCount": 1,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "North Carolina",
+              "BLS",
+              "Healthcare Provider"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "Healthcare Provider"
+            ]
+          },
+          {
+            "title": "Operations Research Analyst (Data Scientist)",
+            "company": "Personnel Readiness Management Agency",
+            "source": "USAJOBS",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 25,
+            "preferredCount": 0,
+            "matchedCount": 0,
+            "supportedCount": 1,
+            "missingCount": 20,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "regression",
+              "statistical modeling",
+              "data ingestion",
+              "preparation",
+              "GitLab",
+              "Tableau"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "regression",
+              "statistical modeling",
+              "data ingestion",
+              "preparation",
+              "GitLab"
+            ]
+          }
+        ]
+      },
+      "tailoring": {
+        "jobTitle": "RN New Graduate Nurse - Cardiovascular Intensive Care (CICU)",
+        "company": "UNC Health",
+        "targetRoleRendered": "RN New Graduate Nurse - Cardiovascular Intensive Care (CICU)",
+        "summaryMode": "llm",
+        "coverMode": "llm",
+        "summaryWords": 64,
+        "summaryPreview": "Hannah Miller, BSN, RN, CCRN is an experienced critical care registered nurse with over six years of practice, leveraging BLS and interdisciplinary collaboration in high-acuity hospital settings. She delivers expert 1:1 ",
+        "coverMentionsCompany": true,
+        "coverPreview": "Hannah Miller Dear Hiring Manager, I am writing to apply for the RN position in the Cardiovascular Intensive Care Unit (4HV) at UNC Rex Healthcare. As a BSN-prepared RN and CCRN with experience in Level I Trauma and Medi",
+        "truthCheckPassed": true,
+        "truthViolations": [],
+        "roleDivergenceWarning": null,
+        "artifactsValid": true
+      },
+      "issues": [
+        "parseResume LLM error (Cannot read properties of undefined (reading 'keys')) — fell back to local-resume-extractor"
+      ]
+    },
+    {
+      "file": "02_UK_Manchester_Corporate_Finance_Associate_Oliver_Bennett.docx",
+      "family": "Finance & Banking",
+      "country": "UK",
+      "city": "Manchester, United Kingdom",
+      "parsed": {
+        "name": "Oliver Bennett",
+        "currentRole": "Corporate Finance Associate",
+        "targetRoles": [
+          "Corporate Finance Associate",
+          "Audit & Assurance Associate"
+        ],
+        "skillsCount": 14,
+        "experienceCount": 3,
+        "certificationsCount": 2
+      },
+      "scan": {
+        "retrievedRaw": 5,
+        "scoredTarget": 5,
+        "stoppedEarlyAt": 5,
+        "jobs": [
+          {
+            "title": "Senior Associate, Corporate Strategy",
+            "company": "WHOOP",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 15,
+            "preferredCount": 0,
+            "matchedCount": 0,
+            "supportedCount": 1,
+            "missingCount": 14,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "honesty",
+              "Bachelor’s degree in Finance",
+              "private equity",
+              "management consulting",
+              "strategic finance",
+              "Exceptional financial modeling"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "honesty",
+              "Bachelor’s degree in Finance",
+              "management consulting",
+              "strategic finance",
+              "Exceptional financial modeling"
+            ]
+          },
+          {
+            "title": "Corporate Development Associate",
+            "company": "Selby Jennings",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 3,
+            "preferredCount": 0,
+            "matchedCount": 0,
+            "supportedCount": 1,
+            "missingCount": 2,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "Investment Banking",
+              "data rooms",
+              "transaction execution"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "Investment Banking",
+              "transaction execution"
+            ]
+          },
+          {
+            "title": "Corporate Development Associate",
+            "company": "VulcanForms Inc.",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 10,
+            "preferredCount": 9,
+            "matchedCount": 0,
+            "supportedCount": 4,
+            "missingCount": 15,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "investment banking",
+              "private equity",
+              "private credit",
+              "audit existing models",
+              "equity financing",
+              "M&A"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "investment banking",
+              "private credit",
+              "audit existing models",
+              "equity financing",
+              "materials-production"
+            ]
+          },
+          {
+            "title": "PEPI: Associate, CFO Services (OPEN TO ALL US LOCATIONS)",
+            "company": "Alvarez & Marsal",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 3,
+            "supportedCount": 0,
+            "missingCount": 6,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [
+              "EXCEL",
+              "EBITDA",
+              "FINANCIAL STATEMENTS"
+            ],
+            "sampleMissing": [
+              "possess financial modeling",
+              "treasury",
+              "cash management",
+              "powerpoint",
+              "accounting"
+            ]
+          },
+          {
+            "title": "PEPI: Associate – Working Capital Transformation (OPEN TO ALL US LOCATIONS)",
+            "company": "Alvarez & Marsal",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 4,
+            "supportedCount": 0,
+            "missingCount": 10,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [
+              "EXCEL",
+              "ALTERYX",
+              "POWER BI",
+              "PRESENTATION"
+            ],
+            "sampleMissing": [
+              "ai",
+              "bachelor's degree",
+              "accounting",
+              "tableau",
+              "chatgpt"
+            ]
+          }
+        ]
+      },
+      "tailoring": {
+        "jobTitle": "Senior Associate, Corporate Strategy",
+        "company": "WHOOP",
+        "targetRoleRendered": "Corporate Finance Associate",
+        "summaryMode": "deterministic",
+        "coverMode": "deterministic",
+        "summaryWords": 54,
+        "summaryPreview": "Corporate Finance Associate with 5+ years of experience in private equity, 3-Statement Modelling, DCF, LBO across M&A lead advisory, transaction services (FDD), and statutory audit in the North West mid-market. Compile s",
+        "coverMentionsCompany": true,
+        "coverPreview": "Dear Hiring Manager, I am writing to apply for the Senior Associate, Corporate Strategy position at WHOOP. As a Corporate Finance Associate with 5+ years of verified experience across private equity, I welcome the opport",
+        "truthCheckPassed": true,
+        "truthViolations": [],
+        "roleDivergenceWarning": "Target role \"Senior Associate, Corporate Strategy\" appears to be outside your primary profession (Corporate Finance Associate). Tailoring highlights transferable experience only.",
+        "artifactsValid": true
+      },
+      "issues": [
+        "parseResume LLM error (Cannot read properties of undefined (reading 'keys')) — fell back to local-resume-extractor"
+      ]
+    },
+    {
+      "file": "06_FR_Lyon_Pharma_QA_Specialist_Camille_Laurent.docx",
+      "family": "Pharma QA / Biotech",
+      "country": "FR",
+      "city": "Lyon, France",
+      "parsed": {
+        "name": "Camille Laurent",
+        "currentRole": "Senior Quality Assurance Operations Specialist (Sterile Fill-Finish)",
+        "targetRoles": [
+          "Quality Assurance Associate",
+          "Industrial Pharmacy QA Resident (Intern)"
+        ],
+        "skillsCount": 14,
+        "experienceCount": 3,
+        "certificationsCount": 3
+      },
+      "scan": {
+        "retrievedRaw": 5,
+        "scoredTarget": 5,
+        "stoppedEarlyAt": 5,
+        "jobs": [
+          {
+            "title": "Ingénieur Vérification & Validation (F/H)",
+            "company": "Kickmaker",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 1,
+            "supportedCount": 0,
+            "missingCount": 4,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [
+              "ISO"
+            ],
+            "sampleMissing": [
+              "artificial intelligence",
+              "er",
+              "iec et fda",
+              "optimiser la fabrication"
+            ]
+          },
+          {
+            "title": "Assistant qualité et SAV- Espagnol et Anglais Courant",
+            "company": "Newell Brands",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 0,
+            "supportedCount": 0,
+            "missingCount": 0,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [],
+            "sampleMissing": []
+          },
+          {
+            "title": "Ingénieur Qualité Nucléaire (H/F)",
+            "company": "PRIME ENGINEERING France",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 1,
+            "supportedCount": 0,
+            "missingCount": 10,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [
+              "ISHIKAWA"
+            ],
+            "sampleMissing": [
+              "bac+5",
+              "amdec",
+              "5 why",
+              "pareto",
+              "audits et actions correctives"
+            ]
+          },
+          {
+            "title": "Testeur Fonctionnel Comptabilité H/F",
+            "company": "FOKUS",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 0,
+            "supportedCount": 0,
+            "missingCount": 0,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [],
+            "sampleMissing": []
+          },
+          {
+            "title": "QA / Testeur Automaticien F/H",
+            "company": "ELCIA Group",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 0,
+            "supportedCount": 0,
+            "missingCount": 1,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "istqb"
+            ]
+          }
+        ]
+      },
+      "tailoring": {
+        "jobTitle": "Ingénieur Vérification & Validation (F/H)",
+        "company": "Kickmaker",
+        "targetRoleRendered": "Quality Assurance Associate",
+        "summaryMode": "deterministic",
+        "coverMode": "deterministic",
+        "summaryWords": 44,
+        "summaryPreview": "Quality Assurance Associate with 5+ years of experience in ISO, EU GMP, ICH Q8/Q9/Q10, ALCOA+ Data Integrity. Assisted QA engineers with ISO 13485 and EU IVDR technical file updates for automated clinical microbiology di",
+        "coverMentionsCompany": true,
+        "coverPreview": "Dear Hiring Manager, I am writing to apply for the Ingénieur Vérification & Validation (F/H) position at Kickmaker. As a Quality Assurance Associate with 5+ years of verified experience across ISO, I welcome the opportun",
+        "truthCheckPassed": true,
+        "truthViolations": [],
+        "roleDivergenceWarning": "Target role \"Ingénieur Vérification & Validation (F/H)\" appears to be outside your primary profession (Senior Quality Assurance Operations Specialist (Sterile Fill-Finish)). Tailoring highlights transferable experience only.",
+        "artifactsValid": true
+      },
+      "issues": [
+        "parseResume LLM error (Cannot read properties of undefined (reading 'keys')) — fell back to local-resume-extractor"
+      ]
+    },
+    {
+      "file": "08_NL_Rotterdam_Maritime_Supply_Chain_Daan_van_Dijk.docx",
+      "family": "Maritime Supply Chain",
+      "country": "NL",
+      "city": "Rotterdam, Netherlands",
+      "parsed": {
+        "name": "Daan van Dijk",
+        "currentRole": "Senior Maritime Logistics Coordinator",
+        "targetRoles": [
+          "Maritime Supply Chain & Intermodal Logistics Coordinator",
+          "Senior Maritime Logistics Coordinator"
+        ],
+        "skillsCount": 19,
+        "experienceCount": 4,
+        "certificationsCount": 3
+      },
+      "scan": {
+        "retrievedRaw": 5,
+        "scoredTarget": 5,
+        "stoppedEarlyAt": 5,
+        "jobs": [
+          {
+            "title": "Supply Chain Coordinator",
+            "company": "Idexcel",
+            "source": "LinkedIn Jobs",
+            "score": 77,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 2,
+            "supportedCount": 0,
+            "missingCount": 10,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [
+              "MICROSOFT EXCEL",
+              "SAP"
+            ],
+            "sampleMissing": [
+              "erp",
+              "bachelor's degree in logistics",
+              "supply chain management",
+              "ftl",
+              "ltl"
+            ]
+          },
+          {
+            "title": "Sr. Ocean Operations Coordinator (EM7230)",
+            "company": "Samsung SDS America",
+            "source": "LinkedIn Jobs",
+            "score": 77,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 2,
+            "supportedCount": 0,
+            "missingCount": 10,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [
+              "PORT",
+              "CUSTOMS BROKERS"
+            ],
+            "sampleMissing": [
+              "bachelor's degree in logistics",
+              "supply chain management",
+              "freight forwarding operations",
+              "shipment tracking",
+              "terminal coordination"
+            ]
+          },
+          {
+            "title": "Air Logistics Import Operational Care Specialist",
+            "company": "Kuehne+Nagel",
+            "source": "LinkedIn Jobs",
+            "score": 78,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 11,
+            "preferredCount": 1,
+            "matchedCount": 0,
+            "supportedCount": 1,
+            "missingCount": 11,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "Operational Care Centers",
+              "exception",
+              "deviation handling",
+              "gateways",
+              "commercial invoices",
+              "arrival notices"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "Operational Care Centers",
+              "exception",
+              "deviation handling",
+              "gateways",
+              "arrival notices"
+            ]
+          },
+          {
+            "title": "Ocean Import Specialist II",
+            "company": "Noatum",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 25,
+            "preferredCount": 0,
+            "matchedCount": 2,
+            "supportedCount": 5,
+            "missingCount": 20,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "customs",
+              "domestic trucking",
+              "applicable state",
+              "internat",
+              "regulations",
+              "logistics software"
+            ],
+            "sampleMatched": [
+              "customs",
+              "CargoWise"
+            ],
+            "sampleMissing": [
+              "domestic trucking",
+              "applicable state",
+              "internat",
+              "regulations",
+              "logistics software"
+            ]
+          },
+          {
+            "title": "Logistics Coordinator",
+            "company": "Liberty Paper",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 11,
+            "preferredCount": 0,
+            "matchedCount": 0,
+            "supportedCount": 2,
+            "missingCount": 9,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "transportation",
+              "distribution",
+              "Direct work with carriers",
+              "company outings",
+              "holiday events",
+              "TMS"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "distribution",
+              "Direct work with carriers",
+              "company outings",
+              "holiday events",
+              "internal teams updated"
+            ]
+          }
+        ]
+      },
+      "tailoring": {
+        "jobTitle": "Air Logistics Import Operational Care Specialist",
+        "company": "Kuehne+Nagel",
+        "targetRoleRendered": "Air Logistics Import Operational Care Specialist",
+        "summaryMode": "llm",
+        "coverMode": "llm",
+        "summaryWords": 46,
+        "summaryPreview": "Maritime Supply Chain and Intermodal Logistics Coordinator with five years of experience managing high-volume international freight and customs clearance processes. I leverage my expertise in complex import documentation",
+        "coverMentionsCompany": true,
+        "coverPreview": "Dear Hiring Manager, I am writing to express my interest in the Air Logistics Import Operational Care Specialist position at Kuehne+Nagel. With over five years of experience in maritime supply chain and intermodal logist",
+        "truthCheckPassed": true,
+        "truthViolations": [],
+        "roleDivergenceWarning": null,
+        "artifactsValid": true
+      },
+      "issues": [
+        "parseResume LLM error (Cannot read properties of undefined (reading 'keys')) — fell back to local-resume-extractor"
+      ]
+    },
+    {
+      "file": "16_AT_Graz_Hotel_Operations_Manager_Sophie_Gruber.docx",
+      "family": "Hospitality / Hotel Ops",
+      "country": "AT",
+      "city": "Graz, Austria",
+      "parsed": {
+        "name": "Sophie Gruber",
+        "currentRole": "Hotel Operations Manager",
+        "targetRoles": [
+          "Hotel Operations Manager",
+          "Front Office & Guest Relations Manager"
+        ],
+        "skillsCount": 16,
+        "experienceCount": 4,
+        "certificationsCount": 3
+      },
+      "scan": {
+        "retrievedRaw": 5,
+        "scoredTarget": 5,
+        "stoppedEarlyAt": 5,
+        "jobs": [
+          {
+            "title": "Supervisor (all genders)",
+            "company": "DoN group",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 3,
+            "preferredCount": 0,
+            "matchedCount": 0,
+            "supportedCount": 0,
+            "missingCount": 3,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "Pizza",
+              "Pasta",
+              "Kassa"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "Pizza",
+              "Pasta",
+              "Kassa"
+            ]
+          },
+          {
+            "title": "General Manager (m / w / d)",
+            "company": "Keen",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 8,
+            "preferredCount": 0,
+            "matchedCount": 0,
+            "supportedCount": 0,
+            "missingCount": 8,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "beispielsweise als Hoteldirektor:in",
+              "Director of Operations",
+              "Qualifikationen WAS SIE",
+              "Informationen IHRE ARBEITSWELTUnsere",
+              "VorteilLeidenschaft",
+              "NiveauAusgepr"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "beispielsweise als Hoteldirektor:in",
+              "Director of Operations",
+              "Qualifikationen WAS SIE",
+              "Informationen IHRE ARBEITSWELTUnsere",
+              "VorteilLeidenschaft"
+            ]
+          },
+          {
+            "title": "Assistant Hotel Manager (w/m/d)",
+            "company": "MEININGER Hotels",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 0,
+            "supportedCount": 0,
+            "missingCount": 0,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [],
+            "sampleMissing": []
+          },
+          {
+            "title": "Guest Experience Manager on Duty FO / F&B (m/f/d)",
+            "company": "Hilton",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 10,
+            "preferredCount": 0,
+            "matchedCount": 0,
+            "supportedCount": 1,
+            "missingCount": 9,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "Define What It",
+              "Here",
+              "warmth of Hospitality",
+              "Inspiring others through Leadership",
+              "accountability",
+              "bell services"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "Define What It",
+              "Here",
+              "warmth of Hospitality",
+              "accountability",
+              "bell services"
+            ]
+          },
+          {
+            "title": "Housekeeping Manager (m/w/d)",
+            "company": "The Luxury Collection",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 0,
+            "supportedCount": 0,
+            "missingCount": 0,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [],
+            "sampleMissing": []
+          }
+        ]
+      },
+      "tailoring": {
+        "jobTitle": "Supervisor (all genders)",
+        "company": "DoN group",
+        "targetRoleRendered": "Hotel Operations Manager — all genders",
+        "summaryMode": "llm",
+        "coverMode": "llm",
+        "summaryWords": 48,
+        "summaryPreview": "Hotel Operations Manager with over five years of experience leading diverse teams and managing daily service workflows across front-of-house and F&B operations. I maintain high quality and hygiene standards through hands",
+        "coverMentionsCompany": true,
+        "coverPreview": "Dear Hiring Team at DoN group, I am writing to express my interest in the Supervisor position. With over five years of experience managing hotel operations, including F&B oversight for a 60-room boutique property, I brin",
+        "truthCheckPassed": true,
+        "truthViolations": [],
+        "roleDivergenceWarning": "Target role \"Supervisor (all genders)\" appears to be outside your primary profession (Hotel Operations Manager). Tailoring highlights transferable experience only.",
+        "artifactsValid": true
+      },
+      "issues": [
+        "parseResume LLM error (Cannot read properties of undefined (reading 'keys')) — fell back to local-resume-extractor"
+      ]
+    },
+    {
+      "file": "07_IN_Pune_FullStack_Software_Engineer_Rohan_Kulkarni.docx",
+      "family": "Software Engineering",
+      "country": "IN",
+      "city": "Pune, India",
+      "parsed": {
+        "name": "Rohan Kulkarni",
+        "currentRole": "Software Engineer (Full-Stack)",
+        "targetRoles": [
+          "Software Engineer (Full-Stack)",
+          "Data Engineer"
+        ],
+        "skillsCount": 33,
+        "experienceCount": 3,
+        "certificationsCount": 3
+      },
+      "scan": {
+        "retrievedRaw": 5,
+        "scoredTarget": 5,
+        "stoppedEarlyAt": 5,
+        "jobs": [
+          {
+            "title": "Sr Full Stack Developer – (C#,Azure,Angular/React)",
+            "company": "Siemens Healthineers",
+            "source": "LinkedIn Jobs",
+            "score": 78,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 20,
+            "preferredCount": 0,
+            "matchedCount": 1,
+            "supportedCount": 0,
+            "missingCount": 19,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "APIs",
+              "Enterprise Platform Integration",
+              "Integration Contracts",
+              "platform capabilities come online",
+              "Domain Model Alignment",
+              "observability"
+            ],
+            "sampleMatched": [
+              "APIs"
+            ],
+            "sampleMissing": [
+              "Enterprise Platform Integration",
+              "Integration Contracts",
+              "platform capabilities come online",
+              "Domain Model Alignment",
+              "observability"
+            ]
+          },
+          {
+            "title": "Senior Software Engineer Full Stack Developer",
+            "company": "Barclays",
+            "source": "LinkedIn Jobs",
+            "score": 78,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 19,
+            "preferredCount": 0,
+            "matchedCount": 5,
+            "supportedCount": 3,
+            "missingCount": 11,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "GitLab Duo",
+              "GitHub Copilot",
+              "AI-assisted developer tools",
+              "Git",
+              "SonarQube",
+              "Wiz"
+            ],
+            "sampleMatched": [
+              "Git",
+              "SonarQube",
+              "RESTful APIs",
+              "PostgreSQL",
+              "MongoDB"
+            ],
+            "sampleMissing": [
+              "GitLab Duo",
+              "GitHub Copilot",
+              "AI-assisted developer tools",
+              "Wiz",
+              "financial services"
+            ]
+          },
+          {
+            "title": "Java Full Stack Developer with Angular",
+            "company": "Lorven Technologies Inc.",
+            "source": "LinkedIn Jobs",
+            "score": 78,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 0,
+            "supportedCount": 0,
+            "missingCount": 0,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [],
+            "sampleMissing": []
+          },
+          {
+            "title": "Java - Fullstack Developer",
+            "company": "Talentgigs",
+            "source": "LinkedIn Jobs",
+            "score": 78,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 21,
+            "preferredCount": 2,
+            "matchedCount": 6,
+            "supportedCount": 1,
+            "missingCount": 16,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "Algorithms",
+              "Object-Oriented Design",
+              "Data Structure",
+              "Java 17",
+              "Front-End UI Technologies",
+              "Hibernate"
+            ],
+            "sampleMatched": [
+              "Java 17",
+              "Hibernate",
+              "Spring Boot",
+              "CSS",
+              "JavaScript"
+            ],
+            "sampleMissing": [
+              "Algorithms",
+              "Object-Oriented Design",
+              "Data Structure",
+              "Front-End UI Technologies",
+              "Angular 11"
+            ]
+          },
+          {
+            "title": "Jr. Software / Platform Engineer II",
+            "company": "MetLife",
+            "source": "LinkedIn Jobs",
+            "score": 78,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 5,
+            "preferredCount": 2,
+            "matchedCount": 2,
+            "supportedCount": 0,
+            "missingCount": 5,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "Javascript CI/CD",
+              "React JS",
+              "Node JS",
+              "TypeScript",
+              "Azure DevOps"
+            ],
+            "sampleMatched": [
+              "Node JS",
+              "TypeScript"
+            ],
+            "sampleMissing": [
+              "Javascript CI/CD",
+              "React JS",
+              "Azure DevOps",
+              "Tech",
+              "BCA"
+            ]
+          }
+        ]
+      },
+      "tailoring": {
+        "jobTitle": "Sr Full Stack Developer – (C#,Azure,Angular/React)",
+        "company": "Siemens Healthineers",
+        "targetRoleRendered": "Sr Full Stack Developer – (React)",
+        "summaryMode": "llm",
+        "coverMode": "deterministic",
+        "summaryWords": 51,
+        "summaryPreview": "Senior Full Stack Developer with over five years of experience building scalable web applications using C#, Azure, React, and TypeScript. I have successfully engineered high-traffic payment portals and complex insurance ",
+        "coverMentionsCompany": true,
+        "coverPreview": "Dear Hiring Manager, I am writing to apply for the Sr Full Stack Developer, (C#,Azure,Angular/React) position at Siemens Healthineers. As a Software Engineer with 5+ years of verified experience across React, HTML5, Java",
+        "truthCheckPassed": true,
+        "truthViolations": [],
+        "roleDivergenceWarning": null,
+        "artifactsValid": true
+      },
+      "issues": [
+        "parseResume LLM error (Cannot read properties of undefined (reading 'keys')) — fell back to local-resume-extractor"
+      ]
+    }
+  ]
+}

@@ -7,8 +7,14 @@ const express = require('express');
 const router = express.Router();
 const path = require('path');
 const fs = require('fs');
-const { getDataDir, readJsonFile } = require('../../scripts/core/common-utils');
-const { atomizeExperienceBullets } = require('../../scripts/engine/resume-to-profile');
+const { getDataDir, readJsonFile, invalidateJsonFileCache } = require('../../scripts/core/common-utils');
+let _atomizeExperienceBullets = null;
+function getAtomizeExperienceBullets() {
+  if (!_atomizeExperienceBullets) {
+    _atomizeExperienceBullets = require('../../scripts/engine/resume-to-profile').atomizeExperienceBullets;
+  }
+  return _atomizeExperienceBullets;
+}
 const { resolveLocaleConfig, detectMissingProfileInputs } = require('../../scripts/core/locale-config');
 
 const dataDir = getDataDir();
@@ -48,7 +54,7 @@ function getMasterProfile() {
   if (profileData && Array.isArray(profileData.experience)) {
     profileData.experience.forEach(exp => {
       if (exp && exp.bullets) {
-        exp.bullets = atomizeExperienceBullets(exp.bullets);
+        exp.bullets = getAtomizeExperienceBullets()(exp.bullets);
       }
     });
   }
@@ -98,6 +104,7 @@ router.post('/', (req, res) => {
     }
 
     fs.writeFileSync(profilePath, JSON.stringify(profileData, null, 2), 'utf8');
+    invalidateJsonFileCache(profilePath);
     res.json({ success: true, message: 'Master profile updated successfully', profile: profileData });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -129,6 +136,7 @@ function getConfirmedAdditionsStore() {
 
 function saveConfirmedAdditionsStore(data) {
   fs.writeFileSync(confirmedAdditionsPath, JSON.stringify(data, null, 2), 'utf8');
+  invalidateJsonFileCache(confirmedAdditionsPath);
 }
 
 // GET /api/profile/confirmed-additions
@@ -148,8 +156,10 @@ router.post('/confirmed-additions', (req, res) => {
     const { type, skill, metric, denial, item } = req.body || {};
     const now = new Date().toISOString();
 
-    if (type === 'skill' || skill || item?.name) {
-      const targetSkill = typeof skill === 'string' ? { name: skill } : (skill || item || { name: req.body.name, category: req.body.category, evidence: req.body.evidence });
+    if (type === 'skill' || skill || item?.name || (type === 'skill' && req.body.value)) {
+      const targetSkill = typeof skill === 'string'
+        ? { name: skill }
+        : (skill || item || { name: req.body.name || req.body.value, category: req.body.category, evidence: req.body.evidence });
       if (!targetSkill.name) return res.status(400).json({ error: 'Skill name required' });
       const name = String(targetSkill.name).trim();
       const existing = store.confirmed_skills.find(s => (s.name || s).toLowerCase() === name.toLowerCase());
@@ -165,7 +175,7 @@ router.post('/confirmed-additions', (req, res) => {
       } catch (_) { }
 
       const cleanCategory = (!rawCategory || rawCategory === 'Confirmed Additions' || rawCategory === 'Confirmed Competencies')
-        ? (availableCategories[0] || 'Technical & Domain Competencies')
+        ? (availableCategories[0] || 'Core Skills & Competencies')
         : rawCategory;
 
       if (!existing) {
@@ -358,11 +368,6 @@ router.post('/upload-resume', async (req, res) => {
     }
 
     if (parsed) {
-      if (Array.isArray(parsed.skills) && /window\s+functions/i.test(rawText || '') && !parsed.skills.includes('Window Functions')) {
-        const cteIdx = parsed.skills.indexOf('CTEs');
-        if (cteIdx !== -1) parsed.skills.splice(cteIdx + 1, 0, 'Window Functions');
-        else parsed.skills.push('Window Functions');
-      }
       if (!Array.isArray(parsed.skills_familiar)) {
         parsed.skills_familiar = [];
       }
@@ -419,6 +424,32 @@ router.post('/upload-resume', async (req, res) => {
       });
     }
 
+    // Detect profile identity transition (same person vs career pivot vs different person)
+    const { classifyProfileTransition } = require('../../scripts/core/profile-identity');
+    const jobsDb = require('../../scripts/core/jobs-db');
+    const previousProfile = getMasterProfile();
+    const transition = classifyProfileTransition(previousProfile, parsed);
+    parsed.profile_fingerprint = transition.newIdentity.fingerprint || '';
+    parsed.profile_owner_name = transition.newIdentity.ownerName || '';
+
+    // Backfill any untagged existing applied_jobs with the outgoing profile's fingerprint before switching
+    if (transition.oldIdentity && transition.oldIdentity.fingerprint) {
+      try {
+        jobsDb.backfillAppliedJobsProfile(transition.oldIdentity.fingerprint, transition.oldIdentity.ownerName);
+      } catch (bfErr) {
+        console.warn('⚠️ Failed to backfill applied_jobs profile fingerprint:', bfErr.message);
+      }
+    }
+
+    let resetSummary = null;
+    if (transition.type === 'different_person' || transition.type === 'same_person_career_pivot') {
+      try {
+        resetSummary = jobsDb.resetScanStateForProfileSwitch();
+      } catch (resetErr) {
+        console.warn('⚠️ Failed to reset stale scan queues on profile switch:', resetErr.message);
+      }
+    }
+
     // Automatically synchronize parsed target titles, location, and country to settings
     let syncedSettings = null;
     try {
@@ -427,6 +458,7 @@ router.post('/upload-resume', async (req, res) => {
       // Persist to master-profile.json as candidate credential baseline
       const masterProfilePath = path.join(profilesDir, 'master-profile.json');
       fs.writeFileSync(masterProfilePath, JSON.stringify(parsed, null, 2), 'utf8');
+      invalidateJsonFileCache(masterProfilePath);
     } catch (syncErr) {
       console.warn('⚠️ Failed to sync profile to settings:', syncErr.message);
     }
@@ -435,6 +467,13 @@ router.post('/upload-resume', async (req, res) => {
       success: true,
       message: 'Resume parsed into detailed master profile successfully.',
       profile: parsed,
+      profile_transition: {
+        type: transition.type,
+        previous_owner: transition.oldIdentity?.ownerName || '',
+        new_owner: transition.newIdentity?.ownerName || '',
+        fingerprint: parsed.profile_fingerprint,
+        ...(resetSummary || { clearedPending: 0, clearedRejected: 0, clearedSeen: 0, preservedApplied: 0 })
+      },
       synced_settings: syncedSettings ? {
         target_roles: syncedSettings.target_roles || [],
         target_titles: syncedSettings.target_titles || [],

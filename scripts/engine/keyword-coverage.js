@@ -1,7 +1,7 @@
 /**
  * scripts/engine/keyword-coverage.js — Deterministic Keyword Coverage Telemetry Engine
  *
- * Reverse-engineered from career-ops/keyword-match.mjs:
+ * Deterministic Keyword Coverage Telemetry:
  * Analyzes target Job Description keywords against the Tailored Resume and Master Profile.
  *
  * Classifies JD keywords into three transparent ATS buckets:
@@ -95,19 +95,41 @@ function escapeRegex(s) {
   return String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+const BOUNDARY_REGEX_CACHE = new Map();
+const MAX_BOUNDARY_REGEX_CACHE = 2048;
+
+function getBoundaryRegex(normTerm) {
+  let re = BOUNDARY_REGEX_CACHE.get(normTerm);
+  if (!re) {
+    if (BOUNDARY_REGEX_CACHE.size >= MAX_BOUNDARY_REGEX_CACHE) {
+      const oldest = BOUNDARY_REGEX_CACHE.keys().next().value;
+      if (oldest !== undefined) BOUNDARY_REGEX_CACHE.delete(oldest);
+    }
+    re = new RegExp(`(?<![a-z0-9])${escapeRegex(normTerm)}(?![a-z0-9])`, 'gi');
+    BOUNDARY_REGEX_CACHE.set(normTerm, re);
+  }
+  return re;
+}
+
 /**
- * Counts boundary-delimited occurrences of `term` in `text`, case-insensitively.
- * Ensures "java" does not falsely match inside "javascript", while symbols
- * like "c++", "ci/cd", and "node.js" match accurately.
+ * Fast zero-copy occurrence counter when `normHay` has ALREADY been normalized via normalizeText().
+ * Uses SIMD-accelerated String.prototype.includes pre-check so absent terms allocate 0 bytes.
  */
-function countOccurrences(term, text) {
+function countOccurrencesInNormalized(term, normHay) {
   const t = normalizeText(term);
-  if (!t) return 0;
-  const hay = normalizeText(text);
-  const escaped = escapeRegex(t);
-  const re = new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, 'gi');
-  const matches = hay.match(re);
+  if (!t || !normHay || !normHay.includes(t)) return 0;
+  const re = getBoundaryRegex(t);
+  re.lastIndex = 0;
+  const matches = normHay.match(re);
   return matches ? matches.length : 0;
+}
+
+function hasOccurrenceInNormalized(term, normHay) {
+  const t = normalizeText(term);
+  if (!t || !normHay || !normHay.includes(t)) return false;
+  const re = getBoundaryRegex(t);
+  re.lastIndex = 0;
+  return re.test(normHay);
 }
 
 /**
@@ -153,9 +175,16 @@ function expandTerms(keyword) {
  * Counts occurrences of a keyword across all its variant and synonym surface forms.
  */
 function keywordCount(keyword, text) {
+  if (!text) return 0;
+  const normHay = normalizeText(text);
+  return keywordCountInNormalized(keyword, normHay);
+}
+
+function keywordCountInNormalized(keyword, normHay) {
+  if (!normHay) return 0;
   let total = 0;
   for (const term of expandTerms(keyword)) {
-    total += countOccurrences(term, text);
+    total += countOccurrencesInNormalized(term, normHay);
   }
   return total;
 }
@@ -280,7 +309,7 @@ function extractJDKeywords(jdText, jdRequirements = [], masterProfile = null) {
   const normJD = normalizeText(cleanJd);
   for (const group of SYNONYMS) {
     for (const member of group) {
-      if (countOccurrences(member, normJD) > 0) {
+      if (hasOccurrenceInNormalized(member, normJD)) {
         const hasExisting = group.some(m => keywordMap.has(normalizeText(m)));
         if (!hasExisting) {
           const key = normalizeText(member);
@@ -312,7 +341,7 @@ function extractJDKeywords(jdText, jdRequirements = [], masterProfile = null) {
     }
     for (const sName of candidateSkills) {
       const key = normalizeText(sName);
-      if (!keywordMap.has(key) && keywordCount(sName, normJD) > 0) {
+      if (!keywordMap.has(key) && keywordCountInNormalized(sName, normJD) > 0) {
         keywordMap.set(key, {
           term: sName,
           priority: 'medium',
@@ -566,7 +595,6 @@ function computeKeywordCoverage({ jdText = '', jdRequirements = [], tailoredResu
 module.exports = {
   SYNONYMS,
   normalizeText,
-  countOccurrences,
   variantForms,
   expandTerms,
   keywordCount,

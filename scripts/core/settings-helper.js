@@ -16,7 +16,14 @@
  */
 
 const path = require('path');
+const crypto = require('crypto');
 const { getDataDir, readJsonFile, writeJsonFile, maskSecret } = require('./common-utils');
+
+function computeKeyFingerprint(key) {
+  const clean = String(key || '').trim();
+  if (!clean) return '';
+  return crypto.createHash('sha256').update(clean).digest('hex').slice(0, 12);
+}
 
 function getSystemTimezone() {
   try {
@@ -30,9 +37,17 @@ function getSystemTimezone() {
  * Hydrates process.env with API keys saved in settings.json.
  * Ensures credentials persist even across container restarts or read-only .env environments.
  */
+function getSettingsPath() {
+  return path.join(getDataDir(), 'config', 'settings.json');
+}
+
+function getProfilePath() {
+  return path.join(getDataDir(), 'profiles', 'master-profile.json');
+}
+
 function bootHydrateApiKeys() {
   try {
-    const settingsPath = path.join(__dirname, '..', '..', 'data', 'config', 'settings.json');
+    const settingsPath = getSettingsPath();
     const settings = readJsonFile(settingsPath, null);
     if (!settings || !settings.api_keys) return;
 
@@ -91,6 +106,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   commute_radius_km: 50,         // Commute radius in kilometers (0-100, default 50)
   country_scope: 'AUTO',         // CA, US, US_CA, GLOBAL, or AUTO-detect
   timezone: getSystemTimezone(), // Candidate timezone for scheduling (dynamically detected)
+  target_companies: [],          // Optional Direct Employer ATS Watchlist (max 25)
   boards_enabled: {
     linkedin: true,
     indeed: true,
@@ -218,7 +234,7 @@ function factoryResetSettings() {
     target_locations: [],
     boards_enabled: { ...DEFAULT_SETTINGS.boards_enabled }
   };
-  const settingsPath = path.join(__dirname, '..', '..', 'data', 'config', 'settings.json');
+  const settingsPath = getSettingsPath();
   writeJsonFile(settingsPath, resetData);
   return resetData;
 }
@@ -228,11 +244,11 @@ function factoryResetSettings() {
 function getSettings(masterProfile = null) {
   if (!masterProfile) {
     try {
-      const profilePath = path.join(__dirname, '..', '..', 'data', 'profiles', 'master-profile.json');
+      const profilePath = getProfilePath();
       masterProfile = readJsonFile(profilePath, {});
     } catch (_) {}
   }
-  const settingsPath = path.join(__dirname, '..', '..', 'data', 'config', 'settings.json');
+  const settingsPath = getSettingsPath();
   const parsed = readJsonFile(settingsPath, null);
   return sanitizeSettings(parsed, masterProfile);
 }
@@ -240,31 +256,95 @@ function getSettings(masterProfile = null) {
 // ── Update Settings ─────────────────────────────────────────────────────────
 // Merges partial updates into current settings and saves to disk.
 // Returns the new settings object.
-function updateSettings(partial = {}, masterProfile = null) {
+function isValidRawApiKey(v) {
+  return typeof v === 'string' && v.trim().length >= 10 && !/\*|\.\.\.|•/.test(v);
+}
+
+function preserveExistingApiKeys(existingKeys, incomingKeys, { allowKeyDeletion = false } = {}) {
+  if (!incomingKeys || typeof incomingKeys !== 'object') return existingKeys;
+  if (!existingKeys || typeof existingKeys !== 'object') return incomingKeys;
+  const out = allowKeyDeletion ? {} : { ...existingKeys };
+  for (const [k, v] of Object.entries(incomingKeys)) {
+    if (k === 'gemini_keys' && Array.isArray(v)) {
+      const existingList = Array.isArray(existingKeys.gemini_keys) ? existingKeys.gemini_keys : [];
+      const existingById = new Map(
+        existingList.filter(x => x && x.id).map(x => [x.id, x])
+      );
+      const mergedList = v.map(item => {
+        if (!item || typeof item !== 'object') return item;
+        const prev = item.id ? existingById.get(item.id) : null;
+        if (!isValidRawApiKey(item.key) && prev && isValidRawApiKey(prev.key)) {
+          const { hasKey, ...rest } = item;
+          return { ...rest, key: prev.key };
+        }
+        return item;
+      });
+      if (!allowKeyDeletion && existingList.length > 0) {
+        // Never allow non-destructive updates to shrink or drop existing keys from the pool
+        const incomingIds = new Set(mergedList.filter(x => x && x.id).map(x => x.id));
+        const incomingRawKeys = new Set(mergedList.filter(x => x && x.key).map(x => x.key));
+        for (const prev of existingList) {
+          if (!prev) continue;
+          const keptById = prev.id && incomingIds.has(prev.id);
+          const keptByKey = prev.key && incomingRawKeys.has(prev.key);
+          if (!keptById && !keptByKey) {
+            mergedList.push(prev);
+          }
+        }
+      }
+      out.gemini_keys = mergedList;
+    } else if (v && typeof v === 'object' && !Array.isArray(v)) {
+      const prevObj = (existingKeys[k] && typeof existingKeys[k] === 'object') ? existingKeys[k] : {};
+      const mergedObj = { ...prevObj, ...v };
+      if (!isValidRawApiKey(v.key) && isValidRawApiKey(prevObj.key)) mergedObj.key = prevObj.key;
+      if (!isValidRawApiKey(v.app_key) && isValidRawApiKey(prevObj.app_key)) mergedObj.app_key = prevObj.app_key;
+      if (!isValidRawApiKey(v.api_key) && isValidRawApiKey(prevObj.api_key)) mergedObj.api_key = prevObj.api_key;
+      delete mergedObj.hasKey;
+      out[k] = mergedObj;
+    } else if (typeof v === 'string') {
+      if (isValidRawApiKey(v)) {
+        out[k] = v;
+      } else if (!allowKeyDeletion && isValidRawApiKey(existingKeys[k])) {
+        out[k] = existingKeys[k];
+      }
+    } else if (v != null || allowKeyDeletion) {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+function updateSettings(partial = {}, masterProfile = null, options = {}) {
   if (!masterProfile) {
     try {
-      const profilePath = path.join(__dirname, '..', '..', 'data', 'profiles', 'master-profile.json');
+      const profilePath = getProfilePath();
       masterProfile = readJsonFile(profilePath, {});
     } catch (_) {}
   }
   const current = getSettings(masterProfile);
 
-  // Deep merge boards_enabled
+  // Deep merge boards_enabled & protect raw api_keys from redacted/accidental overwrites
+  const safeApiKeys = partial.api_keys
+    ? preserveExistingApiKeys(current.api_keys, partial.api_keys, {
+        allowKeyDeletion: Boolean(options && options.allowKeyDeletion)
+      })
+    : current.api_keys;
   const merged = {
     ...current,
     ...partial,
+    ...(safeApiKeys ? { api_keys: safeApiKeys } : {}),
     boards_enabled: { ...current.boards_enabled, ...(partial.boards_enabled || {}) },
   };
 
   const validated = sanitizeSettings(merged, masterProfile);
-  const settingsPath = path.join(__dirname, '..', '..', 'data', 'config', 'settings.json');
+  const settingsPath = getSettingsPath();
   writeJsonFile(settingsPath, validated);
 
   // If timezone was explicitly updated, sync to master-profile.json as well
   if (partial.timezone && masterProfile && typeof masterProfile === 'object') {
     masterProfile.timezone = partial.timezone;
     try {
-      const profilePath = path.join(__dirname, '..', '..', 'data', 'profiles', 'master-profile.json');
+      const profilePath = getProfilePath();
       writeJsonFile(profilePath, masterProfile);
     } catch (_) {}
   }
@@ -652,7 +732,63 @@ function getGeminiKeyPool() {
   return [];
 }
 
-function addGeminiKeyToPool({ key, email = '', label = '' }) {
+/**
+ * Single source of truth for all active, usable, deduplicated Gemini API keys.
+ * Merges settings.api_keys.gemini_keys (is_active !== false) with any unique fallback key
+ * in settings.api_keys.gemini or env GEMINI_API_KEY / GOOGLE_API_KEY, excluding masked or quarantined keys.
+ */
+function getActiveGeminiKeys(options = {}) {
+  const env = options.env || process.env;
+  const quarantined = options.quarantinedKeys instanceof Set ? options.quarantinedKeys : null;
+  const isUsableKey = (raw) => {
+    if (typeof raw !== 'string') return false;
+    const t = raw.trim();
+    if (t.length < 16) return false;
+    if (t.includes('•') || t.includes('...') || t.includes('****')) return false;
+    if (/^(?:your_|placeholder|dummy|test_key|changeme)/i.test(t)) return false;
+    return true;
+  };
+
+  const rawPool = getGeminiKeyPool();
+  const seenKeys = new Set();
+  const active = [];
+
+  for (const item of rawPool) {
+    if (!item || item.is_active === false) continue;
+    const rawKey = typeof item.key === 'string' ? item.key.trim() : '';
+    if (!isUsableKey(rawKey)) continue;
+    if (quarantined && quarantined.has(rawKey)) continue;
+    if (seenKeys.has(rawKey)) continue;
+    seenKeys.add(rawKey);
+    active.push({ ...item, key: rawKey, is_active: true });
+  }
+
+  // Merge unique fallback env/legacy key if not already present in the pool
+  const settings = getSettings();
+  const fallbackCandidates = [
+    { id: 'key_legacy', key: settings?.api_keys?.gemini, label: 'Primary Account' },
+    { id: 'key_env', key: env?.GEMINI_API_KEY || env?.GOOGLE_API_KEY, label: 'Env Account' }
+  ];
+  for (const fb of fallbackCandidates) {
+    const rawKey = typeof fb.key === 'string' ? fb.key.trim() : '';
+    if (!isUsableKey(rawKey)) continue;
+    if (quarantined && quarantined.has(rawKey)) continue;
+    if (seenKeys.has(rawKey)) continue;
+    seenKeys.add(rawKey);
+    active.push({
+      id: fb.id,
+      key: rawKey,
+      email: fb.label,
+      label: fb.label,
+      masked: `${rawKey.slice(0, 4)}...${rawKey.slice(-4)}`,
+      is_active: true
+    });
+  }
+
+  return active;
+}
+
+function addGeminiKeyToPool({ key, email = '', label = '', verified_at = null, models_count = null, top_model = null }) {
   const cleanKey = String(key || '').trim();
   if (!cleanKey) throw new Error('API key cannot be empty');
 
@@ -660,26 +796,36 @@ function addGeminiKeyToPool({ key, email = '', label = '' }) {
   settings.api_keys = settings.api_keys || {};
   let pool = Array.isArray(settings.api_keys.gemini_keys) ? [...settings.api_keys.gemini_keys] : [];
 
-  const existingIdx = pool.findIndex(k => k.key === cleanKey);
+  const fingerprint = computeKeyFingerprint(cleanKey);
+  const existingIdx = pool.findIndex(k => k.key === cleanKey || (k.key_fingerprint && k.key_fingerprint === fingerprint));
   const cleanEmail = String(email || '').trim();
-  const cleanLabel = String(label || cleanEmail || `Google Account #${pool.length + 1}`).trim();
+  const cleanLabel = String(label || cleanEmail || `Gemini Key #${pool.length + 1}`).trim();
   const masked = cleanKey.length > 8 ? `${cleanKey.slice(0, 4)}...${cleanKey.slice(-4)}` : '••••••••';
   const id = 'key_' + Math.random().toString(36).substring(2, 10);
+  const nowIso = new Date().toISOString();
 
   if (existingIdx !== -1) {
     pool[existingIdx].email = cleanEmail || pool[existingIdx].email;
     pool[existingIdx].label = cleanLabel || pool[existingIdx].label;
+    pool[existingIdx].key_fingerprint = fingerprint;
+    if (verified_at) pool[existingIdx].verified_at = verified_at;
+    if (typeof models_count === 'number') pool[existingIdx].models_count = models_count;
+    if (top_model) pool[existingIdx].top_model = top_model;
     pool[existingIdx].is_active = true;
-    pool[existingIdx].updated_at = new Date().toISOString();
+    pool[existingIdx].updated_at = nowIso;
   } else {
     pool.push({
       id,
       key: cleanKey,
+      key_fingerprint: fingerprint,
       email: cleanEmail,
       label: cleanLabel,
       masked,
+      verified_at: verified_at || nowIso,
+      ...(typeof models_count === 'number' ? { models_count } : {}),
+      ...(top_model ? { top_model } : {}),
       is_active: true,
-      added_at: new Date().toISOString()
+      added_at: nowIso
     });
   }
 
@@ -704,7 +850,7 @@ function removeGeminiKeyFromPool(idOrKey) {
   } else {
     delete settings.api_keys.gemini;
   }
-  updateSettings(settings);
+  updateSettings(settings, null, { allowKeyDeletion: true });
   return settings.api_keys.gemini_keys;
 }
 
@@ -733,13 +879,17 @@ function updateGeminiKeyInPool(id, updates = {}) {
     item.email = updates.email.trim();
   }
   if (typeof updates.label === 'string') {
-    item.label = updates.label.trim() || item.email || 'Google Account';
+    item.label = updates.label.trim() || item.email || 'Gemini Key';
   }
   if (typeof updates.key === 'string' && updates.key.trim().length > 0 && !updates.key.includes('•') && !updates.key.includes('...')) {
     const cleanKey = updates.key.trim();
     item.key = cleanKey;
+    item.key_fingerprint = computeKeyFingerprint(cleanKey);
     item.masked = cleanKey.length > 8 ? `${cleanKey.slice(0, 4)}...${cleanKey.slice(-4)}` : '••••••••';
   }
+  if (updates.verified_at) item.verified_at = updates.verified_at;
+  if (typeof updates.models_count === 'number') item.models_count = updates.models_count;
+  if (updates.top_model) item.top_model = updates.top_model;
   if (typeof updates.is_active === 'boolean') {
     item.is_active = updates.is_active;
   }
@@ -818,9 +968,12 @@ module.exports = {
   syncProfileToSettings,
   bootHydrateApiKeys,
   getGeminiKeyPool,
+  getGeminiKeysPool: getGeminiKeyPool,
+  getActiveGeminiKeys,
   addGeminiKeyToPool,
   removeGeminiKeyFromPool,
   toggleGeminiKeyStatus,
   updateGeminiKeyInPool,
+  computeKeyFingerprint,
 };
 

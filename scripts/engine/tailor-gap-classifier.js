@@ -1,7 +1,6 @@
 /**
  * scripts/engine/tailor-gap-classifier.js — Three-Bucket Competency & Gap Classification
  *
- * Reverse-engineered from career-ops/jd-skill-gap.mjs:
  * Classifies JD requirements against the Candidate's Master Profile into 3 strict buckets:
  * 1. existing: Explicitly declared in candidate's skills list (or confirmed for this application).
  * 2. supportedByResume: Demonstrated in work experience bullets, projects, or certifications prose.
@@ -14,7 +13,7 @@
 'use strict';
 
 const { canonicalizeCompetencyString } = require('./requirement-extractor');
-const { isLegitimateCompetency } = require('./term-matcher');
+const { isLegitimateCompetency, isStructurallyValidAiSkill, isVerifiedCanonicalOrTaxonomySkill } = require('./term-matcher');
 const { resolveTermToConcept, matchConceptToProfileEvidence } = require('../core/taxonomy-resolver');
 const { canonicalizeSkillAlias, isProseClauseNoise, hasExactToken, normalizeGlobalEnglishSpelling } = require('./canonical-skill-registry');
 
@@ -106,7 +105,8 @@ const CONCRETE_UMBRELLA_SATISFACTION = [
   { umbrella: 'wms', children: ['manhattan wms', 'blue yonder', 'sap ewm', 'oracle wms'] },
   { umbrella: 'warehouse management system', children: ['manhattan wms', 'blue yonder', 'sap ewm', 'oracle wms', 'wms'] },
   { umbrella: 'property management system', children: ['opera pms', 'mews', 'cloudbeds', 'hotel pms'] },
-  { umbrella: 'accounting software', children: ['quickbooks', 'xero', 'netsuite', 'sap fico', 'freshbooks', 'sage'] }
+  { umbrella: 'accounting software', children: ['quickbooks', 'xero', 'netsuite', 'sap fico', 'freshbooks', 'sage'] },
+  { umbrella: 'cms', children: ['adobe experience manager', 'aem', 'wordpress', 'drupal', 'contentful', 'sitecore', 'strapi', 'sanity', 'content management system'] }
 ];
 
 const SAFE_TWO_LETTER_INITIALISMS = new Set([
@@ -165,11 +165,17 @@ function expandCandidateSkillTokens(rawSkill) {
       const p = normalizeSkillToken(part);
       if (p) results.add(p);
     }
-  } else if (/[,;/|]/.test(s)) {
-    for (const part of splitList(s)) {
+  } else if (/[,;/|]|\s+&\s+/.test(s)) {
+    for (const part of splitList(s.replace(/\s+&\s+/g, ', '))) {
       const p = normalizeSkillToken(part);
       if (p) results.add(p);
     }
+  }
+  // Decompose prefix-shared slash pairs like "SAP TM / SD" -> "sap tm", "sap sd"
+  const prefixSlash = s.match(/^([A-Za-z0-9+#.-]{2,15})\s+([A-Za-z0-9+#.-]{2,10})\s*\/\s*([A-Za-z0-9+#.-]{2,10})$/);
+  if (prefixSlash) {
+    results.add(normalizeSkillToken(`${prefixSlash[1]} ${prefixSlash[2]}`));
+    results.add(normalizeSkillToken(`${prefixSlash[1]} ${prefixSlash[3]}`));
   }
   const splitSlashSide = (tok) => {
     const cleanT = String(tok || '').trim();
@@ -403,7 +409,10 @@ function classifyCompetencyGaps(arg1, arg2, options = {}) {
       const cleanTerm = canonicalizeSkillAlias(term.trim());
       if (!cleanTerm || cleanTerm.length < 2) continue;
       if (!isExactTaxonomyLabel && isProseClauseNoise(cleanTerm)) continue;
-      if (!isExactTaxonomyLabel && !isLegitimateCompetency(cleanTerm, options, profile)) continue;
+      const passesPurity = options.trustAiSkills
+        ? isStructurallyValidAiSkill(cleanTerm, options, profile)
+        : isLegitimateCompetency(cleanTerm, options, profile);
+      if (!isExactTaxonomyLabel && !passesPurity) continue;
 
       const normTerm = normalizeSkillToken(cleanTerm);
       if (seenNormTerms.has(normTerm)) continue;
@@ -423,6 +432,21 @@ function classifyCompetencyGaps(arg1, arg2, options = {}) {
             isExisting = true;
             break;
           }
+        }
+      }
+
+      // Check Bucket 1b: AI-Native Semantic Equivalences (live LLM semantic_matches + self-learning SQLite cache)
+      if (!isExisting && Array.isArray(options.semanticMatches) && options.semanticMatches.length > 0) {
+        const hasSemanticMatch = options.semanticMatches.some(sm => {
+          const jdNorm = normalizeSkillToken(sm?.jd_skill || sm?.jd_norm || '');
+          const profNorm = normalizeSkillToken(sm?.profile_evidence || sm?.profile_norm || '');
+          if (!jdNorm || jdNorm !== normTerm || !profNorm) return false;
+          return candidateDirectSkills.some(cs =>
+            expandCandidateSkillTokens(cs).some(t => t === profNorm || t.includes(profNorm) || profNorm.includes(t))
+          );
+        });
+        if (hasSemanticMatch) {
+          isExisting = true;
         }
       }
 
@@ -484,14 +508,21 @@ function classifyCompetencyGaps(arg1, arg2, options = {}) {
     }
   }
 
-  // Maximal-span suppression: never emit a half-word if its parent compound or slash/& compound exists
+  // Sibling-safe maximal-span suppression:
+  // Never delete a single-word term that is a recognized canonical competency or taxonomy concept
+  // when independently enumerated in requirements (preserving standalone "Spring" alongside "Spring Boot"
+  // and "SQL" alongside "PL/SQL"), while strictly suppressing non-standalone bound half-words
+  // ("Pipelines", "Adobe", "AA", "Kit", "OP", "Object", "Oriented", "Boot").
   const allMultiWord = [...existing, ...supportedByResume, ...gap]
     .filter(t => t.includes(' ') || t.includes('/') || t.includes('&'))
     .map(t => t.toLowerCase().split(/[\s/&]+/).filter(Boolean));
   const suppressHalfWords = (arr) => arr.filter(t => {
     if (t.includes(' ') || t.includes('/') || t.includes('&')) return true;
     const tl = t.toLowerCase();
-    return !allMultiWord.some(words => words.includes(tl));
+    if (!allMultiWord.some(words => words.includes(tl))) return true;
+    const taxHit = resolveTermToConcept(t, taxonomyName);
+    const isExactTax = Boolean(taxHit && (taxHit.matchKind === 'exact' || taxHit.matchKind === 'exact_label'));
+    return isVerifiedCanonicalOrTaxonomySkill(t) || isExactTax;
   });
   const ACRONYM_TWINS = [
     ['ai', 'artificial intelligence'],
@@ -555,6 +586,34 @@ function classifyCompetencyGaps(arg1, arg2, options = {}) {
  * Single Canonical Skill Ledger reconciler used by BOTH job scoring (Main Feed Card)
  * and resume tailoring (Apply & Tailor Modal) so skills never diverge.
  */
+const SALARY_COMP_NOISE_RE = /(?:^\d{2,3}\s*[–—-]\s*\$?\d+|base\s+salary|\bcompensation\b|^\$?\d+(?:,\d{3})*(?:\.\d+)?[kKmM]?(?:\s*[–—-]\s*\$?\d+(?:,\d{3})*[kKmM]?)?$|\bper\s+(?:hour|annum|year)\b)/i;
+const GENERIC_NON_COMPETENCY_RE = /^(?:evidence|scope\s+of\s+ownership|sound\s+(?:design\s+)?judgment|ownership|impact|excellence|passion|integrity|culture|benefits|perks|salary|bonus|equity)$/i;
+
+function preCleanCompetencyTokens(rawStr = '', companyName = '') {
+  // Strip decorative emojis & pictographics
+  const noEmoji = String(rawStr || '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim();
+  if (!noEmoji) return [];
+  if (SALARY_COMP_NOISE_RE.test(noEmoji)) return [];
+  if (GENERIC_NON_COMPETENCY_RE.test(noEmoji)) return [];
+
+  // Dynamically reject employer company name tokens (zero hardcoding)
+  if (companyName) {
+    const normComp = String(companyName).toLowerCase().replace(/[^a-z0-9\s]/g, '').trim();
+    const normTerm = noEmoji.toLowerCase().replace(/[^a-z0-9\s]/g, '').trim();
+    if (normComp.length >= 3 && (normTerm === normComp || (normTerm.length >= 5 && normComp.includes(normTerm)))) {
+      return [];
+    }
+  }
+
+  // Split malformed slash-space fragments like "Application Testing/ System" or "Testing/ Web" while preserving valid abbreviations (CI/CD, UI/UX, TCP/IP, PL/SQL, QA/QC)
+  if (/\s*\/\s+/.test(noEmoji) || /\s+\/\s*/.test(noEmoji)) {
+    const slashParts = noEmoji.split(/\s*\/\s*/).map(p => p.trim()).filter(p => p.length >= 3 && p.split(/\s+/).length >= 2);
+    return slashParts.filter(p => !SALARY_COMP_NOISE_RE.test(p) && !GENERIC_NON_COMPETENCY_RE.test(p));
+  }
+
+  return [noEmoji];
+}
+
 function reconcileJobSkills(rawCandidates = [], profile = {}, options = {}) {
   const flatCandidates = Array.isArray(rawCandidates)
     ? rawCandidates.flat(Infinity)
@@ -569,28 +628,40 @@ function reconcileJobSkills(rawCandidates = [], profile = {}, options = {}) {
         : (raw?.term || raw?.skill || raw?.name || '')
     ).trim();
     if (!rawStr) continue;
-    const rawClean = canonicalizeCompetencyString(rawStr);
-    const expanded = Array.isArray(rawClean) ? rawClean : [rawClean];
-    for (const piece of expanded) {
-      const candidateStr = String(piece || '').trim();
-      if (!candidateStr) continue;
-      const cleanTerm = canonicalizeSkillAlias(candidateStr);
-      if (!cleanTerm || isProseClauseNoise(cleanTerm)) continue;
-      if (!isLegitimateCompetency(cleanTerm, {
-        targetRole: options.targetRole || '',
-        company: options.company || '',
-        location: options.location || ''
-      }, profile)) continue;
-      const key = cleanTerm.toLowerCase();
-      if (seenCleaned.has(key)) continue;
-      seenCleaned.add(key);
-      cleanedTerms.push(cleanTerm);
+    const preCleaned = preCleanCompetencyTokens(rawStr, options.company || '');
+    for (const preStr of preCleaned) {
+      const rawClean = canonicalizeCompetencyString(preStr);
+      const expanded = Array.isArray(rawClean) ? rawClean : [rawClean];
+      for (const piece of expanded) {
+        const candidateStr = String(piece || '').trim();
+        if (!candidateStr || SALARY_COMP_NOISE_RE.test(candidateStr) || GENERIC_NON_COMPETENCY_RE.test(candidateStr)) continue;
+        const cleanTerm = canonicalizeSkillAlias(candidateStr);
+        if (!cleanTerm || isProseClauseNoise(cleanTerm)) continue;
+        const validatorOpts = {
+          targetRole: options.targetRole || '',
+          company: options.company || '',
+          location: options.location || ''
+        };
+        const isValid = options.trustAiSkills
+          ? isStructurallyValidAiSkill(cleanTerm, validatorOpts, profile)
+          : isLegitimateCompetency(cleanTerm, validatorOpts, profile);
+        if (!isValid) continue;
+        const key = cleanTerm.toLowerCase();
+        if (seenCleaned.has(key)) continue;
+        seenCleaned.add(key);
+        cleanedTerms.push(cleanTerm);
+      }
     }
   }
 
   const gapAnalysis = classifyCompetencyGaps(cleanedTerms, profile, {
     confirmedSkills: Array.isArray(options.confirmedSkills) ? options.confirmedSkills : [],
-    taxonomy: options.taxonomy || 'NOC'
+    taxonomy: options.taxonomy || 'NOC',
+    trustAiSkills: Boolean(options.trustAiSkills),
+    semanticMatches: Array.isArray(options.semanticMatches) ? options.semanticMatches : [],
+    targetRole: options.targetRole || '',
+    company: options.company || '',
+    location: options.location || ''
   });
 
   const key_matched_skills = Array.isArray(gapAnalysis.existing) ? [...gapAnalysis.existing] : [];
@@ -621,7 +692,118 @@ function reconcileJobSkills(rawCandidates = [], profile = {}, options = {}) {
   };
 }
 
+const SKILL_LEDGER_V5 = 5;
+
+function normalizeSkillDisplayCase(skill = '') {
+  const s = String(skill || '').trim();
+  if (!s) return '';
+  // If entirely lowercase (e.g. "forecasting", "data modeling"), Title-Case cleanly
+  if (s === s.toLowerCase() && /^[a-z][a-z\s/-]+$/.test(s)) {
+    return s.replace(/\b([a-z])/g, (_, ch) => ch.toUpperCase());
+  }
+  return s;
+}
+
+/**
+ * Single Canonical Skill Ledger v5 (Shared by Scan, Feed & Tailor Modal — 100% Parity).
+ * Guarantees:
+ *   1. Strict Required vs Preferred separation (preferred nice-to-haves NEVER inflate missing_skills)
+ *   2. OR-Alternative Group Satisfaction (matching ANY sibling in an OR-group suppresses the rest from missing)
+ *   3. Exact 1-to-1 conservation math: key_matched_skills + missing_skills === required_skills
+ *   4. Universal noise purity & consistent casing across all professions
+ */
+function buildCanonicalSkillLedger(job = {}, profile = {}, options = {}) {
+  const rawReq = Array.isArray(options.requiredSkills) ? options.requiredSkills
+    : (Array.isArray(job.required_skills) ? job.required_skills : (Array.isArray(job.requirements) ? job.requirements : []));
+  const rawPref = Array.isArray(options.preferredSkills) ? options.preferredSkills
+    : (Array.isArray(job.preferred_skills) ? job.preferred_skills : []);
+  const rawAltGroups = Array.isArray(options.alternativeSkillGroups) ? options.alternativeSkillGroups
+    : (Array.isArray(job.alternative_skill_groups) ? job.alternative_skill_groups : []);
+  const confirmedSkills = Array.isArray(options.confirmedSkills) ? options.confirmedSkills
+    : (Array.isArray(job.confirmed_skills) ? job.confirmed_skills : []);
+
+  const commonOpts = {
+    targetRole: options.targetRole || job.title || '',
+    company: options.company || job.company || '',
+    location: options.location || job.location || '',
+    confirmedSkills,
+    trustAiSkills: Boolean(options.trustAiSkills),
+    semanticMatches: Array.isArray(options.semanticMatches) ? options.semanticMatches : []
+  };
+
+  // 1. Reconcile Required Skills strictly on their own
+  const reqLedger = reconcileJobSkills(rawReq, profile, commonOpts);
+  const reqClean = reqLedger.requirements.map(normalizeSkillDisplayCase);
+  const reqLowSet = new Set(reqClean.map(s => s.toLowerCase()));
+
+  // 2. Reconcile Preferred Skills separately (excluding any already in Required)
+  const prefOnlyInput = rawPref.filter(s => !reqLowSet.has(String(s || '').trim().toLowerCase()));
+  const prefLedger = prefOnlyInput.length > 0
+    ? reconcileJobSkills(prefOnlyInput, profile, commonOpts)
+    : { requirements: [], key_matched_skills: [], missing_skills: [] };
+  const prefClean = prefLedger.requirements.map(normalizeSkillDisplayCase).filter(s => !reqLowSet.has(s.toLowerCase()));
+
+  // 3. Apply OR-Alternative Group Satisfaction (suppress redundant sibling missing gaps when ANY peer is matched)
+  const matchedSet = new Set([
+    ...reqLedger.key_matched_skills.map(s => s.toLowerCase()),
+    ...prefLedger.key_matched_skills.map(s => s.toLowerCase()),
+    ...confirmedSkills.map(s => String(s || '').toLowerCase().trim())
+  ]);
+  const suppressedSiblings = new Set();
+  const normalizedGroups = [];
+
+  for (const grp of rawAltGroups) {
+    if (!Array.isArray(grp) || grp.length < 2) continue;
+    const cleanGrp = grp.map(s => normalizeSkillDisplayCase(canonicalizeSkillAlias(String(s || '').trim()))).filter(Boolean);
+    if (cleanGrp.length < 2) continue;
+    normalizedGroups.push(cleanGrp);
+    const groupSatisfied = cleanGrp.some(member => {
+      const low = member.toLowerCase();
+      if (matchedSet.has(low)) return true;
+      // Also check if candidate's profile skills satisfy any member via subsumption
+      const rawProfSkills = profile?.skills || [];
+      const flatProf = Array.isArray(rawProfSkills)
+        ? rawProfSkills.flatMap(s => typeof s === 'string' ? [s] : (Array.isArray(s?.skills) ? s.skills : [s?.name || '']))
+        : Object.values(rawProfSkills).flatMap(v => Array.isArray(v) ? v : [v]);
+      return flatProf.some(ps => satisfiesSkillSubsumption(member, ps));
+    });
+    if (groupSatisfied) {
+      for (const member of cleanGrp) {
+        const low = member.toLowerCase();
+        if (!matchedSet.has(low)) suppressedSiblings.add(low);
+      }
+    }
+  }
+
+  const key_matched_skills = reqLedger.key_matched_skills.map(normalizeSkillDisplayCase);
+  const missing_skills = reqLedger.missing_skills
+    .map(normalizeSkillDisplayCase)
+    .filter(s => !suppressedSiblings.has(s.toLowerCase()));
+  const activeRequiredSet = new Set([
+    ...key_matched_skills.map(s => s.toLowerCase()),
+    ...missing_skills.map(s => s.toLowerCase())
+  ]);
+  const required_skills = reqClean.filter(s => activeRequiredSet.has(s.toLowerCase()));
+
+  return {
+    _skill_ledger_version: SKILL_LEDGER_V5,
+    requirements: required_skills,
+    required_skills,
+    preferred_skills: prefClean,
+    preferred_matched: prefLedger.key_matched_skills.map(normalizeSkillDisplayCase),
+    preferred_missing: prefLedger.missing_skills.map(normalizeSkillDisplayCase).filter(s => !suppressedSiblings.has(s.toLowerCase())),
+    alternative_skill_groups: normalizedGroups,
+    key_matched_skills,
+    supported_by_resume: reqLedger.supported_by_resume,
+    missing_skills,
+    hard_gaps: missing_skills,
+    suppressed_or_siblings: [...suppressedSiblings]
+  };
+}
+
 module.exports = {
+  SKILL_LEDGER_V5,
+  buildCanonicalSkillLedger,
   classifyCompetencyGaps,
   classifyGapTerm,
   reconcileJobSkills,

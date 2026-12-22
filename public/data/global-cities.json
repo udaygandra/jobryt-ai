@@ -6208,6 +6208,53 @@
           "flag": "🌐"
         }
       ]
+    },
+    "PT": {
+      "name": "Portugal",
+      "flag": "🇵🇹",
+      "popular_hubs": [
+        "Lisbon, Portugal",
+        "Porto, Portugal",
+        "Braga, Portugal"
+      ],
+      "cities": [
+        {
+          "city": "Lisbon",
+          "region": "Lisbon",
+          "formatted": "Lisbon, Portugal",
+          "tier": 1
+        },
+        {
+          "city": "Porto",
+          "region": "Porto",
+          "formatted": "Porto, Portugal",
+          "tier": 1
+        },
+        {
+          "city": "Braga",
+          "region": "Braga",
+          "formatted": "Braga, Portugal",
+          "tier": 2
+        },
+        {
+          "city": "Coimbra",
+          "region": "Coimbra",
+          "formatted": "Coimbra, Portugal",
+          "tier": 2
+        },
+        {
+          "city": "Faro",
+          "region": "Algarve",
+          "formatted": "Faro, Portugal",
+          "tier": 2
+        },
+        {
+          "city": "Aveiro",
+          "region": "Aveiro",
+          "formatted": "Aveiro, Portugal",
+          "tier": 3
+        }
+      ]
     }
   },
   "all": [

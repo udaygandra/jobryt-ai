@@ -1,7 +1,6 @@
 /**
  * scripts/engine/tailor-diff.js — Structured Before/After Tailoring Diff Generator
  *
- * Reverse-engineered from career-ops/changes.md and ai-job-search/changes.md:
  * Generates an itemized, deterministic diff comparing the candidate's Master Profile (ground truth)
  * directly against the Tailored Resume draft.
  *
@@ -475,69 +474,9 @@ function generateTailoringDiff({ masterProfile = {}, tailoredResume = {}, jobCon
   };
 }
 
-/**
- * Formats the structured diff report into clean GitHub-style Markdown (similar to changes.md).
- */
-function formatDiffMarkdown(diff) {
-  const lines = [];
-  lines.push('## Tailoring Transparency & Transformation Report');
-  lines.push('');
-
-  if (diff.jobContext?.title || diff.jobContext?.company) {
-    lines.push(`**Target Application:** ${diff.jobContext.title || 'Role'} at ${diff.jobContext.company || 'Employer'}`);
-    lines.push('');
-  }
-
-  lines.push('### 1. Summary Transformation');
-  lines.push(`**Status:** ${diff.summaryDiff.changed ? 'Strategic Reframing Applied' : 'Unchanged'}`);
-  lines.push(`*Rationale:* ${diff.summaryDiff.rationale}`);
-  lines.push('');
-  if (diff.summaryDiff.changed) {
-    lines.push('**Before:**');
-    lines.push(`> ${diff.summaryDiff.before}`);
-    lines.push('');
-    lines.push('**After (Tailored):**');
-    lines.push(`> ${diff.summaryDiff.after}`);
-    lines.push('');
-  }
-
-  if (diff.promotedSkills && diff.promotedSkills.length > 0) {
-    lines.push('### 2. Prioritized Core Skills');
-    lines.push('Skills promoted to top priority matching target JD requirements:');
-    lines.push(diff.promotedSkills.map(s => `- \`${s}\``).join('\n'));
-    lines.push('');
-  }
-
-  lines.push('### 3. Experience Bullets & 6-Second Recruiter Reordering');
-  for (const role of diff.rolesDiff) {
-    lines.push(`#### ${role.title} @ ${role.company} (${role.dates})`);
-    for (const b of role.bullets) {
-      const statusIcon = b.status === 'reordered' ? '🔄' : (b.status === 'reformulated' ? '✏️' : '✔');
-      lines.push(`${statusIcon} **[${b.status.toUpperCase()}]** *${b.changeReason}*`);
-      if (b.status !== 'unchanged') {
-        lines.push(`  - **Original:** ${b.originalText}`);
-        lines.push(`  - **Tailored:** ${b.tailoredText}`);
-      } else {
-        lines.push(`  - ${b.tailoredText}`);
-      }
-    }
-    lines.push('');
-  }
-
-  lines.push('### 4. Integrity Verification & Fact Preservation');
-  lines.push(`- **Historical Titles Locked:** ${diff.metricsSummary.titlesLocked ? '✅ Verified (Zero drift)' : '⚠️ Warning'}`);
-  lines.push(`- **Quantitative Metrics Grounded:** ${diff.metricsSummary.metricsPreserved ? '✅ Verified (Zero hallucinations)' : '⚠️ Warning'}`);
-  lines.push(`- **Bullets Reordered for Clarity:** ${diff.metricsSummary.reorderedCount}`);
-  lines.push(`- **Bullets Reformulated with JD Vocabulary:** ${diff.metricsSummary.reformulatedCount}`);
-  lines.push(`- **Bullets Preserved Verbatim:** ${diff.metricsSummary.unchangedCount}`);
-
-  return lines.join('\n');
-}
-
 module.exports = {
   extractMetrics,
   tokenSimilarity,
   computeWordDiff,
-  generateTailoringDiff,
-  formatDiffMarkdown
+  generateTailoringDiff
 };

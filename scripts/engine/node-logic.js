@@ -16,7 +16,84 @@
 const assert = require('assert');
 const { classifyWorkMode } = require('./board-requests');
 const { locationGate, combine, WEIGHTS } = require('./scoring-v2');
-const { htmlToStructuredText } = require('./jd-fetcher');
+const { htmlToStructuredText, classifyJdCompleteness } = require('./jd-fetcher');
+const {
+  detectMandatoryLanguages,
+  checkMandatoryLanguageVeto,
+  extractRoleRequirements
+} = require('./requirement-extractor');
+
+function computeVerdictBand(score) {
+  const s = Number(score) || 0;
+  if (s >= 75) return 'Strong Fit';
+  if (s >= 60) return 'Good Fit';
+  if (s >= 45) return 'Moderate Fit';
+  if (s >= 30) return 'Weak Fit';
+  return 'Poor Fit';
+}
+
+/**
+ * Deterministic Anti-Hallucination Guard for AI-extracted work mode.
+ * Verifies that Gemini's `work_mode_evidence` quote actually appears in the JD/title/location
+ * before trusting `detected_work_mode`. Rejects fabricated/ungrounded AI quotes cleanly.
+ */
+function verifyGroundedWorkModeEvidence(detectedMode, evidenceQuote, jdText = '') {
+  const mode = String(detectedMode || '').toLowerCase().trim();
+  if (!['remote', 'hybrid', 'onsite'].includes(mode)) {
+    return { grounded: false, mode: '', evidence: '' };
+  }
+  const rawQuote = String(evidenceQuote || '').trim();
+  if (rawQuote.length < 4) {
+    return { grounded: false, mode: '', evidence: '' };
+  }
+  const norm = (s) => String(s || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const normJd = norm(jdText);
+  const normQuote = norm(rawQuote);
+  if (!normJd || normQuote.length < 4) {
+    return { grounded: false, mode: '', evidence: '' };
+  }
+
+  if (normJd.includes(normQuote)) {
+    return { grounded: true, mode, evidence: rawQuote };
+  }
+
+  const quoteTokens = normQuote.split(' ').filter(t => t.length >= 3);
+  if (quoteTokens.length >= 2) {
+    const jdTokenSet = new Set(normJd.split(' '));
+    const hits = quoteTokens.filter(t => jdTokenSet.has(t)).length;
+    if (hits / quoteTokens.length >= 0.75) {
+      return { grounded: true, mode, evidence: rawQuote };
+    }
+  }
+
+  return { grounded: false, mode: '', evidence: '' };
+}
+
+function computeScoreEvidenceAndConfidence({ jdCompleteness = 'full', totalObservedSkills = 0, hasTitle = true, hasLocation = true } = {}) {
+  const skills = totalObservedSkills >= 3 ? 'supported' : (totalObservedSkills > 0 ? 'partial' : 'unknown');
+  const seniority = jdCompleteness === 'full' ? 'supported' : (hasTitle ? 'partial' : 'unknown');
+  const role = hasTitle ? (jdCompleteness === 'full' ? 'supported' : 'partial') : 'unknown';
+  const location = hasLocation ? 'supported' : 'partial';
+
+  let scoreConfidence = 'medium';
+  if (jdCompleteness === 'preview' || skills === 'unknown') {
+    scoreConfidence = 'low';
+  } else if (jdCompleteness === 'full' && skills === 'supported') {
+    scoreConfidence = 'high';
+  }
+
+  return {
+    score_confidence: scoreConfidence,
+    score_evidence: { skills, seniority, role, location }
+  };
+}
 
 const GENERIC_COMPANY_PLACEHOLDERS = new Set([
   'employer', 'remoteemployer', 'techemployer', 'company', 'unknown',
@@ -90,6 +167,35 @@ function decodeHtmlEntities(str) {
     .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
 }
 
+function canonicalizeListingUrl(rawUrl = '') {
+  const s = String(rawUrl || '').trim();
+  if (!s) return '';
+  try {
+    const parsed = new URL(s);
+    const trackingParams = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'trk', 'trkinfo', 'refid', 'trackingid', 'position', 'pagenum', 'euid', 'fbclid', 'gclid', 'mc_cid', 'mc_eid'];
+    for (const key of [...parsed.searchParams.keys()]) {
+      if (trackingParams.includes(key.toLowerCase()) || key.toLowerCase().startsWith('utm_')) {
+        parsed.searchParams.delete(key);
+      }
+    }
+    const cleanPath = parsed.pathname.replace(/\/+$/, '');
+    const qs = parsed.searchParams.toString();
+    return `${parsed.protocol}//${parsed.host.toLowerCase()}${cleanPath.toLowerCase()}${qs ? `?${qs}` : ''}`;
+  } catch (_) {
+    return s.split('?')[0].replace(/\/+$/, '').trim().toLowerCase();
+  }
+}
+
+function extractRequisitionToken(title = '', rawUrl = '') {
+  const titleStr = String(title || '');
+  const mTitle = titleStr.match(/\b((?:RQ|JR|REQ|JOB|ID)[-_#]?\d{4,9})\b/i);
+  if (mTitle) return mTitle[1].toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const urlStr = String(rawUrl || '');
+  const mUrl = urlStr.match(/(?:req(?:uisition)?[_-]?id=|job[_-]?id=|\/)((?:RQ|JR|REQ)[-_]?\d{4,9})\b/i);
+  if (mUrl) return mUrl[1].toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return '';
+}
+
 function normalizeJob(rawJob, defaultSource = 'unknown') {
   if (!rawJob) return null;
 
@@ -104,7 +210,9 @@ function normalizeJob(rawJob, defaultSource = 'unknown') {
   const title = decodeHtmlEntities(rawJob.title || rawJob.job_title || 'Untitled Role');
   const company = decodeHtmlEntities(typeof rawJob.company === 'string' ? rawJob.company : rawJob.company?.display_name || rawJob.companyName || 'Unknown Company');
   const location = decodeHtmlEntities(typeof rawJob.location === 'string' ? rawJob.location : rawJob.location?.display_name || 'Remote / Unspecified');
-  const created = rawJob.created || rawJob.publishedAt || rawJob.postedTime || new Date().toISOString();
+  const created = rawJob.created !== undefined
+    ? rawJob.created
+    : (rawJob.publishedAt || rawJob.postedTime || new Date().toISOString());
   let targetUrl = (rawJob.redirect_url || rawJob.job_url || rawJob.apply_url || rawJob.jobUrl || rawJob.applyUrl || rawJob.url || rawJob.link || '').trim();
   if (!targetUrl) {
     if (source === 'linkedin' || source === 'linkedin_jobs') {
@@ -123,6 +231,10 @@ function normalizeJob(rawJob, defaultSource = 'unknown') {
     company,
     location,
     created,
+    remote: rawJob.remote === true,
+    work_mode: rawJob.work_mode || '',
+    work_mode_from_filter: rawJob.work_mode_from_filter || '',
+    work_mode_confidence: rawJob.work_mode_confidence || '',
     contract_type: detectedContract,
     experience_level: rawJob.experienceLevel || rawJob.experience_level || 'Mid-Senior level',
     apply_url: targetUrl,
@@ -142,6 +254,9 @@ function toLightweightJobDTO(rawJob, defaultSource = 'unknown') {
   if (!rawJob) return null;
   const norm = normalizeJob(rawJob, defaultSource);
   if (!norm) return null;
+  if (rawJob._synthetic_injection === true) {
+    norm._synthetic_injection = true;
+  }
 
   let desc = String(norm.description || '');
   if (desc.includes('<') && desc.includes('>')) {
@@ -262,9 +377,11 @@ function runFreshnessFilter(items, maxHours = null, now = new Date(), timezone =
     try {
       const fs = require('fs');
       const path = require('path');
-      const settingsPath = fs.existsSync('/data/config/settings.json')
-        ? '/data/config/settings.json'
-        : path.join(__dirname, '..', '..', 'data', 'config', 'settings.json');
+      const settingsPath = process.env.DATA_DIR
+        ? path.join(process.env.DATA_DIR, 'config', 'settings.json')
+        : (fs.existsSync('/data/config/settings.json')
+          ? '/data/config/settings.json'
+          : path.join(__dirname, '..', '..', 'data', 'config', 'settings.json'));
       const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
       if (settings.freshness_hours !== undefined) limitHours = parseFloat(settings.freshness_hours);
     } catch (_) { }
@@ -363,11 +480,18 @@ function runGeoFilter(items, profileObj = null) {
     const mode = classifyWorkMode(title, loc, desc, { sourceRemote: job.remote === true });
     const isRemote = mode === 'remote';
 
-    const radius = profile.commute_radius_km || 50;
+    const radius = (profile.commute_radius_km !== undefined && profile.commute_radius_km !== null)
+      ? Number(profile.commute_radius_km)
+      : 50;
     if (!isJobLocationEligible(loc, locations, countryScope, isRemote, desc, job.source, radius)) {
       return false;
     }
-    if (typeof isJobWorkplaceEligible === 'function' && !isJobWorkplaceEligible(loc, desc, title, workType, isRemote)) {
+    if (typeof isJobWorkplaceEligible === 'function' && !isJobWorkplaceEligible(loc, desc, title, workType, isRemote, {
+      workMode: job.work_mode || (mode !== 'unknown' ? mode : ''),
+      workModeFromFilter: job.work_mode_from_filter || '',
+      source: job.source || '',
+      isPreview: String(desc || '').trim().length < 350
+    })) {
       return false;
     }
     return true;
@@ -375,30 +499,14 @@ function runGeoFilter(items, profileObj = null) {
 }
 
 // ── 3. Heuristic Scoring (CPU Fallback) ─────────────────────────────────────
-function evaluateDynamicTitleFit(jobTitle, targetTitles = []) {
-  if (!jobTitle) return 0;
-  if (!Array.isArray(targetTitles) || targetTitles.length === 0) return 85;
-  try {
-    const { verifyRoleCategoryRelevance } = require('../core/geo-helper');
-    if (typeof verifyRoleCategoryRelevance === 'function' && !verifyRoleCategoryRelevance(jobTitle, '', targetTitles)) {
-      return 15;
-    }
-  } catch (_) { }
-  return 85;
-}
-
 function getMasterProfile() {
   const fs = require('fs');
   const path = require('path');
-  const paths = [
-    process.env.DATA_DIR ? path.join(__dirname, '..', '..', 'data', 'profiles', 'master-profile.json') : null,
-    path.join(__dirname, '../../../data/profiles/master-profile.json'),
-    '/data/profiles/master-profile.json',
-  ].filter(Boolean);
-
-  for (const p of paths) {
-    try { if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (_) { }
-  }
+  const { getDataDir } = require('../core/common-utils');
+  const p = path.join(getDataDir(), 'profiles', 'master-profile.json');
+  try {
+    if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, 'utf8'));
+  } catch (_) { }
   return {};
 }
 
@@ -431,9 +539,15 @@ function computeHeuristicScore(job, profileObj = null, settingsObj = null) {
   ].join(' ').toLowerCase();
 
   const targetTitles = profile.target_titles || settings.target_roles || (profile.basics?.title ? [profile.basics.title] : []);
-  const locations = profile.locations || settings.target_locations || (profile.basics?.location ? [profile.basics.location] : []);
-  const countryScope = profile.country_scope || settings.target_country || 'GLOBAL';
-  const workType = profile.work_type || settings.work_type || 'Open to All';
+  const locations = (Array.isArray(settings?.locations) && settings.locations.length > 0)
+    ? settings.locations
+    : ((Array.isArray(settings?.target_locations) && settings.target_locations.length > 0)
+      ? settings.target_locations
+      : (profile.locations || (profile.basics?.location ? [profile.basics.location] : [])));
+  const countryScope = (settings?.country_scope && settings.country_scope !== 'AUTO')
+    ? settings.country_scope
+    : (settings?.target_country || profile.country_scope || 'GLOBAL');
+  const workType = settings?.work_type || profile.work_type || 'Open to All';
 
   const disqs = [];
   let skillsScore = 70;
@@ -454,185 +568,223 @@ function computeHeuristicScore(job, profileObj = null, settingsObj = null) {
     });
   }
 
-      // Unified algorithmic JD demand extraction (works identically across all 100+ industries)
-      let jobDemands = [];
-      try {
-        const extracted = extractJDKeywords(job.description || '', Array.isArray(job.requirements) ? job.requirements : [], profile);
-        jobDemands = extracted
-          .map(k => (typeof k === 'string' ? k : (k?.term || '')).toLowerCase().trim())
-          .filter(t => t.length >= 2);
-      } catch (_) { }
+  // Unified algorithmic JD demand extraction (works identically across all 100+ industries)
+  let jobDemands = [];
+  try {
+    const extracted = extractJDKeywords(job.description || '', Array.isArray(job.requirements) ? job.requirements : [], profile);
+    jobDemands = extracted
+      .map(k => (typeof k === 'string' ? k : (k?.term || '')).toLowerCase().trim())
+      .filter(t => t.length >= 2);
+  } catch (_) { }
 
-      const matchesEvidence = (term, evidenceStr) => {
-        if (!term || !evidenceStr) return false;
-        if (term.length <= 3) {
-          return new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(evidenceStr);
-        }
-  return evidenceStr.includes(term);
-};
+  const matchesEvidence = (term, evidenceStr) => {
+    if (!term || !evidenceStr) return false;
+    if (term.length <= 3) {
+      return new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(evidenceStr);
+    }
+    return evidenceStr.includes(term);
+  };
 
   const missingDemandsFromJob = jobDemands.filter(term =>
     !matchedSkills.some(ms => ms.includes(term) || term.includes(ms)) &&
     !matchesEvidence(term, supplementalEvidence)
   );
 
-// Also credit JD demands evidenced in supplementalEvidence (projects/custom_sections/experience)
-const extraMatchedFromDemands = jobDemands.filter(term =>
-  !matchedSkills.some(ms => ms.includes(term) || term.includes(ms)) &&
-  matchesEvidence(term, supplementalEvidence)
-);
-if (extraMatchedFromDemands.length > 0) {
-  matchedSkills = [...new Set([...matchedSkills, ...extraMatchedFromDemands])];
-}
-
-const totalJobDemands = Math.max(matchedSkills.length + missingDemandsFromJob.length, matchedSkills.length);
-
-// Check if role domain is aligned with candidate target titles
-let isRoleAligned = true;
-try {
-  const { verifyRoleCategoryRelevance } = require('../core/geo-helper');
-  if (typeof verifyRoleCategoryRelevance === 'function') {
-    isRoleAligned = verifyRoleCategoryRelevance(title, desc, targetTitles);
+  // Also credit JD demands evidenced in supplementalEvidence (projects/custom_sections/experience)
+  const extraMatchedFromDemands = jobDemands.filter(term =>
+    !matchedSkills.some(ms => ms.includes(term) || term.includes(ms)) &&
+    matchesEvidence(term, supplementalEvidence)
+  );
+  if (extraMatchedFromDemands.length > 0) {
+    matchedSkills = [...new Set([...matchedSkills, ...extraMatchedFromDemands])];
   }
-} catch (_) { }
 
-if (!isRoleAligned) {
-  disqs.push('Role category is not aligned with target preferences.');
-}
+  const totalJobDemands = Math.max(matchedSkills.length + missingDemandsFromJob.length, matchedSkills.length);
 
-const isBriefSnippet = desc.trim().length < 400 || desc.trim().split(/\s+/).length < 60;
+  // Check if role domain is aligned with candidate target titles
+  let isRoleAligned = true;
+  try {
+    const { verifyRoleCategoryRelevance } = require('../core/geo-helper');
+    if (typeof verifyRoleCategoryRelevance === 'function') {
+      isRoleAligned = verifyRoleCategoryRelevance(title, desc, targetTitles);
+    }
+  } catch (_) { }
 
-const hasExactTitleMatch = targetTitles.some(t => {
-  const tLow = (t || '').toLowerCase().trim();
-  return tLow && title.toLowerCase().includes(tLow);
-});
+  if (!isRoleAligned) {
+    disqs.push('Role category is not aligned with target preferences.');
+  }
 
-if (!hasSkillKeywords && totalJobDemands === 0) {
-  // Unstated skills edge case: 75% if exact title match, 65% if partial/generic role aligned
-  skillsScore = hasExactTitleMatch ? 75 : (isRoleAligned ? 65 : 45);
-  skillsUnstated = true;
-} else if (isBriefSnippet && isRoleAligned && (totalJobDemands <= 1 || matchedSkills.length === 0)) {
-  // Snippet-Aware Scoring: brief excerpts that don't enumerate technical bullet points
-  skillsScore = hasExactTitleMatch ? 75 : 65;
-  skillsUnstated = true;
-} else if (matchedSkills.length === 0) {
-  // 0 skills matched on technical JD: poor fit (38% baseline for transferable/soft skills)
-  skillsScore = 38;
-} else {
-  // HR-Calibrated scoring curve with encouraging positive favorability (+20% baseline):
-  const matchRatio = matchedSkills.length / Math.max(totalJobDemands, 1);
-  let calculated;
+  const rawDesc = String(job.description || '');
+  const jdCompleteness = job.jd_completeness || classifyJdCompleteness(rawDesc, false);
+  const isTruncatedPreview = jdCompleteness === 'preview' && (/(?:\.{3,}|[…\u2026])\s*$/.test(rawDesc.trim()) || job.jd_completeness === 'preview');
+  const isBriefSnippet = desc.trim().length < 400 || desc.trim().split(/\s+/).length < 60;
 
-  if (totalJobDemands >= 10 && matchedSkills.length <= 3) {
-    // Wishlist realism: 2-3 core skills against a 10-25 item wishlist indicates solid foundation -> 65-74%
-    calculated = Math.round(55 + (matchRatio * 35) + (matchedSkills.length * 4));
-  } else if (matchedSkills.length >= 6 || (matchRatio >= 0.70 && matchedSkills.length >= 3)) {
-    // Exceptional fit: high volume of tools or majority of stack -> 85-96%
-    calculated = Math.round(75 + (matchRatio * 20) + Math.min(matchedSkills.length, 5));
-  } else if (matchedSkills.length >= 3 && matchRatio >= 0.40) {
-    // Solid fit: 3-5 core tools and reasonable coverage -> 72-82%
-    calculated = Math.round(62 + (matchRatio * 25) + (matchedSkills.length * 2));
-  } else if (matchedSkills.length >= 2) {
-    // Moderate/partial fit: 2 tools -> 60-68%
-    calculated = Math.round(54 + (matchRatio * 25) + (matchedSkills.length * 3));
+  const hasExactTitleMatch = targetTitles.some(t => {
+    const tLow = (t || '').toLowerCase().trim();
+    return tLow && title.toLowerCase().includes(tLow);
+  });
+
+  if (!hasSkillKeywords && totalJobDemands === 0) {
+    if (isTruncatedPreview) {
+      // Truncated aggregator preview with 0 visible skills: provisional non-inflated score
+      skillsScore = hasExactTitleMatch ? 58 : (isRoleAligned ? 52 : 40);
+      skillsUnstated = false;
+    } else {
+      // Genuine concise full/partial posting with unstated skills
+      skillsScore = hasExactTitleMatch ? 75 : (isRoleAligned ? 65 : 45);
+      skillsUnstated = true;
+    }
+  } else if (isBriefSnippet && isRoleAligned && (totalJobDemands <= 1 || matchedSkills.length === 0)) {
+    if (isTruncatedPreview && matchedSkills.length === 0) {
+      skillsScore = hasExactTitleMatch ? 58 : 52;
+      skillsUnstated = false;
+    } else {
+      skillsScore = hasExactTitleMatch ? 75 : 65;
+      skillsUnstated = !isTruncatedPreview;
+    }
+  } else if (matchedSkills.length === 0) {
+    // 0 skills matched on technical JD: poor fit (38% baseline for transferable/soft skills)
+    skillsScore = 38;
   } else {
-    // 1 tool match -> 50-58%
-    calculated = Math.round(48 + (matchRatio * 25) + 3);
+    // HR-Calibrated scoring curve with encouraging positive favorability (+20% baseline):
+    const matchRatio = matchedSkills.length / Math.max(totalJobDemands, 1);
+    let calculated;
+
+    if (totalJobDemands >= 10 && matchedSkills.length <= 3) {
+      // Wishlist realism: 2-3 core skills against a 10-25 item wishlist indicates solid foundation -> 65-74%
+      calculated = Math.round(55 + (matchRatio * 35) + (matchedSkills.length * 4));
+    } else if (matchedSkills.length >= 6 || (matchRatio >= 0.70 && matchedSkills.length >= 3)) {
+      // Exceptional fit: high volume of tools or majority of stack -> 85-96%
+      calculated = Math.round(75 + (matchRatio * 20) + Math.min(matchedSkills.length, 5));
+    } else if (matchedSkills.length >= 3 && matchRatio >= 0.40) {
+      // Solid fit: 3-5 core tools and reasonable coverage -> 72-82%
+      calculated = Math.round(62 + (matchRatio * 25) + (matchedSkills.length * 2));
+    } else if (matchedSkills.length >= 2) {
+      // Moderate/partial fit: 2 tools -> 60-68%
+      calculated = Math.round(54 + (matchRatio * 25) + (matchedSkills.length * 3));
+    } else {
+      // 1 tool match -> 50-58%
+      calculated = Math.round(48 + (matchRatio * 25) + 3);
+    }
+
+    skillsScore = Math.min(98, Math.max(35, calculated));
   }
 
-  skillsScore = Math.min(98, Math.max(35, calculated));
-}
+  // Seniority & Title Hierarchy Alignment
+  const wantsExec = targetTitles.some(t => /\b(director|vp|vice president|head of|chief|svp|avp)\b/i.test(t));
+  const wantsManager = wantsExec || targetTitles.some(t => /\b(manager|management)\b/i.test(t));
+  const wantsLead = targetTitles.some(t => /\b(lead|principal|staff|architect)\b/i.test(t));
+  const wantsSenior = wantsLead || targetTitles.some(t => /\b(senior|sr\.?|lead|principal)\b/i.test(t));
 
-// Seniority & Title Hierarchy Alignment
-const wantsExec = targetTitles.some(t => /\b(director|vp|vice president|head of|chief|svp|avp)\b/i.test(t));
-const wantsManager = wantsExec || targetTitles.some(t => /\b(manager|management)\b/i.test(t));
-const wantsLead = targetTitles.some(t => /\b(lead|principal|staff|architect)\b/i.test(t));
-const wantsSenior = wantsLead || targetTitles.some(t => /\b(senior|sr\.?|lead|principal)\b/i.test(t));
+  const isExecTitle = /\b(director|vp|vice president|head of|chief|svp|avp)\b/i.test(title);
+  const isManagerTitle = (/\b(manager|general manager)\b/i.test(title) || isExecTitle) && !/\b(product manager|project manager)\b/i.test(targetTitles.join(' '));
+  const isLeadTitle = /\b(team lead|tech lead|technical lead|lead analyst|lead developer|lead engineer|reporting lead|solutions lead)\b/i.test(title) || /^(lead|principal|staff|architect)\b/i.test(title);
+  const isSeniorTitle = /\b(senior|sr\.?)\b/i.test(title);
+  const isJuniorTitle = /\b(junior|jr\.?|intern|internship|co-op|entry level|graduate)\b/i.test(title);
 
-const isExecTitle = /\b(director|vp|vice president|head of|chief|svp|avp)\b/i.test(title);
-const isManagerTitle = (/\b(manager|general manager)\b/i.test(title) || isExecTitle) && !/\b(product manager|project manager)\b/i.test(targetTitles.join(' '));
-const isLeadTitle = /\b(team lead|tech lead|technical lead|lead analyst|lead developer|lead engineer|reporting lead|solutions lead)\b/i.test(title) || /^(lead|principal|staff|architect)\b/i.test(title);
-const isSeniorTitle = /\b(senior|sr\.?)\b/i.test(title);
-const isJuniorTitle = /\b(junior|jr\.?|intern|internship|co-op|entry level|graduate)\b/i.test(title);
+  let seniorityScore = 85;
 
-let seniorityScore = 85;
+  if (isExecTitle && !wantsExec) {
+    seniorityScore = 20;
+    disqs.push('Role is an Executive/Director position; candidate targets individual contributor roles.');
+  } else if (isManagerTitle && !wantsManager) {
+    seniorityScore = 25;
+    disqs.push('Role is a Manager/Executive level position; candidate targets individual contributor roles.');
+  } else if (isLeadTitle && !wantsLead) {
+    // Unrequested Lead/Staff roles capped below qualification threshold
+    seniorityScore = 55;
+    disqs.push('Role is a Lead/Principal position; candidate targets individual contributor / senior roles.');
+  } else if (isSeniorTitle && !wantsSenior) {
+    // Senior stretch match (78%) for mid-level candidates
+    seniorityScore = 78;
+  } else if (isLeadTitle && wantsLead) {
+    seniorityScore = 90;
+  } else if ((wantsExec || wantsManager) && isJuniorTitle) {
+    seniorityScore = 20;
+    disqs.push('Role is an entry-level/junior position; candidate is seeking management or executive roles.');
+  }
 
-if (isExecTitle && !wantsExec) {
-  seniorityScore = 20;
-  disqs.push('Role is an Executive/Director position; candidate targets individual contributor roles.');
-} else if (isManagerTitle && !wantsManager) {
-  seniorityScore = 25;
-  disqs.push('Role is a Manager/Executive level position; candidate targets individual contributor roles.');
-} else if (isLeadTitle && !wantsLead) {
-  // Unrequested Lead/Staff roles capped below qualification threshold
-  seniorityScore = 55;
-  disqs.push('Role is a Lead/Principal position; candidate targets individual contributor / senior roles.');
-} else if (isSeniorTitle && !wantsSenior) {
-  // Senior stretch match (78%) for mid-level candidates
-  seniorityScore = 78;
-} else if (isLeadTitle && wantsLead) {
-  seniorityScore = 90;
-} else if ((wantsExec || wantsManager) && isJuniorTitle) {
-  seniorityScore = 20;
-  disqs.push('Role is an entry-level/junior position; candidate is seeking management or executive roles.');
-}
+  // Deterministic Mandatory Language Veto (only enforced when candidate profile declares languages)
+  const requiredLangs = detectMandatoryLanguages(rawDesc);
+  const langCheck = checkMandatoryLanguageVeto(requiredLangs, profile.languages);
+  if (langCheck.veto) {
+    disqs.push(`Mandatory language requirement not in candidate profile: ${langCheck.missing.join(', ')}`);
+  }
 
-// Deterministic Location Gate & Radial Score
-const gateRes = locationGate(job, profile, settings);
-const locationScore = gateRes.score;
-if (!gateRes.pass && gateRes.reason) {
-  disqs.push(gateRes.reason);
-}
+  // Deterministic Location Gate & Radial Score
+  const gateRes = locationGate(job, profile, settings);
+  const locationScore = gateRes.score;
+  if (!gateRes.pass && gateRes.reason) {
+    disqs.push(gateRes.reason);
+  }
 
-const fnScore = isRoleAligned ? seniorityScore : 15;
+  const fnScore = isRoleAligned ? seniorityScore : 15;
 
-// 4-Pillar Scoring v2: 45% Skills + 30% Seniority + 10% Function + 15% Location (Gate)
-const overall = combine({
-  skills: skillsScore,
-  seniority: seniorityScore,
-  fn: fnScore,
-  location: locationScore,
-  gateFailed: !gateRes.pass,
-  disqs
-});
+  // 4-Pillar Scoring v2: 45% Skills + 30% Seniority + 10% Function + 15% Location (Gate)
+  let overall = combine({
+    skills: skillsScore,
+    seniority: seniorityScore,
+    fn: fnScore,
+    location: locationScore,
+    gateFailed: !gateRes.pass,
+    disqs
+  });
+  if (langCheck.veto) {
+    overall = Math.min(overall, 32);
+  }
 
-const minThreshold = (settings.score_threshold !== undefined)
-  ? Number(settings.score_threshold)
-  : ((typeof process !== 'undefined' && process.env?.MIN_SCORE_THRESHOLD) ? Number(process.env.MIN_SCORE_THRESHOLD) : 60);
-const isQualified = overall >= minThreshold && disqs.length === 0 && gateRes.pass;
+  const minThreshold = (settings.score_threshold !== undefined)
+    ? Number(settings.score_threshold)
+    : ((typeof process !== 'undefined' && process.env?.MIN_SCORE_THRESHOLD) ? Number(process.env.MIN_SCORE_THRESHOLD) : 60);
+  const isQualified = overall >= minThreshold && disqs.length === 0 && gateRes.pass;
+  const { score_confidence, score_evidence } = computeScoreEvidenceAndConfidence({
+    jdCompleteness,
+    totalObservedSkills: totalJobDemands,
+    hasTitle: Boolean(title.trim()),
+    hasLocation: Boolean(job.location)
+  });
+  const verdictBand = computeVerdictBand(overall);
+  const previewNotice = (jdCompleteness === 'preview')
+    ? 'Preview only — employer page could not be loaded; score is provisional.'
+    : '';
 
-return {
-  ...job,
-  score: overall,
-  overall_score: overall,
-  should_apply: isQualified,
-  skills_edge_case: skillsUnstated,
-  scoring_pillars: {
-    formula: '45% skills + 30% seniority + 10% function + 15% location (gate)',
-    skills_fit_score: skillsScore,
-    seniority_fit_score: seniorityScore,
-    function_fit_score: fnScore,
-    location_fit_score: locationScore,
-    location_gate_passed: gateRes.pass,
-    matched_skills: matchedSkills,
-    unstated_skills_default: skillsUnstated
-  },
-  breakdown: {
-    skills_fit_score: skillsScore,
-    seniority_fit_score: seniorityScore,
-    function_fit_score: fnScore,
-    location_fit_score: locationScore,
-    title_fit_score: fnScore
-  },
-  disqualification_reasons: disqs,
-  priority_level: overall >= 85 ? 'High' : overall >= minThreshold ? 'Medium' : 'Low',
-  key_matched_skills: matchedSkills.slice(0, 10).map(s => s.toUpperCase()),
-  missing_skills: [],
-  notes_concerns: skillsUnstated ? 'Brief or unstated skills posting — positive baseline applied on target role alignment.' : '',
-  reasoning: disqs.length > 0 ? disqs[0] : (skillsUnstated ? 'Brief posting evaluated with positive baseline on target role alignment.' : `Evaluated core skills (${skillsScore}%), seniority (${seniorityScore}%), and location (${locationScore}%).`),
-  why_this_fits: disqs.length > 0 ? 'Seniority / level mismatch' : `Alignment across skills (${skillsScore}%) and location (${locationScore}%)`,
-  parse_error: false
-};
+  return {
+    ...job,
+    score: overall,
+    overall_score: overall,
+    should_apply: isQualified,
+    jd_completeness: jdCompleteness,
+    score_confidence,
+    score_evidence,
+    verdict_band: verdictBand,
+    languages_required: requiredLangs,
+    skills_edge_case: skillsUnstated,
+    scoring_pillars: {
+      formula: '45% skills + 30% seniority + 10% function + 15% location (gate)',
+      skills_fit_score: skillsScore,
+      seniority_fit_score: seniorityScore,
+      function_fit_score: fnScore,
+      location_fit_score: locationScore,
+      location_gate_passed: gateRes.pass,
+      matched_skills: matchedSkills,
+      unstated_skills_default: skillsUnstated
+    },
+    breakdown: {
+      skills_fit_score: skillsScore,
+      seniority_fit_score: seniorityScore,
+      function_fit_score: fnScore,
+      location_fit_score: locationScore,
+      title_fit_score: fnScore
+    },
+    disqualification_reasons: disqs,
+    priority_level: overall >= 85 ? 'High' : overall >= minThreshold ? 'Medium' : 'Low',
+    key_matched_skills: matchedSkills.slice(0, 10).map(s => s.toUpperCase()),
+    missing_skills: missingDemandsFromJob.slice(0, 10),
+    notes_concerns: previewNotice || (skillsUnstated ? 'Brief or unstated skills posting — positive baseline applied on target role alignment.' : ''),
+    reasoning: disqs.length > 0 ? disqs[0] : (previewNotice || (skillsUnstated ? 'Brief posting evaluated with positive baseline on target role alignment.' : `Evaluated core skills (${skillsScore}%), seniority (${seniorityScore}%), and location (${locationScore}%).`)),
+    why_this_fits: disqs.length > 0 ? (langCheck.veto ? 'Language requirement mismatch' : 'Seniority / level mismatch') : `Alignment across skills (${skillsScore}%) and location (${locationScore}%)`,
+    parse_error: false
+  };
 }
 
 // ── LLM Parse Score ─────────────────────────────────────────────────────────
@@ -692,18 +844,32 @@ function runParseScore(item, profileObj = null, settingsObj = null) {
   const settings = sett || {};
   const b = parsed.breakdown || {};
   const descText = String(item.json.description || item.json.snippet || item.json.details || '').trim();
+  const jdCompleteness = item.json.jd_completeness || (descText ? classifyJdCompleteness(descText, false) : 'full');
+  const isTruncatedPreview = jdCompleteness === 'preview' && (/(?:\.{3,}|[…\u2026])\s*$/.test(descText) || item.json.jd_completeness === 'preview');
+  const initialLlmSkillsCount = (Array.isArray(parsed.key_matched_skills) ? parsed.key_matched_skills.length : 0) +
+    (Array.isArray(parsed.missing_skills) ? parsed.missing_skills.length : 0);
 
-  // Pillar 1: Skills Match (40% Weight) with 90% Edge Case
+  // Pillar 1: Skills Match (45% Weight) with Honest Preview vs Concise Full-Posting Handling
   let skillsFit = typeof b.skills_fit_score === 'number'
     ? b.skills_fit_score
-    : (typeof parsed.skills_fit_score === 'number' ? parsed.skills_fit_score : 75);
+    : (typeof parsed.skills_fit_score === 'number' ? parsed.skills_fit_score : (isTruncatedPreview ? 58 : 75));
 
-  const hasNoSkillsListed = parsed.skills_edge_case === true ||
+  const hasNoSkillsListed = !isTruncatedPreview && initialLlmSkillsCount === 0 && (
+    parsed.skills_edge_case === true ||
     parsed.skills_unstated_default === true ||
     ((b.skills_fit_score === 90 || b.skills_fit_score === 75 || b.skills_fit_score === 70) && /skills not specified|concise posting|positive baseline/i.test(parsed.notes_concerns || '')) ||
-    (skillsFit === 0 && descText.length < 300 && !/\b(requirements|qualifications|skills|experience with|proficient in|technologies|tools|requir)\b/i.test(descText));
+    (skillsFit === 0 && descText.length < 300 && !/\b(requirements|qualifications|skills|experience with|proficient in|technologies|tools|requir)\b/i.test(descText))
+  );
 
-  if (hasNoSkillsListed) {
+  if (isTruncatedPreview && initialLlmSkillsCount === 0 && skillsFit > 62) {
+    // Prevent unverified 75-95% inflation on truncated aggregator previews with zero visible skills
+    skillsFit = 58;
+    parsed.skills_edge_case = false;
+    parsed.skills_unstated_default = false;
+    if (!/provisional|preview only/i.test(parsed.notes_concerns || '')) {
+      parsed.notes_concerns = 'Preview only — employer page could not be loaded; score is provisional.';
+    }
+  } else if (hasNoSkillsListed) {
     skillsFit = 75;
     parsed.skills_edge_case = true;
     parsed.skills_unstated_default = true;
@@ -743,8 +909,25 @@ function runParseScore(item, profileObj = null, settingsObj = null) {
     disqs.push('Role is an entry-level/junior position; candidate is seeking management or executive roles.');
   }
 
-  // Deterministic Location Gate & Radial Score
-  const gateRes = locationGate(item.json, profile, settings);
+  // Deterministic Mandatory Language Veto (only enforced when candidate profile declares languages)
+  const requiredLangs = detectMandatoryLanguages(descText);
+  const langCheck = checkMandatoryLanguageVeto(requiredLangs, profile.languages);
+  if (langCheck.veto) {
+    const langReason = `Mandatory language requirement not in candidate profile: ${langCheck.missing.join(', ')}`;
+    if (!disqs.some(d => /mandatory language/i.test(String(d)))) {
+      disqs.push(langReason);
+    }
+  }
+
+  // Deterministic Location Gate & Radial Score (with AI-verified grounded work-mode when available)
+  const rawAiWorkMode = parsed.detected_work_mode || parsed.work_type || '';
+  const rawAiWorkEvidence = parsed.work_mode_evidence || '';
+  const fullContextForWork = `${item.json?.title || ''} ${item.json?.location || ''} ${descText}`;
+  const groundedAiWork = verifyGroundedWorkModeEvidence(rawAiWorkMode, rawAiWorkEvidence, fullContextForWork);
+  const gateInputJob = groundedAiWork.grounded
+    ? { ...item.json, ai_work_mode: groundedAiWork.mode, ai_work_mode_evidence: groundedAiWork.evidence }
+    : item.json;
+  const gateRes = locationGate(gateInputJob, profile, settings);
   const locationFit = gateRes.score;
   if (!gateRes.pass && gateRes.reason) {
     disqs.push(gateRes.reason);
@@ -768,7 +951,7 @@ function runParseScore(item, profileObj = null, settingsObj = null) {
   }
 
   // 4-Pillar Scoring v2: 45% Skills + 30% Seniority + 10% Function + 15% Location (Gate)
-  const overall = combine({
+  let overall = combine({
     skills: skillsFit,
     seniority: seniorityFit,
     fn: fnFit,
@@ -776,6 +959,9 @@ function runParseScore(item, profileObj = null, settingsObj = null) {
     gateFailed: !gateRes.pass,
     disqs
   });
+  if (langCheck.veto) {
+    overall = Math.min(overall, 32);
+  }
 
   const minThreshold = (settings.score_threshold !== undefined)
     ? Number(settings.score_threshold)
@@ -785,77 +971,211 @@ function runParseScore(item, profileObj = null, settingsObj = null) {
   const safetyTier = overall >= 80 ? 'Strongest Application' : overall >= 60 ? 'Safe Opportunity' : 'Stretch Opportunity';
 
   // Ground & clean LLM/board skill lists against candidate profile using Single Canonical Skill Ledger
-  const rawScoreSkillCandidates = [
-    ...(Array.isArray(parsed.key_matched_skills) ? parsed.key_matched_skills : []),
-    ...(Array.isArray(parsed.missing_skills) ? parsed.missing_skills : []),
-    ...(Array.isArray(item.json?.skills) ? item.json.skills : []),
-    ...(Array.isArray(item.json?.required_skills) ? item.json.required_skills : [])
-  ];
-  let reconciledSkillFields = {};
-  if (rawScoreSkillCandidates.length > 0) {
-    const { reconcileJobSkills } = require('./tailor-gap-classifier');
-    const ledger = reconcileJobSkills(rawScoreSkillCandidates, profile, {
-      targetRole: item.json?.title || '',
-      company: item.json?.company || '',
-      location: item.json?.location || '',
-      confirmedSkills: Array.isArray(item.json?.confirmed_skills) ? item.json.confirmed_skills : []
+  // Phase 154: AI-First Authoritative Skill Ledger — when Gemini emits structured required_skills (>= 3)
+  // or rich matched+missing (>= 5), trust AI extraction directly via profession-neutral structural guard
+  // instead of polluting with regex guesses. Fall back to hybrid deterministic extraction only when sparse.
+  const llmRequiredSkills = Array.isArray(parsed.required_skills) ? parsed.required_skills : [];
+  const llmPreferredSkills = Array.isArray(parsed.preferred_skills) ? parsed.preferred_skills : [];
+  const hasAuthoritativeLlmSkills = llmRequiredSkills.length >= 3 || (initialLlmSkillsCount >= 5 && llmRequiredSkills.length >= 1);
+
+  let extractedFromFullJd = [];
+  let extractedReqFromFullJd = [];
+  let extractedPrefFromFullJd = [];
+    if (!hasAuthoritativeLlmSkills && jdCompleteness === 'full' && descText.length >= 400) {
+      try {
+        const ext = extractRoleRequirements(descText, profile, {
+          targetRole: item.json?.title || '',
+          company: item.json?.company || '',
+          location: item.json?.location || ''
+        });
+        if (Array.isArray(ext?.requiredCandidates)) extractedReqFromFullJd = ext.requiredCandidates.slice(0, 25);
+        if (Array.isArray(ext?.preferredCandidates)) extractedPrefFromFullJd = ext.preferredCandidates.slice(0, 15);
+        if (Array.isArray(ext?.allCandidates)) extractedFromFullJd = ext.allCandidates.slice(0, 35);
+      } catch (_) { }
+    }
+
+    const rawScoreSkillCandidates = hasAuthoritativeLlmSkills
+      ? [
+        ...llmRequiredSkills,
+        ...llmPreferredSkills,
+        ...(Array.isArray(parsed.key_matched_skills) ? parsed.key_matched_skills : []),
+        ...(Array.isArray(parsed.missing_skills) ? parsed.missing_skills : [])
+      ]
+      : [
+        ...llmRequiredSkills,
+        ...llmPreferredSkills,
+        ...(Array.isArray(parsed.key_matched_skills) ? parsed.key_matched_skills : []),
+        ...(Array.isArray(parsed.missing_skills) ? parsed.missing_skills : []),
+        ...(Array.isArray(item.json?.skills) ? item.json.skills : []),
+        ...(Array.isArray(item.json?.required_skills) ? item.json.required_skills : []),
+        ...extractedFromFullJd
+      ];
+    let reconciledSkillFields = {};
+    if (rawScoreSkillCandidates.length > 0) {
+      const { reconcileJobSkills, buildCanonicalSkillLedger, SKILL_LEDGER_V5 } = require('./tailor-gap-classifier');
+      const { canonicalizeSkillAlias, isProseClauseNoise } = require('./canonical-skill-registry');
+      const jobsDb = require('../core/jobs-db');
+      const liveSemanticMatches = Array.isArray(parsed.semantic_matches) ? parsed.semantic_matches : [];
+      if (liveSemanticMatches.length > 0 && typeof jobsDb.upsertSkillEquivalences === 'function') {
+        try { jobsDb.upsertSkillEquivalences(liveSemanticMatches); } catch (_) { }
+      }
+      const cachedSemanticMatches = typeof jobsDb.getCachedSkillEquivalences === 'function'
+        ? jobsDb.getCachedSkillEquivalences(rawScoreSkillCandidates)
+        : [];
+      const combinedSemanticMatches = [...liveSemanticMatches, ...cachedSemanticMatches];
+      const reqInputs = hasAuthoritativeLlmSkills
+        ? llmRequiredSkills
+        : [...llmRequiredSkills, ...extractedReqFromFullJd];
+      const prefInputs = hasAuthoritativeLlmSkills
+        ? llmPreferredSkills
+        : [...llmPreferredSkills, ...extractedPrefFromFullJd];
+      const altGroups = Array.isArray(parsed.alternative_skill_groups) ? parsed.alternative_skill_groups : [];
+
+      if (reqInputs.length > 0) {
+        const v5 = buildCanonicalSkillLedger(item.json, profile, {
+          requiredSkills: reqInputs,
+          preferredSkills: prefInputs,
+          alternativeSkillGroups: altGroups,
+          targetRole: item.json?.title || '',
+          company: item.json?.company || '',
+          location: item.json?.location || '',
+          confirmedSkills: Array.isArray(item.json?.confirmed_skills) ? item.json.confirmed_skills : [],
+          trustAiSkills: hasAuthoritativeLlmSkills,
+          semanticMatches: combinedSemanticMatches
+        });
+        reconciledSkillFields = {
+          _skill_ledger_version: SKILL_LEDGER_V5,
+          requirements: v5.requirements,
+          required_skills: v5.required_skills,
+          preferred_skills: v5.preferred_skills,
+          alternative_skill_groups: v5.alternative_skill_groups,
+          key_matched_skills: v5.key_matched_skills,
+          supported_by_resume: v5.supported_by_resume,
+          missing_skills: v5.missing_skills.slice(0, 20),
+          hard_gaps: v5.hard_gaps.slice(0, 20),
+          _skill_source: hasAuthoritativeLlmSkills ? 'llm_v1' : 'hybrid_fallback'
+        };
+      } else {
+        const ledger = reconcileJobSkills(rawScoreSkillCandidates, profile, {
+          targetRole: item.json?.title || '',
+          company: item.json?.company || '',
+          location: item.json?.location || '',
+          confirmedSkills: Array.isArray(item.json?.confirmed_skills) ? item.json.confirmed_skills : [],
+          trustAiSkills: hasAuthoritativeLlmSkills,
+          semanticMatches: combinedSemanticMatches
+        });
+        const allowedSet = new Set(ledger.requirements.map(s => s.toLowerCase()));
+        const normList = (arr, excl = new Set()) => {
+          const out = [];
+          const seen = new Set();
+          for (const s of arr) {
+            const c = canonicalizeSkillAlias(String(s || '').trim());
+            if (!c || isProseClauseNoise(c)) continue;
+            const k = c.toLowerCase();
+            if (!allowedSet.has(k) || excl.has(k) || seen.has(k)) continue;
+            seen.add(k);
+            out.push(c);
+          }
+          return out;
+        };
+        const required_skills = normList([...llmRequiredSkills, ...extractedReqFromFullJd]);
+        const reqLow = new Set(required_skills.map(s => s.toLowerCase()));
+        const preferred_skills = normList([...llmPreferredSkills, ...extractedPrefFromFullJd], reqLow);
+        const orderedMissing = [...ledger.missing_skills].sort((a, b) => {
+          const aReq = reqLow.has(a.toLowerCase()) ? 1 : 0;
+          const bReq = reqLow.has(b.toLowerCase()) ? 1 : 0;
+          return bReq - aReq;
+        }).slice(0, 20);
+        reconciledSkillFields = {
+          _skill_ledger_version: SKILL_LEDGER_V5,
+          requirements: ledger.requirements,
+          required_skills,
+          preferred_skills,
+          alternative_skill_groups: altGroups,
+          key_matched_skills: ledger.key_matched_skills,
+          supported_by_resume: ledger.supported_by_resume,
+          missing_skills: orderedMissing,
+          hard_gaps: orderedMissing,
+          _skill_source: hasAuthoritativeLlmSkills ? 'llm_v1' : 'hybrid_fallback'
+        };
+      }
+    }
+
+    const finalMatchedCount = Array.isArray(reconciledSkillFields.key_matched_skills)
+      ? reconciledSkillFields.key_matched_skills.length
+      : (Array.isArray(parsed.key_matched_skills) ? parsed.key_matched_skills.length : 0);
+    const finalMissingCount = Array.isArray(reconciledSkillFields.missing_skills)
+      ? reconciledSkillFields.missing_skills.length
+      : (Array.isArray(parsed.missing_skills) ? parsed.missing_skills.length : 0);
+
+    const { score_confidence, score_evidence } = computeScoreEvidenceAndConfidence({
+      jdCompleteness,
+      totalObservedSkills: finalMatchedCount + finalMissingCount,
+      hasTitle: Boolean(item.json?.title),
+      hasLocation: Boolean(item.json?.location)
     });
-    reconciledSkillFields = {
-      requirements: ledger.requirements,
-      key_matched_skills: ledger.key_matched_skills,
-      supported_by_resume: ledger.supported_by_resume,
-      missing_skills: ledger.missing_skills,
-      hard_gaps: ledger.hard_gaps
+    const verdictBand = computeVerdictBand(overall);
+
+    const merged = {
+      ...parsed,
+      ...reconciledSkillFields,
+      work_mode: gateRes.mode || item.json?.work_mode || 'unknown',
+      detected_work_mode: groundedAiWork.grounded ? groundedAiWork.mode : (gateRes.mode || 'unknown'),
+      work_mode_evidence: groundedAiWork.grounded ? groundedAiWork.evidence : '',
+      distance_km: gateRes.distance_km !== undefined ? gateRes.distance_km : null,
+      score: overall,
+      overall_score: overall,
+      should_apply: shouldApply,
+      jd_completeness: jdCompleteness,
+      score_confidence,
+      score_evidence,
+      verdict_band: verdictBand,
+      languages_required: requiredLangs,
+      priority_level: priorityLevel,
+      safety_tier: safetyTier,
+      disqualification_reasons: disqs,
+      skills_edge_case: parsed.skills_edge_case || parsed.skills_unstated_default || false,
+      scoring_pillars: {
+        formula: '45% skills + 30% seniority + 10% function + 15% location (gate)',
+        skills_fit_score: skillsFit,
+        seniority_fit_score: seniorityFit,
+        function_fit_score: fnFit,
+        location_fit_score: locationFit,
+        location_gate_passed: gateRes.pass,
+        unstated_skills_default: Boolean(parsed.skills_edge_case || parsed.skills_unstated_default)
+      },
+      breakdown: {
+        skills_fit_score: skillsFit,
+        seniority_fit_score: seniorityFit,
+        function_fit_score: fnFit,
+        location_fit_score: locationFit,
+        title_fit_score: fnFit
+      },
+      scored_by: item.json?.scored_by || 'Gemini',
+      scoring_model: item.json?.scoring_model || parsed.scoring_model || '',
+      parse_error: false
     };
+
+    Object.assign(item.json, merged);
+    Object.assign(item, item.json);
+
+    return item;
   }
 
-  const merged = {
-    ...parsed,
-    ...reconciledSkillFields,
-    score: overall,
-    overall_score: overall,
-    should_apply: shouldApply,
-    priority_level: priorityLevel,
-    safety_tier: safetyTier,
-    disqualification_reasons: disqs,
-    skills_edge_case: parsed.skills_edge_case || parsed.skills_unstated_default || false,
-    scoring_pillars: {
-      formula: '45% skills + 30% seniority + 10% function + 15% location (gate)',
-      skills_fit_score: skillsFit,
-      seniority_fit_score: seniorityFit,
-      function_fit_score: fnFit,
-      location_fit_score: locationFit,
-      location_gate_passed: gateRes.pass,
-      unstated_skills_default: Boolean(parsed.skills_edge_case || parsed.skills_unstated_default)
-    },
-    breakdown: {
-      skills_fit_score: skillsFit,
-      seniority_fit_score: seniorityFit,
-      function_fit_score: fnFit,
-      location_fit_score: locationFit,
-      title_fit_score: fnFit
-    },
-    scored_by: item.json?.scored_by || 'Gemini',
-    scoring_model: item.json?.scoring_model || parsed.scoring_model || '',
-    parse_error: false
+  module.exports = {
+    decodeHtmlEntities,
+    detectContractType,
+    canonicalizeListingUrl,
+    extractRequisitionToken,
+    verifyGroundedWorkModeEvidence,
+    normalizeJob,
+    toLightweightJobDTO,
+    calculateEffectiveFreshnessWindowMs,
+    runFreshnessFilter,
+    runDedupFilter,
+    runGeoFilter,
+    runParseScore,
+    computeHeuristicScore,
+    computeVerdictBand,
+    computeScoreEvidenceAndConfidence
   };
-
-  Object.assign(item.json, merged);
-  Object.assign(item, merged);
-
-  return item;
-}
-
-module.exports = {
-  decodeHtmlEntities,
-  detectContractType,
-  normalizeJob,
-  toLightweightJobDTO,
-  calculateEffectiveFreshnessWindowMs,
-  runFreshnessFilter,
-  runDedupFilter,
-  runGeoFilter,
-  runParseScore,
-  evaluateDynamicTitleFit,
-  computeHeuristicScore
-};

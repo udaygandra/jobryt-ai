@@ -1,8 +1,7 @@
 /**
  * linkedin-guest-scraper.js — High-Speed Zero-Auth LinkedIn Guest Portal Scraper
  *
- * Reverse-engineered from ai-job-search (.agents/skills/linkedin-search).
- * Uses public unauthenticated "jobs-guest" endpoints:
+ * Uses public unauthenticated LinkedIn guest job search and detail endpoints:
  *   - Search: https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search
  *   - Detail: https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{id}
  *

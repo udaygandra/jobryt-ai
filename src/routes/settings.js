@@ -6,7 +6,7 @@ const express = require('express');
 const router = express.Router();
 const path = require('path');
 const fs = require('fs');
-const { getDataDir, writeFileAtomicSync, maskSecret } = require('../../scripts/core/common-utils');
+const { getDataDir, getRuntimeEnvFilePath, writeFileAtomicSync, maskSecret } = require('../../scripts/core/common-utils');
 const settingsHelper = require('../../scripts/core/settings-helper');
 
 const ALLOWED_ENV_KEYS = new Set([
@@ -32,8 +32,10 @@ const ALLOWED_ENV_KEYS = new Set([
 ]);
 
 const rootDir = path.resolve(__dirname, '../../');
-const dataDir = getDataDir();
-const profilesDir = path.join(dataDir, 'profiles');
+
+function getEnvFilePath() {
+  return getRuntimeEnvFilePath(rootDir);
+}
 
 // GET /api/settings
 router.get('/', (req, res) => {
@@ -125,12 +127,14 @@ router.get('/cities', (req, res) => {
       }
     }
 
-    // Apply text search query if specified
+    // Apply text search query if specified (NFD diacritic-insensitive so "Krakow" matches "Kraków", "Munchen" matches "München", etc.)
     if (querySearch) {
+      const stripDiacritics = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const normQuery = stripDiacritics(querySearch);
       cityObjects = cityObjects.filter(c =>
-        c.city.toLowerCase().includes(querySearch) ||
-        (c.formatted && c.formatted.toLowerCase().includes(querySearch)) ||
-        (c.region && c.region.toLowerCase().includes(querySearch))
+        stripDiacritics(c.city).includes(normQuery) ||
+        stripDiacritics(c.formatted).includes(normQuery) ||
+        stripDiacritics(c.region).includes(normQuery)
       );
     }
 
@@ -193,12 +197,96 @@ router.post('/', (req, res) => {
     if (Array.isArray(newSettings.locations)) {
       newSettings.locations = newSettings.locations.slice(0, 5);
     }
+    if (Array.isArray(newSettings.target_companies)) {
+      const { detectAtsBoardFromUrl, MAX_TARGET_COMPANIES } = require('../../scripts/engine/ats-watchlist-fetcher');
+      const seenBoardUrls = new Set();
+      const sanitized = [];
+      for (const item of newSettings.target_companies) {
+        if (!item || typeof item !== 'object' || !item.url) continue;
+        const detected = detectAtsBoardFromUrl(String(item.url).trim());
+        if (!detected) continue;
+        const key = detected.apiUrl.toLowerCase();
+        if (seenBoardUrls.has(key)) continue;
+        seenBoardUrls.add(key);
+        sanitized.push({
+          id: String(item.id || `tc_${Date.now()}_${sanitized.length}`),
+          company: String(item.company || detected.company).trim().slice(0, 120),
+          url: String(item.url).trim().slice(0, 500),
+          ats: detected.ats,
+          added_at: String(item.added_at || new Date().toISOString())
+        });
+        if (sanitized.length >= MAX_TARGET_COMPANIES) break;
+      }
+      newSettings.target_companies = sanitized;
+    }
+    // Never allow general preference saves to overwrite stored API keys (managed exclusively via /ai-keys, /llm-key, /adzuna)
+    if (newSettings && typeof newSettings === 'object' && 'api_keys' in newSettings) {
+      delete newSettings.api_keys;
+    }
     const updated = settingsHelper.updateSettings(newSettings);
     const safeUpdated = settingsHelper.redactSettingsForClient(updated);
 
     res.json({ success: true, ...safeUpdated, settings: safeUpdated });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/settings/target-companies/detect — Smart Company Name or Careers URL auto-discovery + live verification (SSRF-hardened, 0 LLM tokens)
+router.post('/target-companies/detect', async (req, res) => {
+  try {
+    const rawInput = String(req.body?.query || req.body?.url || '').trim();
+    if (!rawInput || rawInput.length < 2) {
+      return res.status(400).json({ success: false, error: 'Enter at least 2 characters for a company name or paste a valid https:// careers URL.' });
+    }
+    if (rawInput.length > 500) {
+      return res.status(400).json({ success: false, error: 'Input is too long (maximum 500 characters).' });
+    }
+    if (/^(?:javascript|data|file|vbscript):/i.test(rawInput)) {
+      return res.status(400).json({ success: false, error: 'Blocked unsafe URL scheme. Only https:// URLs or company names are allowed.' });
+    }
+    if (/^https?:\/\//i.test(rawInput)) {
+      const { validatePublicUrl } = require('../../scripts/engine/jd-fetcher');
+      try {
+        await validatePublicUrl(rawInput);
+      } catch (ssrfErr) {
+        return res.status(400).json({ success: false, error: `Blocked unsafe URL: ${ssrfErr.message}` });
+      }
+    }
+    const { discoverAtsBoard, detectAtsBoardFromUrl } = require('../../scripts/engine/ats-watchlist-fetcher');
+    const result = await discoverAtsBoard(rawInput, { timeoutMs: 6000 });
+    if (!result.found) {
+      return res.status(400).json({
+        success: false,
+        company: result.company || rawInput,
+        findCareersSearchUrl: result.findCareersSearchUrl || '',
+        error: result.error || 'Could not detect a supported ATS portal.'
+      });
+    }
+
+    // Check if this exact ATS portal is already in target_companies
+    const existingList = Array.isArray(settingsHelper.getSettings()?.target_companies)
+      ? settingsHelper.getSettings().target_companies
+      : [];
+    const targetApiKey = String(result.apiUrl || result.boardUrl || '').toLowerCase();
+    const alreadyFollowed = existingList.some((c) => {
+      const d = detectAtsBoardFromUrl(c.url || '');
+      return d && String(d.apiUrl || '').toLowerCase() === targetApiKey;
+    });
+
+    return res.json({
+      success: true,
+      verified: result.verified !== false,
+      alreadyFollowed,
+      company: result.company,
+      ats: result.ats,
+      url: result.url,
+      boardUrl: result.boardUrl,
+      openRolesCount: result.openRolesCount ?? null,
+      method: result.method || 'direct-url'
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
   }
 });
 
@@ -270,13 +358,15 @@ router.post('/reset', async (req, res) => {
       }
 
       // Wipe last_scan_result.json
-      const lastScanPath = path.join(dataDir, 'tracking', 'last_scan_result.json');
+      const activeDataDir = getDataDir();
+      const activeProfilesDir = path.join(activeDataDir, 'profiles');
+      const lastScanPath = path.join(activeDataDir, 'tracking', 'last_scan_result.json');
       if (fs.existsSync(lastScanPath)) {
         try { fs.unlinkSync(lastScanPath); } catch (_) {}
       }
 
       // Reset master-profile.json to clean empty initial state
-      const profilePath = path.join(profilesDir, 'master-profile.json');
+      const profilePath = path.join(activeProfilesDir, 'master-profile.json');
       const cleanProfile = {
         name: '',
         role: '',
@@ -292,15 +382,15 @@ router.post('/reset', async (req, res) => {
         writing_sample: '',
         updated: new Date().toISOString()
       };
-      fs.writeFileSync(profilePath, JSON.stringify(cleanProfile, null, 2), 'utf8');
+      writeFileAtomicSync(profilePath, JSON.stringify(cleanProfile, null, 2), 'utf8');
 
-      // Unlink any uploaded resume documents in profilesDir
+      // Unlink any uploaded resume documents in activeProfilesDir
       try {
-        if (fs.existsSync(profilesDir)) {
-          const files = fs.readdirSync(profilesDir);
+        if (fs.existsSync(activeProfilesDir)) {
+          const files = fs.readdirSync(activeProfilesDir);
           for (const f of files) {
             if (f.startsWith('upload-') || f.endsWith('.pdf') || f.endsWith('.docx') || f.endsWith('.txt')) {
-              try { fs.unlinkSync(path.join(profilesDir, f)); } catch (_) {}
+              try { fs.unlinkSync(path.join(activeProfilesDir, f)); } catch (_) {}
             }
           }
         }
@@ -315,17 +405,34 @@ router.post('/reset', async (req, res) => {
 
       message = 'Candidate profile, uploaded resumes, and search opportunities cleared. Tracked job applications and API keys were preserved.';
     } else if (action === 'fresh_start') {
-      // 3. Full factory reset
+      // 3. Full factory reset — abort any active scan first so reset never leaves a wedged 409 lock
+      try {
+        const { abortActiveScan } = require('./pipeline');
+        if (typeof abortActiveScan === 'function') abortActiveScan('fresh_start_reset');
+      } catch (_) {}
+
       jobsDb.clearAllTrackingData();
 
       // Wipe last_scan_result.json
-      const lastScanPath = path.join(dataDir, 'tracking', 'last_scan_result.json');
+      const activeDataDir = getDataDir();
+      const activeProfilesDir = path.join(activeDataDir, 'profiles');
+      const lastScanPath = path.join(activeDataDir, 'tracking', 'last_scan_result.json');
       if (fs.existsSync(lastScanPath)) {
         try { fs.unlinkSync(lastScanPath); } catch (_) {}
       }
 
+      // Wipe all cached files (e.g., adzuna_loc_idx.json, adzuna_role_idx.json) inside activeDataDir/cache
+      const cacheDir = path.join(activeDataDir, 'cache');
+      try {
+        if (fs.existsSync(cacheDir)) {
+          for (const f of fs.readdirSync(cacheDir)) {
+            try { fs.rmSync(path.join(cacheDir, f), { recursive: true, force: true }); } catch (_) {}
+          }
+        }
+      } catch (_) {}
+
       // Reset master-profile.json to clean empty initial state
-      const profilePath = path.join(profilesDir, 'master-profile.json');
+      const profilePath = path.join(activeProfilesDir, 'master-profile.json');
       const cleanProfile = {
         name: '',
         role: '',
@@ -341,15 +448,15 @@ router.post('/reset', async (req, res) => {
         writing_sample: '',
         updated: new Date().toISOString()
       };
-      fs.writeFileSync(profilePath, JSON.stringify(cleanProfile, null, 2), 'utf8');
+      writeFileAtomicSync(profilePath, JSON.stringify(cleanProfile, null, 2), 'utf8');
 
-      // Unlink any uploaded resume documents in profilesDir
+      // Unlink any uploaded resume documents in activeProfilesDir
       try {
-        if (fs.existsSync(profilesDir)) {
-          const files = fs.readdirSync(profilesDir);
+        if (fs.existsSync(activeProfilesDir)) {
+          const files = fs.readdirSync(activeProfilesDir);
           for (const f of files) {
             if (f.startsWith('upload-') || f.endsWith('.pdf') || f.endsWith('.docx') || f.endsWith('.txt')) {
-              try { fs.unlinkSync(path.join(profilesDir, f)); } catch (_) {}
+              try { fs.unlinkSync(path.join(activeProfilesDir, f)); } catch (_) {}
             }
           }
         }
@@ -358,30 +465,41 @@ router.post('/reset', async (req, res) => {
       // Reset settings.json to clean factory defaults with empty roles & locations
       updatedSettings = settingsHelper.factoryResetSettings();
 
-      // Wipe API keys from .env & process.env so user can start fresh from day 1
-      const envPath = path.join(rootDir, '.env');
-      if (fs.existsSync(envPath)) {
+      // Unconditionally wipe all AI & job-board API keys from runtime process.env AND any .env files
+      // (Previously delete process.env[k] was trapped inside if (fs.existsSync(envPath)), leaving Docker env vars alive!)
+      const apiKeysToWipe = [
+        'GEMINI_API_KEY',
+        'GOOGLE_API_KEY',
+        'OPENAI_API_KEY',
+        'ANTHROPIC_API_KEY',
+        'MISTRAL_API_KEY',
+        'GROQ_API_KEY',
+        'COHERE_API_KEY',
+        'DEEPSEEK_API_KEY',
+        'OPENROUTER_API_KEY',
+        'OLLAMA_BASE_URL',
+        'ADZUNA_APP_ID',
+        'ADZUNA_APP_KEY',
+        'USAJOBS_API_KEY',
+        'USAJOBS_USER_AGENT',
+        'REED_API_KEY',
+        'THEIRSTACK_API_KEY',
+        'JSEARCH_API_KEY',
+        'RAPIDAPI_KEY'
+      ];
+      for (const k of apiKeysToWipe) {
+        delete process.env[k];
+      }
+      const envCandidates = [...new Set([getEnvFilePath(), path.join(rootDir, '.env')].filter(Boolean))];
+      for (const envFile of envCandidates) {
+        if (!fs.existsSync(envFile)) continue;
         try {
-          const apiKeysToWipe = [
-            'GEMINI_API_KEY',
-            'OPENAI_API_KEY',
-            'ANTHROPIC_API_KEY',
-            'MISTRAL_API_KEY',
-            'GROQ_API_KEY',
-            'COHERE_API_KEY',
-            'OLLAMA_BASE_URL',
-            'ADZUNA_APP_ID',
-            'ADZUNA_APP_KEY'
-          ];
-          for (const k of apiKeysToWipe) {
-            delete process.env[k];
-          }
-          const envLines = fs.readFileSync(envPath, 'utf8').split('\n');
+          const envLines = fs.readFileSync(envFile, 'utf8').split(/\r?\n/);
           const filteredLines = envLines.filter(line => {
             const key = line.split('=')[0]?.trim();
             return !apiKeysToWipe.includes(key);
           });
-          fs.writeFileSync(envPath, filteredLines.join('\n'), 'utf8');
+          writeFileAtomicSync(envFile, filteredLines.join('\n'), 'utf8');
         } catch (_) {}
       }
 
@@ -389,6 +507,8 @@ router.post('/reset', async (req, res) => {
     } else {
       return res.status(400).json({ error: `Unknown reset action: ${action}` });
     }
+
+    try { require('../../scripts/core/common-utils').invalidateJsonFileCache(); } catch (_) {}
 
     res.json({
       success: true,
@@ -404,7 +524,7 @@ router.post('/reset', async (req, res) => {
 // GET /api/env
 router.get('/env', (req, res) => {
   try {
-    const envPath = path.join(rootDir, '.env');
+    const envPath = getEnvFilePath();
     let envMap = {};
     if (fs.existsSync(envPath)) {
       const content = fs.readFileSync(envPath, 'utf8');
@@ -510,10 +630,20 @@ router.post('/env', (req, res) => {
       return res.status(403).json({ success: false, error: `Disallowed environment key(s): ${rejectedKeys.join(', ')}` });
     }
 
-    const envPath = path.join(rootDir, '.env');
+    const envPath = getEnvFilePath();
     let lines = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8').split(/\r?\n/) : [];
-    
+    const preservedSecretKeys = [];
+
     for (const [key, cleanVal] of validatedEntries) {
+      const isSecretKey = /_KEY$|_TOKEN$|_SECRET$|_APP_ID$/i.test(key);
+      const isMaskedOrEmpty = !cleanVal || /\*|\.\.\.|•/.test(cleanVal);
+      if (isSecretKey && isMaskedOrEmpty) {
+        // Ironclad Key Preservation Invariant: never overwrite or wipe an existing secret key
+        // with an empty string or masked placeholder from a general form save.
+        preservedSecretKeys.push(key);
+        continue;
+      }
+
       process.env[key] = cleanVal;
 
       let found = false;
@@ -531,10 +661,10 @@ router.post('/env', (req, res) => {
 
     try {
       writeFileAtomicSync(envPath, lines.join('\n'), 'utf8');
-      res.json({ success: true, message: 'Configuration saved to .env and loaded into memory', rejectedKeys });
+      res.json({ success: true, message: 'Configuration saved to .env and loaded into memory', rejectedKeys, preservedSecretKeys });
     } catch (writeErr) {
       console.warn(`[Settings] Notice: Could not persist to ${envPath} (${writeErr.message}), configuration active in runtime memory.`);
-      res.json({ success: true, message: 'Configuration loaded into runtime memory (Note: .env file is read-only)', rejectedKeys });
+      res.json({ success: true, message: 'Configuration loaded into runtime memory (Note: .env file is read-only)', rejectedKeys, preservedSecretKeys });
     }
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -571,7 +701,7 @@ router.post('/validate-key', async (req, res) => {
       process.env.ADZUNA_APP_ID = appId;
       process.env.ADZUNA_APP_KEY = appKey;
       
-      const envPath = path.join(rootDir, '.env');
+      const envPath = getEnvFilePath();
       try {
         let lines = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8').split('\n') : [];
         ['ADZUNA_APP_ID', 'ADZUNA_APP_KEY'].forEach(k => {
@@ -621,7 +751,7 @@ router.post('/validate-key', async (req, res) => {
       process.env.USAJOBS_API_KEY = apiKey;
       if (userAgent) process.env.USAJOBS_USER_AGENT = userAgent;
 
-      const envPath = path.join(rootDir, '.env');
+      const envPath = getEnvFilePath();
       try {
         let lines = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8').split('\n') : [];
         [['USAJOBS_API_KEY', apiKey], ['USAJOBS_USER_AGENT', userAgent]].forEach(([k, v]) => {
@@ -655,6 +785,28 @@ router.post('/validate-key', async (req, res) => {
 
 // ── Gemini Multi-Key Pool Endpoints ──────────────────────────────────────────
 
+function detectMismatchedGeminiKeyProvider(cleanKey) {
+  if (/^sk-ant-/i.test(cleanKey)) return 'Anthropic (Claude)';
+  if (/^sk-or-/i.test(cleanKey)) return 'OpenRouter';
+  if (/^gsk_/i.test(cleanKey)) return 'Groq';
+  if (/^sk-(proj-)?[a-zA-Z0-9_-]{20,}/i.test(cleanKey)) return 'OpenAI / DeepSeek';
+  return null;
+}
+
+function summarizeGeminiProbeModels(probeJson) {
+  const rawModels = Array.isArray(probeJson?.models) ? probeJson.models : [];
+  const genModels = rawModels.filter(
+    m => Array.isArray(m?.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent')
+  );
+  const pool = genModels.length > 0 ? genModels : rawModels;
+  const names = pool.map(m => String(m?.name || '').replace(/^models\//, '')).filter(Boolean);
+  const preferred = names.find(n => /gemini-2\.5-flash|gemini-3|gemini-2\.0-flash/i.test(n)) || names[0] || null;
+  return {
+    models_count: pool.length,
+    top_model: preferred
+  };
+}
+
 // GET /api/settings/ai-keys - Get list of configured Gemini keys with live pool status
 router.get('/ai-keys', (req, res) => {
   try {
@@ -672,17 +824,26 @@ router.get('/ai-keys', (req, res) => {
       const isCooling = topModelState.blocked_until && topModelState.blocked_until > nowSec;
       const cooldownSec = isCooling ? Math.ceil(topModelState.blocked_until - nowSec) : 0;
 
+      const hasRawKey = typeof k.key === 'string' && k.key.trim().length >= 10 && !/\*|\.\.\.|•/.test(k.key);
+      const needsReentry = !hasRawKey;
+
       return {
         id: k.id,
         email: k.email || '',
-        label: k.label || k.email || 'Google Account',
+        label: k.label || k.email || 'Gemini Key',
         masked: k.masked || (k.key?.length > 8 ? `${k.key.slice(0, 4)}...${k.key.slice(-4)}` : '••••••••'),
+        key_fingerprint: k.key_fingerprint || (hasRawKey ? settingsHelper.computeKeyFingerprint(k.key) : ''),
+        verified_at: k.verified_at || k.added_at || null,
+        models_count: typeof k.models_count === 'number' ? k.models_count : null,
+        top_model: k.top_model || null,
         is_active: k.is_active !== false,
+        has_raw_key: hasRawKey,
+        needs_reentry: needsReentry,
         added_at: k.added_at,
         is_cooling: isCooling,
         cooldown_seconds: cooldownSec,
         calls_today: topModelState.calls_today || 0,
-        status: !k.is_active ? 'disabled' : (isCooling ? 'cooldown' : 'active')
+        status: needsReentry ? 'needs_reentry' : (!k.is_active ? 'disabled' : (isCooling ? 'cooldown' : 'active'))
       };
     });
 
@@ -697,26 +858,61 @@ router.get('/ai-keys', (req, res) => {
   }
 });
 
-// POST /api/settings/ai-keys - Add and verify new Gemini key paired with Gmail ID
+// POST /api/settings/ai-keys - Add and verify new Gemini key (nickname optional)
 router.post('/ai-keys', async (req, res) => {
   try {
-    const { apiKey, email = '', label = '' } = req.body;
+    const { apiKey, email = '', label = '' } = req.body || {};
     const cleanKey = String(apiKey || '').trim();
 
     if (!cleanKey) {
       return res.status(400).json({ success: false, error: 'API key cannot be empty.' });
     }
 
-    // 1. Lightweight live validation probe against Google Generative Language API
+    // 1. Provider prefix guard — catch wrong-provider keys before calling Google
+    const wrongProvider = detectMismatchedGeminiKeyProvider(cleanKey);
+    if (wrongProvider) {
+      return res.status(400).json({
+        success: false,
+        error: `This looks like a ${wrongProvider} API key, not a Google Gemini key (Gemini keys start with "AIza").`
+      });
+    }
+
+    // 2. Explicit duplicate key detection via raw match or SHA-256 fingerprint
+    const existingPool = settingsHelper.getGeminiKeyPool();
+    const fingerprint = settingsHelper.computeKeyFingerprint(cleanKey);
+    const duplicate = existingPool.find(k => k && (k.key === cleanKey || (k.key_fingerprint && k.key_fingerprint === fingerprint)));
+    if (duplicate) {
+      const existingLabel = duplicate.label || duplicate.email || 'Gemini Key';
+      const existingMasked = duplicate.masked || `${cleanKey.slice(0, 4)}...${cleanKey.slice(-4)}`;
+      return res.status(409).json({
+        success: false,
+        duplicate: true,
+        existingId: duplicate.id,
+        error: `This API key is already saved as "${existingLabel}" (${existingMasked}).`
+      });
+    }
+
+    // 3. Lightweight live validation & capability probe against Google Generative Language API
+    let probeMeta = { models_count: null, top_model: null };
     try {
-      const probeUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${cleanKey}`;
+      const probeUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`;
       const probeRes = await fetch(probeUrl, { signal: AbortSignal.timeout(6000) });
       if (!probeRes.ok) {
+        if (probeRes.status === 429) {
+          return res.status(429).json({
+            success: false,
+            error: 'Google Gemini recognized this key, but its quota is currently rate-limited (HTTP 429). Wait a moment and retry.'
+          });
+        }
         return res.status(400).json({
           success: false,
           error: `Google Gemini API rejected this key (HTTP ${probeRes.status}). Please verify your key at https://aistudio.google.com/`
         });
       }
+      try {
+        const probeJson = await probeRes.json();
+        probeMeta = summarizeGeminiProbeModels(probeJson);
+      } catch (_) {}
     } catch (probeErr) {
       return res.status(400).json({
         success: false,
@@ -724,11 +920,15 @@ router.post('/ai-keys', async (req, res) => {
       });
     }
 
-    // 2. Add to multi-key pool
+    // 4. Add to multi-key pool with verified metadata
+    const verifiedAt = new Date().toISOString();
     const updatedPool = settingsHelper.addGeminiKeyToPool({
       key: cleanKey,
-      email: email.trim(),
-      label: label.trim() || email.trim()
+      email: String(email || '').trim(),
+      label: String(label || '').trim() || String(email || '').trim(),
+      verified_at: verifiedAt,
+      models_count: probeMeta.models_count,
+      top_model: probeMeta.top_model
     });
 
     process.env.GEMINI_API_KEY = cleanKey;
@@ -739,10 +939,14 @@ router.post('/ai-keys', async (req, res) => {
     } catch (_) { }
 
     const maskedKey = cleanKey.length > 8 ? `${cleanKey.slice(0, 4)}...${cleanKey.slice(-4)}` : '••••••••';
+    const modelNote = probeMeta.models_count ? ` (${probeMeta.models_count} models available)` : '';
     return res.json({
       success: true,
-      message: 'Gemini API key verified and added to pool successfully!',
+      message: `Gemini API key verified and added to pool${modelNote}!`,
       maskedKey,
+      verified_at: verifiedAt,
+      models_count: probeMeta.models_count,
+      top_model: probeMeta.top_model,
       keys: updatedPool.map(k => ({ ...k, key: undefined }))
     });
   } catch (err) {
@@ -755,6 +959,24 @@ router.delete('/ai-keys/:id', (req, res) => {
   try {
     const { id } = req.params;
     const updatedPool = settingsHelper.removeGeminiKeyFromPool(id);
+    const remainingActive = updatedPool.filter(k => k && k.is_active !== false && k.key);
+    if (remainingActive.length === 0) {
+      delete process.env.GEMINI_API_KEY;
+      delete process.env.GOOGLE_API_KEY;
+      const envCandidates = [...new Set([getEnvFilePath(), path.join(rootDir, '.env')].filter(Boolean))];
+      for (const envFile of envCandidates) {
+        if (!fs.existsSync(envFile)) continue;
+        try {
+          const filtered = fs.readFileSync(envFile, 'utf8').split(/\r?\n/).filter(line => {
+            const k = line.split('=')[0]?.trim();
+            return k !== 'GEMINI_API_KEY' && k !== 'GOOGLE_API_KEY';
+          });
+          writeFileAtomicSync(envFile, filtered.join('\n'), 'utf8');
+        } catch (_) {}
+      }
+    } else {
+      process.env.GEMINI_API_KEY = remainingActive[0].key;
+    }
     res.json({
       success: true,
       message: 'Key removed from pool.',
@@ -792,16 +1014,36 @@ router.put('/ai-keys/:id', async (req, res) => {
 
     const cleanKey = typeof apiKey === 'string' ? apiKey.trim() : '';
     if (cleanKey && !cleanKey.includes('•') && !cleanKey.includes('...')) {
+      const wrongProvider = detectMismatchedGeminiKeyProvider(cleanKey);
+      if (wrongProvider) {
+        return res.status(400).json({
+          success: false,
+          error: `This looks like a ${wrongProvider} API key, not a Google Gemini key (Gemini keys start with "AIza").`
+        });
+      }
       // Validate replacement key against Google Generative Language API
       try {
-        const probeUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${cleanKey}`;
+        const probeUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`;
         const probeRes = await fetch(probeUrl, { signal: AbortSignal.timeout(6000) });
         if (!probeRes.ok) {
+          if (probeRes.status === 429) {
+            return res.status(429).json({
+              success: false,
+              error: 'Google Gemini recognized this replacement key, but its quota is currently rate-limited (HTTP 429).'
+            });
+          }
           return res.status(400).json({
             success: false,
             error: `Google Gemini API rejected replacement key (HTTP ${probeRes.status}).`
           });
         }
+        try {
+          const probeJson = await probeRes.json();
+          const probeMeta = summarizeGeminiProbeModels(probeJson);
+          updates.verified_at = new Date().toISOString();
+          updates.models_count = probeMeta.models_count;
+          updates.top_model = probeMeta.top_model;
+        } catch (_) {}
       } catch (probeErr) {
         return res.status(400).json({
           success: false,
@@ -870,7 +1112,7 @@ router.post('/llm-key', async (req, res) => {
 
     // 2. Persist to .env for container & terminal persistence
     const rootDir = path.resolve(__dirname, '../../');
-    const envPath = path.join(rootDir, '.env');
+    const envPath = getEnvFilePath();
     const envVarName = 'GEMINI_API_KEY';
 
     try {

@@ -10,41 +10,124 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+
+const PROJECT_ROOT_DIR = path.resolve(__dirname, '..', '..');
+const PROJECT_TESTS_DIR = path.join(PROJECT_ROOT_DIR, 'tests');
+let _autoTestSandboxDir = null;
+
+/**
+ * Universal runtime detection of test-runner execution contexts (`node --test`, `NODE_ENV=test`, or `tests/*.js`).
+ * Ensures un-isolated test scripts never accidentally mutate real user `data/` or `.env`.
+ */
+function isTestExecutionContext() {
+  try {
+    if (!process || !process.env) return false;
+    if (process.env.NODE_ENV === 'test') return true;
+    if (process.env.NODE_TEST_CONTEXT !== undefined) return true;
+    if (Array.isArray(process.execArgv) && process.execArgv.some(a => a === '--test' || String(a).startsWith('--test-'))) {
+      return true;
+    }
+    const entryArg = Array.isArray(process.argv) && process.argv[1] ? path.resolve(process.argv[1]) : '';
+    if (entryArg) {
+      const normEntry = entryArg.toLowerCase();
+      const normTestsDir = (PROJECT_TESTS_DIR + path.sep).toLowerCase();
+      if (normEntry.startsWith(normTestsDir)) return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+function getAutoTestSandboxDir() {
+  if (_autoTestSandboxDir && fs.existsSync(_autoTestSandboxDir)) {
+    return _autoTestSandboxDir;
+  }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jobryt-test-sandbox-'));
+  for (const sub of ['tracking', 'profiles', 'config', 'tailored', 'cache', 'uploads']) {
+    try { fs.mkdirSync(path.join(dir, sub), { recursive: true }); } catch (_) {}
+  }
+  _autoTestSandboxDir = dir;
+  process.once('exit', () => {
+    try {
+      if (_autoTestSandboxDir && fs.existsSync(_autoTestSandboxDir)) {
+        fs.rmSync(_autoTestSandboxDir, { recursive: true, force: true });
+      }
+    } catch (_) {}
+  });
+  return _autoTestSandboxDir;
+}
+
+/**
+ * Resolves the writable `.env` target path, automatically redirecting test contexts away from real `.env`
+ * whenever `process.env.ENV_FILE` was not explicitly provided.
+ */
+function getRuntimeEnvFilePath(defaultRootDir = PROJECT_ROOT_DIR) {
+  if (process.env && process.env.ENV_FILE) {
+    return path.isAbsolute(process.env.ENV_FILE)
+      ? process.env.ENV_FILE
+      : path.resolve(process.cwd(), process.env.ENV_FILE);
+  }
+  if (isTestExecutionContext() && process.env.JOBRYT_ALLOW_REAL_DATA_IN_TEST !== '1') {
+    return path.join(getAutoTestSandboxDir(), '.env.test');
+  }
+  return path.join(defaultRootDir, '.env');
+}
+
+function isRealProductionDataPath(candidatePath) {
+  if (!candidatePath || typeof candidatePath !== 'string') return false;
+  try {
+    const resolved = path.resolve(candidatePath).replace(/[\\/]+$/, '').toLowerCase();
+    const prodData = path.resolve(PROJECT_ROOT_DIR, 'data').replace(/[\\/]+$/, '').toLowerCase();
+    const dockerData = path.resolve('/data').replace(/[\\/]+$/, '').toLowerCase();
+    const dockerAppData = path.resolve('/app/data').replace(/[\\/]+$/, '').toLowerCase();
+    return resolved === prodData || resolved === dockerData || resolved === dockerAppData;
+  } catch (_) {
+    return false;
+  }
+}
 
 // ── Data Directory Resolution ───────────────────────────────────────────────
 // Finds where the project's data files live (seen-jobs.json, settings.json, etc).
-// Works in both local dev and Docker containers.
-//
-// Priority order:
-//   1. n8n's $env.DATA_DIR (when running inside an n8n Code node)
-//   2. process.env.DATA_DIR (set via .env or Docker)
-//   3. /data (Docker container default mount)
-//   4. <project-root>/data (local development)
-//   5. Current directory (last resort fallback)
+// Works in local dev, Docker containers, and automatically sandboxes test runs
+// (even when `.env` defines `DATA_DIR=./data`!).
 function getDataDir() {
+  const inProtectedTestMode = isTestExecutionContext() &&
+    (!process.env || process.env.JOBRYT_ALLOW_REAL_DATA_IN_TEST !== '1');
+
   // Check 1: n8n runtime environment
   if (typeof $env !== 'undefined' && $env && $env.DATA_DIR) {
+    if (inProtectedTestMode && isRealProductionDataPath($env.DATA_DIR)) {
+      return getAutoTestSandboxDir();
+    }
     return $env.DATA_DIR;
   }
 
-  // Check 2: System environment variable
+  // Check 2: Explicit non-production DATA_DIR override (honors isolated temp test dirs, blocks ./data in tests)
   if (process.env && process.env.DATA_DIR) {
+    if (inProtectedTestMode && isRealProductionDataPath(process.env.DATA_DIR)) {
+      return getAutoTestSandboxDir();
+    }
     return process.env.DATA_DIR;
   }
 
-  // Check 3: Docker container default
+  // Check 3: Automatic Test-Process Sandbox Firewall (protects real user data/ across all tests)
+  if (inProtectedTestMode) {
+    return getAutoTestSandboxDir();
+  }
+
+  // Check 4: Docker container default
   if (fs.existsSync('/data')) {
     return '/data';
   }
 
-  // Check 4: Local project "data/" folder (one level up from scripts/)
-  const projectDataDir = path.join(__dirname, '..', '..', 'data');
+  // Check 5: Local project "data/" folder (one level up from scripts/)
+  const projectDataDir = path.join(PROJECT_ROOT_DIR, 'data');
   if (fs.existsSync(projectDataDir)) {
     return projectDataDir;
   }
 
-  // Check 5: Relative "data/" folder from current directory
+  // Check 6: Relative "data/" folder from current directory
   if (fs.existsSync('data')) {
     return 'data';
   }
@@ -111,18 +194,79 @@ function safeJsonParse(raw, fallback = null) {
   }
 }
 
+// ── Mtime-Validated, Mutation-Safe JSON Read Cache ──────────────────────────
+// Avoids redundant synchronous disk reads across Docker bind-mounts while
+// guaranteeing zero stale reads via (mtimeMs, size, ctimeMs) validation and
+// immediate write invalidation. Always returns structuredClone() for isolation.
+const _jsonFileCache = new Map();
+const JSON_FILE_CACHE_MAX = 64;
+
+function invalidateJsonFileCache(filePath) {
+  if (!filePath) {
+    _jsonFileCache.clear();
+    return;
+  }
+  try {
+    _jsonFileCache.delete(path.resolve(filePath));
+  } catch (_) {
+    _jsonFileCache.delete(filePath);
+  }
+}
+
 // ── Read JSON File ──────────────────────────────────────────────────────────
 // Reads a JSON file from disk and returns the parsed object.
 // Returns the fallback value if the file doesn't exist or can't be parsed.
 function readJsonFile(filePath, fallback = null) {
+  const cacheKey = (() => {
+    try { return path.resolve(filePath); } catch (_) { return String(filePath || ''); }
+  })();
   try {
-    if (fs.existsSync(filePath)) {
+    let stat = null;
+    try {
+      stat = fs.statSync(filePath);
+    } catch (_) {
+      _jsonFileCache.delete(cacheKey);
+      stat = null;
+    }
+    if (stat && stat.isFile()) {
+      const cached = _jsonFileCache.get(cacheKey);
+      if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size && cached.ctimeMs === stat.ctimeMs) {
+        return structuredClone(cached.data);
+      }
       const content = fs.readFileSync(filePath, 'utf8');
-      return safeJsonParse(content, fallback);
+      const parsed = safeJsonParse(content, '__PARSE_FAILED__');
+      if (parsed !== '__PARSE_FAILED__') {
+        if (_jsonFileCache.size >= JSON_FILE_CACHE_MAX) {
+          _jsonFileCache.clear();
+        }
+        _jsonFileCache.set(cacheKey, {
+          mtimeMs: stat.mtimeMs,
+          size: stat.size,
+          ctimeMs: stat.ctimeMs,
+          data: parsed
+        });
+        return structuredClone(parsed);
+      }
+      _jsonFileCache.delete(cacheKey);
+      console.warn(`[common-utils] Corrupt JSON detected in ${filePath} — attempting .bak recovery...`);
     }
   } catch (err) {
+    _jsonFileCache.delete(cacheKey);
     console.warn(`[common-utils] Could not read ${filePath}: ${err.message}`);
   }
+  // Automatic rolling .bak self-recovery so a crash or bad edit never silently loses user data
+  const bakPath = `${filePath}.bak`;
+  try {
+    if (fs.existsSync(bakPath)) {
+      const bakContent = fs.readFileSync(bakPath, 'utf8');
+      const recovered = safeJsonParse(bakContent, '__PARSE_FAILED__');
+      if (recovered !== '__PARSE_FAILED__') {
+        console.warn(`[common-utils] Recovered valid JSON for ${path.basename(filePath)} from ${path.basename(bakPath)}`);
+        try { writeFileAtomicSync(filePath, bakContent, 'utf8'); } catch (_) {}
+        return recovered;
+      }
+    }
+  } catch (_) {}
   return fallback;
 }
 
@@ -152,6 +296,7 @@ function writeFileAtomicSync(filePath, content, encoding = 'utf8') {
     for (let attempt = 0; attempt < 4; attempt++) {
       try {
         fs.renameSync(tmpPath, filePath);
+        invalidateJsonFileCache(filePath);
         return true;
       } catch (err) {
         lastErr = err;
@@ -180,7 +325,17 @@ function writeFileAtomicSync(filePath, content, encoding = 'utf8') {
 function writeJsonFile(filePath, data) {
   try {
     const jsonStr = JSON.stringify(data, null, 2);
+    // Keep a rolling .bak copy of the previous valid JSON before atomic replacement
+    try {
+      if (fs.existsSync(filePath)) {
+        const prev = fs.readFileSync(filePath, 'utf8');
+        if (prev && prev.trim().length > 2 && safeJsonParse(prev, null) !== null) {
+          fs.copyFileSync(filePath, `${filePath}.bak`);
+        }
+      }
+    } catch (_) {}
     writeFileAtomicSync(filePath, jsonStr, 'utf8');
+    invalidateJsonFileCache(filePath);
     return true;
   } catch (err) {
     console.error(`[common-utils] Failed to write ${filePath}: ${err.message}`);
@@ -252,11 +407,16 @@ function maskSecret(val) {
 
 module.exports = {
   getDataDir,
+  isTestExecutionContext,
+  isRealProductionDataPath,
+  getAutoTestSandboxDir,
+  getRuntimeEnvFilePath,
   getEnv,
   escapeHtml,
   safeJsonParse,
   readJsonFile,
   writeJsonFile,
+  invalidateJsonFileCache,
   writeFileAtomicSync,
   sanitizeFilename,
   sanitizeArtifactFilename,

@@ -12,6 +12,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { readJsonFile, invalidateJsonFileCache } = require('../core/common-utils');
 const { GEMINI_WATERFALL, getActiveWaterfall, getWaterfallForTask } = require('./gemini-models');
 const { evictDeadModelAndReplace } = require('./model-discovery');
 
@@ -80,16 +81,9 @@ function getPacificDateStr() {
  * Supports both multi-key pool (`state.keys[keyId].models[modelId]`)
  * and legacy single-key top-level model state (`state[modelId]`).
  */
-function getLLMState() {
+function getLLMState(preloadedWaterfall = null) {
   const filePath = resolveStateFilePath();
-  let state = {};
-  try {
-    if (fs.existsSync(filePath)) {
-      state = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    }
-  } catch (err) {
-    console.warn('[LLM State] Error reading state file:', err.message);
-  }
+  let state = readJsonFile(filePath, {});
 
   if (!state || typeof state !== 'object') state = {};
   if (!state.keys || typeof state.keys !== 'object') state.keys = {};
@@ -99,12 +93,13 @@ function getLLMState() {
 
   const today = getPacificDateStr();
   const nowSec = Date.now() / 1000;
+  const waterfall = Array.isArray(preloadedWaterfall) && preloadedWaterfall.length > 0 ? preloadedWaterfall : getWaterfall();
 
   // 1. Maintain multi-key state items
   for (const [kId, keyObj] of Object.entries(state.keys)) {
     if (!keyObj || typeof keyObj !== 'object') continue;
     keyObj.models = keyObj.models || {};
-    for (const m of getWaterfall()) {
+    for (const m of waterfall) {
       const mid = m.modelId || m.id;
       if (!keyObj.models[mid]) {
         keyObj.models[mid] = { calls_today: 0, minute: [], blocked_until: 0, day: today, blacklisted: false };
@@ -126,7 +121,7 @@ function getLLMState() {
   }
 
   // 2. Maintain legacy top-level model items for backward compatibility
-  for (const m of getWaterfall()) {
+  for (const m of waterfall) {
     const mid = m.modelId || m.id;
     if (!state[mid]) {
       state[mid] = { calls_today: 0, minute: [], blocked_until: 0.0, day: today, blacklisted: false };
@@ -156,10 +151,12 @@ function saveLLMState(state) {
   try {
     fs.writeFileSync(tmpPath, payload, 'utf8');
     fs.renameSync(tmpPath, filePath);
+    invalidateJsonFileCache(filePath);
   } catch (err) {
     try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (_) { }
     try {
       fs.writeFileSync(filePath, payload, 'utf8');
+      invalidateJsonFileCache(filePath);
     } catch (fallbackErr) {
       console.error('[LLM State] Error saving state file:', fallbackErr.message || err.message);
     }
@@ -234,7 +231,10 @@ function computeKeyHeadroomScore(keyId, m, state) {
   const rpdRatio = Math.max(0, (rpdCap - usedRpd) / rpdCap);
   const tpmRatio = m.tpm ? Math.max(0, (m.tpm - usedTpm) / m.tpm) : 1;
 
-  return (0.50 * rpmRatio) + (0.35 * rpdRatio) + (0.15 * tpmRatio);
+  const baseScore = (0.50 * rpmRatio) + (0.35 * rpdRatio) + (0.15 * tpmRatio);
+  // Strongly prefer idle keys (inflight === 0) so N concurrent workers spread 1-per-key across the entire pool
+  const inFlightPenalty = inflight.count > 0 ? Math.min(0.45, inflight.count * 0.25) : 0;
+  return Math.max(0, baseScore - inFlightPenalty);
 }
 
 /**
@@ -270,8 +270,9 @@ function ensureKeyInState(state, keyItem) {
  * 4. Only if ALL keys are rate-limited on Tier N does it fall back to Tier N+1.
  * 5. As soon as cooldown expires on a higher tier, next request promotes back to top tier immediately.
  */
-function getNextAvailableKeyAndModel({ keys = [], estTokens = 0, taskType = 'default', reserve = false } = {}) {
-  const state = getLLMState();
+function getNextAvailableKeyAndModel({ keys = [], estTokens = 0, taskType = 'default', reserve = false, state: preloadedState = null, waterfall: preloadedWaterfall = null } = {}) {
+  const waterfall = Array.isArray(preloadedWaterfall) && preloadedWaterfall.length > 0 ? preloadedWaterfall : null;
+  const state = preloadedState || getLLMState(waterfall);
   const nowSec = Date.now() / 1000;
 
   // If no keys explicitly provided, resolve from settings helper or env
@@ -301,7 +302,7 @@ function getNextAvailableKeyAndModel({ keys = [], estTokens = 0, taskType = 'def
   let earliestUnlock = Infinity;
   let fallbackChoice = null;
 
-  const taskWaterfall = getWaterfallForTask(taskType);
+  const taskWaterfall = (taskType === 'default' && waterfall) ? waterfall : getWaterfallForTask(taskType);
 
   // Iterate over models in strict task-aware waterfall priority order
   for (const m of taskWaterfall) {
@@ -437,6 +438,8 @@ function parseRetryDelaySeconds(errMsg = '') {
  * On daily quota: sets calls_today = model.rpd.
  * On limit:0 (zero free-tier quota) or 404/unsupported: blacklists key; globally evicts ONLY if model has 0 calls_today across all keys.
  */
+const _recentModelTimeouts = new Map(); // modelId -> Map<keyId, timestampSec>
+
 function recordKeyModelError(keyId, modelId, error) {
   const state = getLLMState();
   const nowSec = Date.now() / 1000;
@@ -468,8 +471,8 @@ function recordKeyModelError(keyId, modelId, error) {
     } else if (errMsg.includes('skipped slow')) {
       s.blocked_until = nowSec + 300; // 5-minute bypass for high-latency tiers during interactive requests
     } else if (errMsg.includes('timeout') || errMsg.includes('aborted') || errMsg.includes('504') || errMsg.includes('etimedout') || errMsg.includes('econnreset') || errMsg.includes('fetch failed')) {
-      s.blocked_until = nowSec + 300; // 5-minute cooldown on upstream stall/timeout/network failure so waterfall routes directly to fast tiers
-      if (emitLog) console.warn(`⚠️ Key [${keyId || 'default'}] timeout/stall on [${modelId}]. Blocked for 300s.`);
+      s.blocked_until = nowSec + 30; // 30s brief cooldown on single-key transient timeout (never 300s self-ban)
+      if (emitLog) console.warn(`⚠️ Key [${keyId || 'default'}] timeout/stall on [${modelId}]. Cooling down 30s.`);
     } else if (errMsg.includes('500') || errMsg.includes('503') || errMsg.includes('service unavailable') || errMsg.includes('overloaded') || errMsg.includes('high demand')) {
       s.blocked_until = nowSec + 60; // 60s model-wide cooldown on 500/503 demand spikes
       if (emitLog) console.warn(`⚠️ Model [${modelId}] 500/503 error — cooling down 60s across pool.`);
@@ -478,6 +481,25 @@ function recordKeyModelError(keyId, modelId, error) {
 
   const isModelWide404 = errMsg.includes('404') || errMsg.includes('not found') || errMsg.includes('no longer available');
   const isModelWide503 = errMsg.includes('500') || errMsg.includes('503') || errMsg.includes('service unavailable') || errMsg.includes('overloaded') || errMsg.includes('high demand');
+  const isTimeoutOrStall = errMsg.includes('timeout') || errMsg.includes('aborted') || errMsg.includes('504') || errMsg.includes('etimedout') || errMsg.includes('econnreset') || errMsg.includes('fetch failed');
+
+  // Escalate to 60s pool-wide cooldown once >= 2 distinct keys time out on the same upstream model within 60s
+  let isModelWideStall = false;
+  if (isTimeoutOrStall && keyId && modelId) {
+    let modelMap = _recentModelTimeouts.get(modelId);
+    if (!modelMap) {
+      modelMap = new Map();
+      _recentModelTimeouts.set(modelId, modelMap);
+    }
+    for (const [k, ts] of modelMap.entries()) {
+      if (nowSec - ts > 60) modelMap.delete(k);
+    }
+    modelMap.set(keyId, nowSec);
+    if (modelMap.size >= 2) {
+      isModelWideStall = true;
+      console.warn(`⚠️ Model [${modelId}] timed out on ${modelMap.size} distinct keys within 60s — cooling down 60s across pool.`);
+    }
+  }
 
   if (keyId) {
     state.keys = state.keys || {};
@@ -490,12 +512,16 @@ function recordKeyModelError(keyId, modelId, error) {
     applyErrorToState(s, true);
     kObj.models[modelId] = s;
 
-    if (isModelWide404 || isModelWide503) {
+    if (isModelWide404 || isModelWide503 || isModelWideStall) {
       for (const [otherKeyId, otherObj] of Object.entries(state.keys)) {
         if (otherKeyId === keyId || !otherObj || typeof otherObj !== 'object') continue;
         otherObj.models = otherObj.models || {};
         const otherS = otherObj.models[modelId] || { calls_today: 0, minute: [], blocked_until: 0, day: today, blacklisted: false };
-        applyErrorToState(otherS, false);
+        if (isModelWideStall && !isModelWide404 && !isModelWide503) {
+          otherS.blocked_until = Math.max(otherS.blocked_until || 0, nowSec + 60);
+        } else {
+          applyErrorToState(otherS, false);
+        }
         otherObj.models[modelId] = otherS;
       }
     }
@@ -594,10 +620,11 @@ function recordModelError(modelId, error) {
 /**
  * Returns comprehensive live model & key pool state for status endpoints and UI badges.
  */
-function getActiveModelInfo(poolKeys = []) {
-  const state = getLLMState();
-  const next = getNextAvailableKeyAndModel({ keys: poolKeys });
-  const topModel = getWaterfall()[0];
+function getActiveModelInfo(poolKeys = [], { state: preloadedState = null, waterfall: preloadedWaterfall = null } = {}) {
+  const waterfall = Array.isArray(preloadedWaterfall) && preloadedWaterfall.length > 0 ? preloadedWaterfall : getWaterfall();
+  const state = preloadedState || getLLMState(waterfall);
+  const next = getNextAvailableKeyAndModel({ keys: poolKeys, state, waterfall });
+  const topModel = waterfall[0];
   const mid = topModel.modelId || topModel.id;
   const nowSec = Date.now() / 1000;
 

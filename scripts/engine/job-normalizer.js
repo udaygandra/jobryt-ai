@@ -9,6 +9,14 @@
 
 const { extractJdVocabularyWithProvenance, normalizeJdMetadata } = require('./jd-analyzer');
 
+function cleanMetaField(val) {
+  if (!val) return null;
+  let decodeFn = null;
+  try { decodeFn = require('./jd-fetcher').decodeHtmlEntities; } catch (_) { }
+  const decoded = typeof decodeFn === 'function' ? decodeFn(String(val)) : String(val);
+  return decoded.replace(/\s+/g, ' ').trim() || null;
+}
+
 const EXPIRED_RE = /\b(?:this job is no longer available|no longer accepting applications|position has been filled|job expired|posting closed|applications? closed)\b/i;
 const REPOST_RE = /\b(?:reposted\s+\d+\s+(?:hour|day|week|month)s?\s+ago|re-?posted)\b/i;
 
@@ -84,9 +92,9 @@ function normalizeJobFromSource(raw = {}, sourceOverride = null) {
   return {
     id: raw.id ? String(raw.id) : null,
     source: src,
-    title: adapterFields.title ? String(adapterFields.title).trim() : null,
-    company: adapterFields.company ? String(adapterFields.company).trim() : null,
-    location: adapterFields.location ? String(adapterFields.location).trim() : null,
+    title: cleanMetaField(adapterFields.title),
+    company: cleanMetaField(adapterFields.company),
+    location: cleanMetaField(adapterFields.location),
     url: adapterFields.url ? String(adapterFields.url).trim() : null,
     posted_at: adapterFields.posted_at || null,
     expires_at: adapterFields.expires_at || null,

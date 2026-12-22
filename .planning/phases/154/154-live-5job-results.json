@@ -1,0 +1,1086 @@
+{
+  "generatedAt": "2026-12-14T16:40:22.897Z",
+  "realDataIntegrityVerified": true,
+  "results": [
+    {
+      "file": "01_US_Raleigh_ICU_Registered_Nurse_Hannah_Miller.docx",
+      "family": "Healthcare / ICU Nursing",
+      "country": "US",
+      "city": "Raleigh, NC, United States",
+      "parsed": {
+        "name": "Hannah Miller, BSN, RN, CCRN",
+        "currentRole": "Critical Care Registered Nurse",
+        "targetRoles": [
+          "Critical Care Registered Nurse",
+          "Trauma ICU Registered Nurse"
+        ],
+        "skillsCount": 12,
+        "experienceCount": 4,
+        "certificationsCount": 5
+      },
+      "scan": {
+        "retrievedRaw": 5,
+        "scoredTarget": 5,
+        "stoppedEarlyAt": 5,
+        "jobs": [
+          {
+            "title": "Digital Reporting Lead",
+            "company": "McKesson",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 0,
+            "supportedCount": 0,
+            "missingCount": 10,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "artificial intelligence",
+              "azure",
+              "power bi",
+              "digital workplace",
+              "semantic models"
+            ]
+          },
+          {
+            "title": "Data Analyst, Investment Data Management",
+            "company": "Connor, Clark &amp; Lunn Financial Group (CC&amp;L)",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 0,
+            "supportedCount": 0,
+            "missingCount": 10,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "cfa",
+              "fixed income",
+              "valuation",
+              "ad-hoc data",
+              "post-trade portfolio management functions"
+            ]
+          },
+          {
+            "title": "",
+            "company": "",
+            "source": "",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 13,
+            "preferredCount": 2,
+            "matchedCount": 0,
+            "supportedCount": 0,
+            "missingCount": 15,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "Passionate about technology",
+              "creativity",
+              "ingestion",
+              "calculation",
+              "distribution",
+              "attribution"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "Passionate about technology",
+              "creativity",
+              "ingestion",
+              "calculation",
+              "distribution"
+            ]
+          },
+          {
+            "title": "",
+            "company": "",
+            "source": "",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 11,
+            "preferredCount": 2,
+            "matchedCount": 0,
+            "supportedCount": 1,
+            "missingCount": 12,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "cross-functional alignment",
+              "defining key metrics",
+              "Marketing",
+              "cross-functional partners",
+              "applied math",
+              "Degree"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "cross-functional alignment",
+              "defining key metrics",
+              "Marketing",
+              "cross-functional partners",
+              "applied math"
+            ]
+          },
+          {
+            "title": "",
+            "company": "",
+            "source": "",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 13,
+            "preferredCount": 14,
+            "matchedCount": 0,
+            "supportedCount": 0,
+            "missingCount": 20,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "Analytical MDM",
+              "Use SQL",
+              "patterns",
+              "errors",
+              "Business Intelligence",
+              "Data Analytics"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "Analytical MDM",
+              "Use SQL",
+              "patterns",
+              "errors",
+              "Business Intelligence"
+            ]
+          }
+        ]
+      },
+      "tailoring": {
+        "jobTitle": "Digital Reporting Lead",
+        "company": "McKesson",
+        "targetRoleRendered": "Critical Care Registered Nurse — Digital Reporting Lead",
+        "summaryMode": "deterministic",
+        "coverMode": "llm",
+        "summaryWords": 57,
+        "summaryPreview": "Critical Care Registered Nurse with 6.5+ years of experience in Pyxis MedStation, Philips IntelliVue Telemetry, Prismaflex CRRT, Mechanical Ventilation & SBT across Level I Trauma, Medical-Surgical ICU, and Cardiac Progr",
+        "coverMentionsCompany": true,
+        "coverPreview": "Dear Hiring Team, I am writing to express my interest in the Digital Reporting Lead position at McKesson. With over six years of experience as a Critical Care Registered Nurse and an Epic EHR Super User, I have developed",
+        "truthCheckPassed": false,
+        "truthViolations": [],
+        "artifactsValid": true
+      },
+      "issues": []
+    },
+    {
+      "file": "02_UK_Manchester_Corporate_Finance_Associate_Oliver_Bennett.docx",
+      "family": "Finance & Banking",
+      "country": "UK",
+      "city": "Manchester, United Kingdom",
+      "parsed": {
+        "name": "Oliver Bennett",
+        "currentRole": "Corporate Finance Associate",
+        "targetRoles": [
+          "Corporate Finance Associate",
+          "Audit & Assurance Associate"
+        ],
+        "skillsCount": 14,
+        "experienceCount": 3,
+        "certificationsCount": 2
+      },
+      "scan": {
+        "retrievedRaw": 5,
+        "scoredTarget": 5,
+        "stoppedEarlyAt": 5,
+        "jobs": [
+          {
+            "title": "Junior Data Analyst",
+            "company": "DeVry Greenhouses",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 2,
+            "supportedCount": 0,
+            "missingCount": 10,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [
+              "EXCEL",
+              "POWER BI"
+            ],
+            "sampleMissing": [
+              "ai",
+              "python",
+              "business intelligence",
+              "data analytics",
+              "integrity"
+            ]
+          },
+          {
+            "title": "Analyst, Platform &amp; Enablement",
+            "company": "McAfee",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 1,
+            "supportedCount": 0,
+            "missingCount": 10,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [
+              "POWER BI"
+            ],
+            "sampleMissing": [
+              "python",
+              "data pipelines",
+              "sql",
+              "ai",
+              "defining assumptions"
+            ]
+          },
+          {
+            "title": "",
+            "company": "",
+            "source": "",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 20,
+            "preferredCount": 3,
+            "matchedCount": 1,
+            "supportedCount": 1,
+            "missingCount": 20,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "Power Query",
+              "Microsoft Excel",
+              "Power Point",
+              "financial services industry",
+              "French",
+              "SQL"
+            ],
+            "sampleMatched": [
+              "Power Query"
+            ],
+            "sampleMissing": [
+              "Microsoft Excel",
+              "Power Point",
+              "financial services industry",
+              "SQL",
+              "WealthServ"
+            ]
+          },
+          {
+            "title": "",
+            "company": "",
+            "source": "",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 25,
+            "preferredCount": 0,
+            "matchedCount": 1,
+            "supportedCount": 2,
+            "missingCount": 20,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "Business Analytics",
+              "data analytics",
+              "Microsoft Power BI",
+              "pivot tables",
+              "complex formulas",
+              "data manipulation"
+            ],
+            "sampleMatched": [
+              "Power BI"
+            ],
+            "sampleMissing": [
+              "Business Analytics",
+              "data analytics",
+              "Microsoft Power BI",
+              "pivot tables",
+              "complex formulas"
+            ]
+          },
+          {
+            "title": "",
+            "company": "",
+            "source": "",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 25,
+            "preferredCount": 0,
+            "matchedCount": 3,
+            "supportedCount": 0,
+            "missingCount": 20,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "dashboards",
+              "SQL",
+              "Power Query",
+              "Power BI",
+              "Excel",
+              "outliers"
+            ],
+            "sampleMatched": [
+              "Power Query",
+              "Power BI",
+              "Excel"
+            ],
+            "sampleMissing": [
+              "dashboards",
+              "SQL",
+              "outliers",
+              "health",
+              "drug"
+            ]
+          }
+        ]
+      },
+      "tailoring": {
+        "jobTitle": "Junior Data Analyst",
+        "company": "DeVry Greenhouses",
+        "targetRoleRendered": "Corporate Finance Associate — Data Analyst",
+        "summaryMode": "deterministic",
+        "coverMode": "deterministic",
+        "summaryWords": 54,
+        "summaryPreview": "Corporate Finance Associate with 5+ years of experience in Power BI, Power Query, EXCEL, 3-Statement Modelling across M&A lead advisory, transaction services (FDD), and statutory audit in the North West mid-market. Build",
+        "coverMentionsCompany": true,
+        "coverPreview": "Dear Hiring Manager, I am writing to apply for the Junior Data Analyst position at DeVry Greenhouses. As a Corporate Finance Associate with 5+ years of verified experience across Power BI, Power Query, EXCEL, I welcome t",
+        "truthCheckPassed": false,
+        "truthViolations": [],
+        "artifactsValid": true
+      },
+      "issues": [
+        "parseResume LLM error (fetch failed) — fell back to local-resume-extractor"
+      ]
+    },
+    {
+      "file": "06_FR_Lyon_Pharma_QA_Specialist_Camille_Laurent.docx",
+      "family": "Pharma QA / Biotech",
+      "country": "FR",
+      "city": "Lyon, France",
+      "parsed": {
+        "name": "Camille Laurent",
+        "currentRole": "Senior Quality Assurance Operations Specialist",
+        "targetRoles": [
+          "Pharmaceutical Quality Assurance Specialist",
+          "QA Operations Specialist"
+        ],
+        "skillsCount": 20,
+        "experienceCount": 3,
+        "certificationsCount": 3
+      },
+      "scan": {
+        "retrievedRaw": 5,
+        "scoredTarget": 5,
+        "stoppedEarlyAt": 5,
+        "jobs": [
+          {
+            "title": "Business Intelligence Analyst - Data and Automation",
+            "company": "Communications &amp; Power Industries (CPI)",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 1,
+            "supportedCount": 0,
+            "missingCount": 4,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [
+              "CAPA"
+            ],
+            "sampleMissing": [
+              "python",
+              "salesforce",
+              "data from jd edwards",
+              "jd edwards"
+            ]
+          },
+          {
+            "title": "",
+            "company": "",
+            "source": "",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 6,
+            "preferredCount": 6,
+            "matchedCount": 0,
+            "supportedCount": 1,
+            "missingCount": 11,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "fixed income",
+              "valuation",
+              "ad-hoc data",
+              "post-trade portfolio management functions",
+              "Supporter of other operational",
+              "engineering staff"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "fixed income",
+              "valuation",
+              "ad-hoc data",
+              "post-trade portfolio management functions",
+              "Supporter of other operational"
+            ]
+          },
+          {
+            "title": "",
+            "company": "",
+            "source": "",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 13,
+            "preferredCount": 2,
+            "matchedCount": 0,
+            "supportedCount": 0,
+            "missingCount": 15,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "Passionate about technology",
+              "creativity",
+              "ingestion",
+              "calculation",
+              "distribution",
+              "attribution"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "Passionate about technology",
+              "creativity",
+              "ingestion",
+              "calculation",
+              "distribution"
+            ]
+          },
+          {
+            "title": "",
+            "company": "",
+            "source": "",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 11,
+            "preferredCount": 2,
+            "matchedCount": 0,
+            "supportedCount": 1,
+            "missingCount": 12,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "cross-functional alignment",
+              "defining key metrics",
+              "Marketing",
+              "cross-functional partners",
+              "applied math",
+              "Degree"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "cross-functional alignment",
+              "defining key metrics",
+              "Marketing",
+              "cross-functional partners",
+              "applied math"
+            ]
+          },
+          {
+            "title": "",
+            "company": "",
+            "source": "",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 13,
+            "preferredCount": 14,
+            "matchedCount": 1,
+            "supportedCount": 3,
+            "missingCount": 20,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "Analytical MDM",
+              "Use SQL",
+              "patterns",
+              "errors",
+              "Business Intelligence",
+              "Data Analytics"
+            ],
+            "sampleMatched": [
+              "data modeling"
+            ],
+            "sampleMissing": [
+              "Analytical MDM",
+              "Use SQL",
+              "patterns",
+              "errors",
+              "Data Analytics"
+            ]
+          }
+        ]
+      },
+      "tailoring": {
+        "jobTitle": "Business Intelligence Analyst - Data and Automation",
+        "company": "Communications &amp; Power Industries (CPI)",
+        "targetRoleRendered": "Pharmaceutical Quality Assurance Specialist — Data and Automation",
+        "summaryMode": "deterministic",
+        "coverMode": "deterministic",
+        "summaryWords": 49,
+        "summaryPreview": "Pharmaceutical Quality Assurance Specialist with 6+ years of experience in CAPA, EU GMP, Annex 1, Batch Manufacturing Records. Own CAPA effectiveness checks and Change Control impact assessments in Veeva Vault QMS, ensur",
+        "coverMentionsCompany": true,
+        "coverPreview": "Dear Hiring Manager, I am writing to apply for the Business Intelligence Analyst - Data and Automation position at Communications &amp; Power Industries (CPI). As a Pharmaceutical Quality Assurance Specialist with 6+ yea",
+        "truthCheckPassed": false,
+        "truthViolations": [],
+        "artifactsValid": true
+      },
+      "issues": []
+    },
+    {
+      "file": "08_NL_Rotterdam_Maritime_Supply_Chain_Daan_van_Dijk.docx",
+      "family": "Maritime Supply Chain",
+      "country": "NL",
+      "city": "Rotterdam, Netherlands",
+      "parsed": {
+        "name": "Daan van Dijk",
+        "currentRole": "Senior Maritime Logistics Coordinator",
+        "targetRoles": [
+          "Maritime Supply Chain & Intermodal Logistics Coordinator",
+          "Supply Chain Coordinator"
+        ],
+        "skillsCount": 13,
+        "experienceCount": 3,
+        "certificationsCount": 3
+      },
+      "scan": {
+        "retrievedRaw": 5,
+        "scoredTarget": 5,
+        "stoppedEarlyAt": 5,
+        "jobs": [
+          {
+            "title": "Business Intelligence Analyst - Data and Automation",
+            "company": "Communications &amp; Power Industries (CPI)",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 1,
+            "supportedCount": 0,
+            "missingCount": 4,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [
+              "POWER BI"
+            ],
+            "sampleMissing": [
+              "python",
+              "salesforce",
+              "data from jd edwards",
+              "jd edwards"
+            ]
+          },
+          {
+            "title": "Data Analyst, Investment Data Management",
+            "company": "Connor, Clark &amp; Lunn Financial Group (CC&amp;L)",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 1,
+            "supportedCount": 0,
+            "missingCount": 10,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [
+              "VALUATION"
+            ],
+            "sampleMissing": [
+              "cfa",
+              "fixed income",
+              "ad-hoc data",
+              "post-trade portfolio management functions",
+              "supporter of other operational"
+            ]
+          },
+          {
+            "title": "Analyst, Analytics Platform and Methodology",
+            "company": "Connor, Clark &amp; Lunn Financial Group (CC&amp;L)",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 0,
+            "supportedCount": 0,
+            "missingCount": 10,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "ai",
+              "python",
+              "cfa",
+              "passionate about technology",
+              "creativity"
+            ]
+          },
+          {
+            "title": "Analytics Lead, Rider",
+            "company": "Lyft",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 0,
+            "supportedCount": 0,
+            "missingCount": 10,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "python",
+              "cross-functional alignment",
+              "defining key metrics",
+              "marketing",
+              "cross-functional partners"
+            ]
+          },
+          {
+            "title": "",
+            "company": "",
+            "source": "",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 13,
+            "preferredCount": 13,
+            "matchedCount": 1,
+            "supportedCount": 2,
+            "missingCount": 20,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "Analytical MDM",
+              "Use SQL",
+              "patterns",
+              "errors",
+              "Business Intelligence",
+              "Data Analytics"
+            ],
+            "sampleMatched": [
+              "Power BI"
+            ],
+            "sampleMissing": [
+              "Analytical MDM",
+              "Use SQL",
+              "patterns",
+              "errors",
+              "Data Analytics"
+            ]
+          }
+        ]
+      },
+      "tailoring": {
+        "jobTitle": "Business Intelligence Analyst - Data and Automation",
+        "company": "Communications &amp; Power Industries (CPI)",
+        "targetRoleRendered": "Maritime Supply Chain & Intermodal Logistics Coordinator — Data and Automation",
+        "summaryMode": "deterministic",
+        "coverMode": "deterministic",
+        "summaryWords": 43,
+        "summaryPreview": "Maritime Supply Chain & Intermodal Logistics Coordinator with 6.5+ years of experience in Power BI, Power Query, Ocean FCL/LCL, Intermodal Barge/Rail/Road. Act as operational point of contact for 4 key automotive and che",
+        "coverMentionsCompany": true,
+        "coverPreview": "Dear Hiring Manager, I am writing to apply for the Business Intelligence Analyst - Data and Automation position at Communications &amp; Power Industries (CPI). As a Maritime Supply Chain & Intermodal Logistics Coordinato",
+        "truthCheckPassed": false,
+        "truthViolations": [],
+        "artifactsValid": true
+      },
+      "issues": []
+    },
+    {
+      "file": "16_AT_Graz_Hotel_Operations_Manager_Sophie_Gruber.docx",
+      "family": "Hospitality / Hotel Ops",
+      "country": "AT",
+      "city": "Graz, Austria",
+      "parsed": {
+        "name": "Sophie Gruber, BA, CHA",
+        "currentRole": "Hotel Operations Manager",
+        "targetRoles": [
+          "Hotel Operations Manager",
+          "Hotel Manager"
+        ],
+        "skillsCount": 15,
+        "experienceCount": 4,
+        "certificationsCount": 4
+      },
+      "scan": {
+        "retrievedRaw": 5,
+        "scoredTarget": 5,
+        "stoppedEarlyAt": 5,
+        "jobs": [
+          {
+            "title": "Data Analyst, Investment Data Management",
+            "company": "Connor, Clark &amp; Lunn Financial Group (CC&amp;L)",
+            "source": "LinkedIn Jobs",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 0,
+            "supportedCount": 0,
+            "missingCount": 10,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "cfa",
+              "fixed income",
+              "valuation",
+              "ad-hoc data",
+              "post-trade portfolio management functions"
+            ]
+          },
+          {
+            "title": "",
+            "company": "",
+            "source": "",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 13,
+            "preferredCount": 2,
+            "matchedCount": 0,
+            "supportedCount": 0,
+            "missingCount": 15,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "Passionate about technology",
+              "creativity",
+              "ingestion",
+              "calculation",
+              "distribution",
+              "attribution"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "Passionate about technology",
+              "creativity",
+              "ingestion",
+              "calculation",
+              "distribution"
+            ]
+          },
+          {
+            "title": "",
+            "company": "",
+            "source": "",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 11,
+            "preferredCount": 2,
+            "matchedCount": 0,
+            "supportedCount": 1,
+            "missingCount": 12,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "cross-functional alignment",
+              "defining key metrics",
+              "Marketing",
+              "cross-functional partners",
+              "applied math",
+              "Degree"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "cross-functional alignment",
+              "defining key metrics",
+              "Marketing",
+              "cross-functional partners",
+              "applied math"
+            ]
+          },
+          {
+            "title": "",
+            "company": "",
+            "source": "",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 13,
+            "preferredCount": 14,
+            "matchedCount": 0,
+            "supportedCount": 0,
+            "missingCount": 20,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "Analytical MDM",
+              "Use SQL",
+              "patterns",
+              "errors",
+              "Business Intelligence",
+              "Data Analytics"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "Analytical MDM",
+              "Use SQL",
+              "patterns",
+              "errors",
+              "Business Intelligence"
+            ]
+          },
+          {
+            "title": "",
+            "company": "",
+            "source": "",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "heuristic",
+            "requiredCount": 0,
+            "preferredCount": 0,
+            "matchedCount": 0,
+            "supportedCount": 0,
+            "missingCount": 0,
+            "noiseCount": 0,
+            "sampleRequired": [],
+            "sampleMatched": [],
+            "sampleMissing": []
+          }
+        ]
+      },
+      "tailoring": {
+        "jobTitle": "Data Analyst, Investment Data Management",
+        "company": "Connor, Clark &amp; Lunn Financial Group (CC&amp;L)",
+        "targetRoleRendered": "Hotel Operations Manager",
+        "summaryMode": "llm",
+        "coverMode": "deterministic",
+        "summaryWords": 45,
+        "summaryPreview": "Operations Manager with over nine years of experience specializing in data validation, process oversight, and cross-departmental coordination. Managed daily system audits and reporting for a multi-million euro enterprise",
+        "coverMentionsCompany": true,
+        "coverPreview": "Dear Hiring Manager, I am writing to apply for the Data Analyst, Investment Data Management position at Connor, Clark &amp; Lunn Financial Group (CC&amp;L). As a Hotel Operations Manager with 9.5+ years of verified exper",
+        "truthCheckPassed": false,
+        "truthViolations": [],
+        "artifactsValid": true
+      },
+      "issues": []
+    },
+    {
+      "file": "07_IN_Pune_FullStack_Software_Engineer_Rohan_Kulkarni.docx",
+      "family": "Software Engineering",
+      "country": "IN",
+      "city": "Pune, India",
+      "parsed": {
+        "name": "Rohan Kulkarni",
+        "currentRole": "Software Engineer (Full-Stack)",
+        "targetRoles": [
+          "Full-Stack Software Engineer",
+          "Java Developer"
+        ],
+        "skillsCount": 47,
+        "experienceCount": 3,
+        "certificationsCount": 2
+      },
+      "scan": {
+        "retrievedRaw": 5,
+        "scoredTarget": 5,
+        "stoppedEarlyAt": 5,
+        "jobs": [
+          {
+            "title": "",
+            "company": "",
+            "source": "",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 21,
+            "preferredCount": 13,
+            "matchedCount": 1,
+            "supportedCount": 2,
+            "missingCount": 20,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "Power BI",
+              "Digital Workplace",
+              "semantic models",
+              "OKR",
+              "strategic goals",
+              "KPI"
+            ],
+            "sampleMatched": [
+              "SQL"
+            ],
+            "sampleMissing": [
+              "Power BI",
+              "Digital Workplace",
+              "semantic models",
+              "OKR",
+              "strategic goals"
+            ]
+          },
+          {
+            "title": "",
+            "company": "",
+            "source": "",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 6,
+            "preferredCount": 5,
+            "matchedCount": 0,
+            "supportedCount": 0,
+            "missingCount": 11,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "fixed income",
+              "valuation",
+              "ad-hoc data",
+              "post-trade portfolio management functions",
+              "Supporter of other operational",
+              "engineering staff"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "fixed income",
+              "valuation",
+              "ad-hoc data",
+              "post-trade portfolio management functions",
+              "Supporter of other operational"
+            ]
+          },
+          {
+            "title": "",
+            "company": "",
+            "source": "",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 13,
+            "preferredCount": 2,
+            "matchedCount": 0,
+            "supportedCount": 0,
+            "missingCount": 15,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "Passionate about technology",
+              "creativity",
+              "ingestion",
+              "calculation",
+              "distribution",
+              "attribution"
+            ],
+            "sampleMatched": [],
+            "sampleMissing": [
+              "Passionate about technology",
+              "creativity",
+              "ingestion",
+              "calculation",
+              "distribution"
+            ]
+          },
+          {
+            "title": "",
+            "company": "",
+            "source": "",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 11,
+            "preferredCount": 2,
+            "matchedCount": 2,
+            "supportedCount": 1,
+            "missingCount": 10,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "cross-functional alignment",
+              "defining key metrics",
+              "Marketing",
+              "cross-functional partners",
+              "applied math",
+              "Degree"
+            ],
+            "sampleMatched": [
+              "SQL",
+              "Python"
+            ],
+            "sampleMissing": [
+              "cross-functional alignment",
+              "defining key metrics",
+              "Marketing",
+              "cross-functional partners",
+              "applied math"
+            ]
+          },
+          {
+            "title": "",
+            "company": "",
+            "source": "",
+            "score": 45,
+            "jdCompleteness": "full",
+            "skillSource": "hybrid_fallback",
+            "requiredCount": 13,
+            "preferredCount": 13,
+            "matchedCount": 2,
+            "supportedCount": 2,
+            "missingCount": 20,
+            "noiseCount": 0,
+            "sampleRequired": [
+              "Analytical MDM",
+              "Use SQL",
+              "patterns",
+              "errors",
+              "Business Intelligence",
+              "Data Analytics"
+            ],
+            "sampleMatched": [
+              "Python",
+              "data modeling"
+            ],
+            "sampleMissing": [
+              "Analytical MDM",
+              "Use SQL",
+              "patterns",
+              "Business Intelligence",
+              "Data Analytics"
+            ]
+          }
+        ]
+      },
+      "tailoring": {
+        "targetRoleRendered": "Full-Stack Software Engineer",
+        "summaryMode": "llm",
+        "coverMode": "deterministic",
+        "summaryWords": 43,
+        "summaryPreview": "Full-Stack Software Engineer with over four years of experience specializing in SQL, reporting automation, and cross-functional stakeholder management. I reduced PostgreSQL report load times from five seconds to under on",
+        "coverMentionsCompany": true,
+        "coverPreview": "Dear Hiring Manager, I am writing to apply for the position at Hiring Team. As a Full-Stack Software Engineer with 4+ years of verified experience across SQL, reporting automation, stakeholder management, I welcome the o",
+        "truthCheckPassed": false,
+        "truthViolations": [],
+        "artifactsValid": true
+      },
+      "issues": []
+    }
+  ]
+}

@@ -19,6 +19,7 @@ services:
     volumes:
       - ./data:/app/data
       - ./public:/app/public:ro
+      - ./prompts:/app/prompts:ro
       - ./scripts:/app/scripts:ro
       - ./src:/app/src:ro
       - ./server.js:/app/server.js:ro

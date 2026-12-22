@@ -975,7 +975,7 @@ async function parseResume(inputFilePath, options = {}) {
         contents: [{
           parts: [
             { text: SYSTEM_PROMPT },
-            { text: "Extract structured master profile and discover 4 to 10 market-validated target roles matching candidate's stack and experience level from this PDF resume." },
+            { text: "Extract structured master profile and discover 4 to 10 market-validated target roles matching candidate's skills & background and experience level from this PDF resume." },
             { inlineData: { mimeType: 'application/pdf', data: fileBuf.toString('base64') } }
           ]
         }],
@@ -990,7 +990,7 @@ async function parseResume(inputFilePath, options = {}) {
         contents: [{
           parts: [
             { text: SYSTEM_PROMPT },
-            { text: `Extract structured master profile and discover 4 to 10 market-validated target roles matching candidate's stack and experience level from this resume text:\n\n${extractedText}` }
+            { text: `Extract structured master profile and discover 4 to 10 market-validated target roles matching candidate's skills & background and experience level from this resume text:\n\n${extractedText}` }
           ]
         }],
         generationConfig: { response_mime_type: 'application/json' }
@@ -1000,7 +1000,7 @@ async function parseResume(inputFilePath, options = {}) {
         contents: [{
           parts: [
             { text: SYSTEM_PROMPT },
-            { text: `Extract structured master profile and discover 4 to 10 market-validated target roles matching candidate's stack and experience level from this text:\n\n${fileBuf.toString('utf8')}` }
+            { text: `Extract structured master profile and discover 4 to 10 market-validated target roles matching candidate's skills & background and experience level from this text:\n\n${fileBuf.toString('utf8')}` }
           ]
         }],
         generationConfig: { response_mime_type: 'application/json' }
@@ -1015,13 +1015,21 @@ async function parseResume(inputFilePath, options = {}) {
     }
 
     async function executeWaterfall(payload) {
+      const { isKeyModelAvailable } = require('./llm-state-manager');
       for (const modelName of uniqueModels) {
+        if (typeof isKeyModelAvailable === 'function' && !isKeyModelAvailable('default', modelName)) {
+          continue;
+        }
         try {
           console.log(`Parsing resume via Gemini Waterfall [${modelName}]...`);
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`, {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey
+            },
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(18000)
           });
 
           if (!res.ok) {
@@ -1086,7 +1094,22 @@ async function parseResume(inputFilePath, options = {}) {
   }
 
   if (!rawText) {
-    console.error('❌ Failed to parse response from any Gemini model in waterfall:', lastError?.message);
+    console.warn('⚠️ All Gemini waterfall tiers unavailable during resume parsing — falling back to local structural extractor:', lastError?.message);
+    try {
+      const { extractResumeLocallyFromText } = require('./local-resume-extractor');
+      const fallbackText = ext === '.docx'
+        ? await extractDocxText(fileBuf)
+        : fileBuf.toString('utf8');
+      if (fallbackText && fallbackText.trim().length > 30) {
+        const localProf = normalizeProfileFields(extractResumeLocallyFromText(fallbackText));
+        if (localProf && (localProf.name || (Array.isArray(localProf.skills) && localProf.skills.length > 0))) {
+          localProf._parsed_by = 'local_fallback';
+          return localProf;
+        }
+      }
+    } catch (localErr) {
+      console.error('❌ Local fallback extractor also failed:', localErr.message);
+    }
     throw lastError || new Error('No response from LLM waterfall');
   }
 

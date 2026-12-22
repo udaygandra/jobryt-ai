@@ -1460,19 +1460,6 @@ function selectRewriteCandidates(orderedExperience = [], jdClauses = [], options
 }
 
 /**
- * Extracts structural evidence anchors from an original bullet.
- */
-function extractBulletEvidenceAnchors(bullet = '') {
-  if (!bullet || typeof bullet !== 'string') {
-    return { acronyms: [], metrics: [], comparativeHooks: [] };
-  }
-  const acronyms = [...new Set(bullet.match(/\b[A-Z]{2,}(?:[-/][A-Z0-9]{2,})*\b/g) || [])];
-  const metrics = extractMetrics(bullet);
-  const comparativeHooks = bullet.match(/\bcomparable to [a-z0-9\s\-/]{5,45}/gi) || [];
-  return { acronyms, metrics, comparativeHooks };
-}
-
-/**
  * Claim-Subset Evidence Lock (Requirement S):
  * Validates rewritten bullets against their paired source bullets; reverts failed bullets to verbatim and logs reason.
  */
@@ -2424,50 +2411,7 @@ async function draftCustomPortalAnswer(question = '', profile = {}, job = {}, ga
 }
 
 /**
- * Ensures zero silent bullet loss when an LLM omits bullets from a role.
- */
-function restoreMissingExperienceBullets(tailoredExperience = [], masterExperience = [], jdKeywords = [], jdThemeTokens = null, jdClauses = []) {
-  if (!Array.isArray(masterExperience) || masterExperience.length === 0) return tailoredExperience;
-  if (!Array.isArray(tailoredExperience) || tailoredExperience.length === 0) return masterExperience;
-
-  return tailoredExperience.map((tRole, rIdx) => {
-    const mRole = masterExperience[rIdx] || masterExperience.find(m =>
-      String(m.dates || '').trim() === String(tRole.dates || '').trim() &&
-      String(m.company || '').toLowerCase() === String(tRole.company || '').toLowerCase()
-    );
-    if (!mRole || !Array.isArray(mRole.bullets) || mRole.bullets.length === 0) return tRole;
-
-    const currentBullets = (Array.isArray(tRole.bullets) ? tRole.bullets : [])
-      .map(b => strengthenBullet(b))
-      .filter(b => b.length > 15);
-
-    const missingBullets = [];
-    for (const origBullet of mRole.bullets) {
-      const cleanOrig = strengthenBullet(origBullet);
-      if (!cleanOrig || cleanOrig.length <= 15) continue;
-      const alreadyPresent = currentBullets.some(tb => tokenSimilarity(tb, cleanOrig) >= 0.35);
-      if (!alreadyPresent) {
-        missingBullets.push(cleanOrig);
-      }
-    }
-
-    if (missingBullets.length > 0) {
-      missingBullets.sort((a, b) => scoreBulletRelevance(b, jdKeywords, jdThemeTokens, jdClauses) - scoreBulletRelevance(a, jdKeywords, jdThemeTokens, jdClauses));
-      return {
-        ...tRole,
-        bullets: [...currentBullets, ...missingBullets]
-      };
-    }
-
-    return {
-      ...tRole,
-      bullets: currentBullets
-    };
-  });
-}
-
-/**
- * Builds a Career-Ops Recruiter-Side Risk Map (career-ops/modes/heuristics/recruiter-side.md)
+ * Builds a Recruiter-Side Risk Map highlighting seniority, domain, and skill ramp risks.
  * mapping screener doubts to verified Master Profile evidence for truthful CAR framing.
  */
 function buildRecruiterRiskMap(profile = {}, jdText = '', gapAnalysis = {}) {
@@ -2476,7 +2420,7 @@ function buildRecruiterRiskMap(profile = {}, jdText = '', gapAnalysis = {}) {
   const gaps = Array.isArray(gapAnalysis?.gap) ? gapAnalysis.gap : [];
   return [
     {
-      doubt: 'Can they execute the core stack/tools?',
+      doubt: 'Can they execute the core skills & workflows?',
       evidence: existing.slice(0, 6).join(', ') || 'Verified profile skills',
       fix: 'Anchor top bullets with exact matching tools in concrete Action + Scope + Outcome context.'
     },
@@ -2527,14 +2471,15 @@ async function extractJdSkillsWithLlm(jdText = '', jobTitle = '', options = {}) 
 
   const caller = options.llmSkillExtractFn || options.llmRewriteFn;
   const sysPrompt = [
-    'You are an expert HR Talent Acquisition Specialist & ATS Architect across all global industries (Healthcare, Finance, Engineering, Operations, Marketing, Legal, Education, Technology).',
-    'Extract ONLY concrete, atomic, resume-addable hard skills, tools, software/platforms, licenses/certifications, and named domain methodologies (1-4 words each) into two buckets:',
-    '- "required_skills": Core/mandatory competencies from Requirements / Technical Skills / Qualifications.',
-    '- "preferred_skills": Nice-to-have / bonus competencies from Preferred / Bonus Points For / Plus.',
-    '(10-25 total items max across both arrays.)',
+    'You are an expert HR Talent Acquisition Specialist & ATS Architect across all global industries (Healthcare, Finance, Engineering, Operations, Marketing, Legal, Education, Skilled Trades, Technology).',
+    'Extract EVERY concrete, atomic, resume-addable hard skill, tool, software/platform, license/certification, and named domain methodology (1-4 words each) into two buckets:',
+    '- "required_skills": ALL mandatory/core competencies from Requirements / Qualifications / What We Are Looking For / Core Responsibilities — INCLUDING every individual item inside parenthetical lists (A, B, C, ...) and "specifically / such as / including / e.g." clauses. Never summarize a 10-skill list into 2-3 examples.',
+    '- "preferred_skills": Nice-to-have / "is an asset" / "would be an asset" / Bonus / Preferred competencies.',
+    '(Up to 25 required_skills and 15 preferred_skills.)',
+    'Apply the Atomic Resume-Addable Competency Test: keep ONLY concrete noun phrases a candidate could place verbatim in a Resume "Skills" section (e.g., "Java", "Spring Boot", "Adobe Experience Manager", "Epic EHR", "US GAAP", "AutoCAD", "Lean Six Sigma").',
     'Separate spoken languages into "languages" (e.g. ["English", "German"]) and minimum experience years into "yearsRequired" (number or null) so they never mix into skill gaps.',
     'Set "isPosting": false ONLY if the text is a cookie banner, login wall, menu, or error page.',
-    'EXCLUDE academic degrees (Bachelor, Master, Diploma, PhD), years of experience, action sentences, soft traits, workplace/shift conditions, cities/employers, UI buttons, and bundled "A or B" phrases (split separate tools).',
+    'EXCLUDE academic degrees (University degree, Bachelor, Master, Diploma, PhD), years of experience, action/verb clauses (Continuously monitor, Develop responsive), adjectives/soft traits (innovative, Technical insight, Strong analytical), generic nouns (Internet, Pipelines, Applications), weighted RFP rubrics (Analytical Skills 30%), "Prior <Sector>" background phrases, workplace/shift conditions, cities/employers, UI buttons, and bundled "A or B" phrases (split separate tools).',
     'Return ONLY valid JSON: { "required_skills": ["Skill 1"], "preferred_skills": ["Bonus Skill"], "languages": ["English"], "yearsRequired": 5, "isPosting": true }'
   ].join('\n');
   const userPrompt = `TARGET ROLE: ${jobTitle || 'Role'}\n\nJOB DESCRIPTION:\n${buildPrioritizedJdExcerpt(jdText, 7500)}`;
@@ -2558,7 +2503,7 @@ async function extractJdSkillsWithLlm(jdText = '', jobTitle = '', options = {}) 
     const rawPreferred = Array.isArray(parsed.preferred_skills) ? parsed.preferred_skills : [];
     if (!Array.isArray(rawRequired)) return null;
 
-    const { isLegitimateCompetency } = require('./term-matcher');
+    const { isStructurallyValidAiSkill } = require('./term-matcher');
     const { CANONICAL_ALIASES, canonicalizeSkillAlias, isProseClauseNoise, hasExactToken } = require('./canonical-skill-registry');
     const { canonicalizeCompetencyString } = require('./requirement-extractor');
     const langSet = new Set((Array.isArray(parsed.languages) ? parsed.languages : []).map(l => String(l || '').toLowerCase().trim()).filter(Boolean));
@@ -2572,7 +2517,7 @@ async function extractJdSkillsWithLlm(jdText = '', jobTitle = '', options = {}) 
           if (!rawVal || rawVal.length < 2 || rawVal.length > 48) continue;
           if (isProseClauseNoise(rawVal)) continue;
           if (langSet.has(rawVal.toLowerCase())) continue;
-          if (!isLegitimateCompetency(rawVal, {
+          if (!isStructurallyValidAiSkill(rawVal, {
             targetRole: jobTitle,
             company: options.company || '',
             location: options.location || ''
@@ -2898,13 +2843,19 @@ async function draftTailoredApplication(profile, job, options = {}) {
           temperature: 0.2,
           timeoutMs: options.timeoutMs || 8000,
           maxTotalMs: options.maxTotalMs || 14000,
+          responseFormat: 'json',
           skipGemma: true,
           customCaller: options.llmRewriteFn
         });
 
-        const jsonMatch = resp && resp.text ? resp.text.match(/\{[\s\S]*\}/) : null;
+        const rawJsonText = String(resp && resp.text ? resp.text : '')
+          .replace(/^```(?:json)?\s*/i, '')
+          .replace(/\s*```\s*$/i, '')
+          .trim();
+        const jsonMatch = rawJsonText.match(/\{[\s\S]*\}/);
         if (!jsonMatch) throw new Error('Invalid JSON from bullet rewrite LLM');
-        const parsed = JSON.parse(jsonMatch[0]);
+        const repairedJson = jsonMatch[0].replace(/,\s*([}\]])/g, '$1');
+        const parsed = JSON.parse(repairedJson);
         const rewrites = Array.isArray(parsed.rewrites) ? parsed.rewrites : [];
         const claimedKeys = new Set();
         for (const rw of rewrites) {
@@ -3104,7 +3055,10 @@ async function draftTailoredApplication(profile, job, options = {}) {
 
   let coverLetter = deterministicCoverLetter;
   let coverSectionStatus = { mode: 'deterministic', status: 'fallback', reason: 'deterministic_evidence_letter' };
-  const rawCoverText = unwrapPlainTextLlmResponse(coverResult.status === 'fulfilled' && coverResult.value?.text ? coverResult.value.text : '');
+  const rawCoverText = unwrapPlainTextLlmResponse(coverResult.status === 'fulfilled' && coverResult.value?.text ? coverResult.value.text : '')
+    .replace(/\[(?:Hiring\s+Manager(?:'s)?\s+Name|Recipient(?:'s)?\s+Name|Manager\s+Name|Name)\]/gi, 'Hiring Team')
+    .replace(/\[(?:Company\s+Name|Employer\s+Name)\]/gi, job.company || 'your organization')
+    .replace(/\[(?:Date|Today's\s+Date)\]/gi, '');
   if (rawCoverText.length >= 50) {
     const candidateLetter = cleanVoiceDna(rawCoverText, true);
     const letterTruth = verifyProseGrounding(candidateLetter, profile, confirmedSkills, job, { allowTargetEmployer: true });
@@ -3176,8 +3130,24 @@ function finalizeDraftedApplication(tailoredResume, coverLetter, profile, job, g
     masterProfile: profile
   });
 
+  let roleDivergenceWarning = null;
+  try {
+    const { verifyRoleCategoryRelevance } = require('../core/geo-helper');
+    const candTitles = [
+      profile.current_role || '',
+      ...(Array.isArray(profile.target_titles) ? profile.target_titles : [])
+    ].filter(Boolean);
+    if (job.title && candTitles.length > 0 && typeof verifyRoleCategoryRelevance === 'function') {
+      const aligned = verifyRoleCategoryRelevance(job.title, job.description || '', candTitles);
+      if (!aligned) {
+        roleDivergenceWarning = `Target role "${job.title}" appears to be outside your primary profession (${candTitles[0]}). Tailoring highlights transferable experience only.`;
+      }
+    }
+  } catch (_) { }
+
   return {
     ...audit.repaired,
+    roleDivergenceWarning,
     projects: tailoredResume.projects || [],
     custom_sections: tailoredResume.custom_sections || [],
     lintReport: { passed: audit.passed, issues: audit.issues },

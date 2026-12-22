@@ -232,7 +232,7 @@ async function renderResumeDocx({
   const skillsToRender = rawSkillsToRender
     .map(cat => {
       const items = (cat.skills || cat.items || []).map(s => (typeof s === 'string' ? s : (s?.name || '')).trim()).filter(Boolean);
-      return items.length > 0 ? { category: cat.category || 'Technical Skills', items } : null;
+      return items.length > 0 ? { category: cat.category || 'Core Skills', items } : null;
     })
     .filter(Boolean);
 

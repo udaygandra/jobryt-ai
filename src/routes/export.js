@@ -27,20 +27,42 @@ router.get('/xlsx', (req, res) => {
     try { XLSX = require('xlsx'); } catch (_) {}
     if (!XLSX) return res.status(500).json({ error: 'XLSX package unavailable' });
 
-    const applied = jobsDb.getAppliedJobs();
+    const { resolveAppliedRowOwnerName } = require('../../scripts/core/profile-identity');
+    const applied = typeof jobsDb.getEnrichedAppliedJobsWithContacts === 'function'
+      ? jobsDb.getEnrichedAppliedJobsWithContacts()
+      : jobsDb.getAppliedJobs();
+    const allContacts = typeof jobsDb.getOutreachContacts === 'function' ? jobsDb.getOutreachContacts(500) : [];
+    const jobTitleById = new Map(applied.map(a => [a.id, `${a.title} (${a.company})`]));
     const wb = XLSX.utils.book_new();
+    const baseUrl = `${req.protocol}://${req.get('host')}`;
 
     const rows = applied.map(a => {
       const cleanId = String(a.id || a.jobId || '').replace(/[^a-zA-Z0-9_-]/g, '_');
-      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      const contacts = Array.isArray(a.linked_contacts) ? a.linked_contacts : [];
+      const primary = contacts[0] || null;
+      const contactSummary = contacts.map(c => c.contact_role ? `${c.contact_name} (${c.contact_role})` : c.contact_name).join('; ');
+      const contactLinks = contacts.map(c => c.profile_url || c.email || '').filter(Boolean).join('; ');
+      const ownerName = resolveAppliedRowOwnerName(a) || '';
+      const included = Array.isArray(a.included_artifacts) ? a.included_artifacts.join(', ') : '';
+
       return {
         'ID': neutralizeSpreadsheetCell(a.id),
+        'Candidate / Profile': neutralizeSpreadsheetCell(ownerName),
         'Applied Date': neutralizeSpreadsheetCell(a.applied_at ? a.applied_at.slice(0, 10) : ''),
         'Job Title': neutralizeSpreadsheetCell(a.title),
         'Company': neutralizeSpreadsheetCell(a.company),
         'Location': neutralizeSpreadsheetCell(a.location),
         'Match Score': a.match_score,
         'Status': neutralizeSpreadsheetCell(a.status),
+        'Included Artifacts': neutralizeSpreadsheetCell(included),
+        'Referral / Recruiter Contact': neutralizeSpreadsheetCell(contactSummary),
+        'Outreach Channel': neutralizeSpreadsheetCell(primary?.channel || ''),
+        'Outreach Status': neutralizeSpreadsheetCell(primary?.status || ''),
+        'Last Contacted': neutralizeSpreadsheetCell(primary?.last_contacted_at || ''),
+        'Contact Profile / Email': neutralizeSpreadsheetCell(contactLinks),
+        'Follow-Up Date': neutralizeSpreadsheetCell(a.follow_up_date || primary?.next_followup_at || ''),
+        'Interview Date': neutralizeSpreadsheetCell(a.interview_date || ''),
+        'Last Updated': neutralizeSpreadsheetCell(a.updated_at ? a.updated_at.slice(0, 10) : ''),
         'Resume File': neutralizeSpreadsheetCell(a.pdf_filename || a.docx_filename || ''),
         'Resume Download': a.pdf_filename ? `${baseUrl}/api/resume/download/${encodeURIComponent(a.pdf_filename)}` : (a.docx_filename ? `${baseUrl}/api/resume/download/${encodeURIComponent(a.docx_filename)}` : ''),
         'Cover Letter Link': cleanId ? `${baseUrl}/api/resume/cover-letter/${encodeURIComponent(cleanId)}` : '',
@@ -50,8 +72,26 @@ router.get('/xlsx', (req, res) => {
       };
     });
 
-    const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ 'Message': 'No applied jobs recorded yet' }]);
-    XLSX.utils.book_append_sheet(wb, ws, 'Applied Jobs');
+    const ws1 = XLSX.utils.json_to_sheet(rows.length ? rows : [{ 'Message': 'No applied jobs recorded yet' }]);
+    XLSX.utils.book_append_sheet(wb, ws1, 'Applied Jobs');
+
+    const contactRows = allContacts.map(c => ({
+      'Contact ID': neutralizeSpreadsheetCell(c.id),
+      'Company': neutralizeSpreadsheetCell(c.company),
+      'Linked Application': neutralizeSpreadsheetCell(c.applied_job_id ? (jobTitleById.get(c.applied_job_id) || c.applied_job_id) : (c.role_title || '')),
+      'Contact Name': neutralizeSpreadsheetCell(c.contact_name),
+      'Contact Role': neutralizeSpreadsheetCell(c.contact_role || ''),
+      'Channel': neutralizeSpreadsheetCell(c.channel || 'linkedin'),
+      'Status': neutralizeSpreadsheetCell(c.status || 'to_contact'),
+      'Follow-Up Count': Number(c.followup_count || 0),
+      'Last Contacted': neutralizeSpreadsheetCell(c.last_contacted_at || ''),
+      'Next Follow-Up': neutralizeSpreadsheetCell(c.next_followup_at || ''),
+      'Profile URL': neutralizeSpreadsheetCell(c.profile_url || ''),
+      'Email': neutralizeSpreadsheetCell(c.email || ''),
+      'Notes': neutralizeSpreadsheetCell(c.notes || '')
+    }));
+    const ws2 = XLSX.utils.json_to_sheet(contactRows.length ? contactRows : [{ 'Message': 'No outreach contacts recorded yet' }]);
+    XLSX.utils.book_append_sheet(wb, ws2, 'Outreach & Referrals');
 
     const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -65,8 +105,16 @@ router.get('/xlsx', (req, res) => {
 // GET /api/export/csv
 router.get('/csv', (req, res) => {
   try {
-    const applied = jobsDb.getAppliedJobs();
-    const headers = ['ID', 'Applied Date', 'Job Title', 'Company', 'Location', 'Match Score', 'Job URL', 'Source', 'Status', 'Notes', 'Resume File'];
+    const { resolveAppliedRowOwnerName } = require('../../scripts/core/profile-identity');
+    const applied = typeof jobsDb.getEnrichedAppliedJobsWithContacts === 'function'
+      ? jobsDb.getEnrichedAppliedJobsWithContacts()
+      : jobsDb.getAppliedJobs();
+    const headers = [
+      'ID', 'Candidate / Profile', 'Applied Date', 'Job Title', 'Company', 'Location', 'Match Score',
+      'Status', 'Included Artifacts', 'Referral / Recruiter Contact', 'Outreach Channel', 'Outreach Status',
+      'Last Contacted', 'Contact Profile / Email', 'Follow-Up Date', 'Interview Date', 'Last Updated',
+      'Job URL', 'Source', 'Notes', 'Resume File'
+    ];
     const escapeCsv = (val) => {
       const s = neutralizeSpreadsheetCell(val).replace(/"/g, '""');
       return `"${s}"`;
@@ -74,16 +122,30 @@ router.get('/csv', (req, res) => {
 
     let csvContent = headers.join(',') + '\n';
     for (const a of applied) {
+      const contacts = Array.isArray(a.linked_contacts) ? a.linked_contacts : [];
+      const primary = contacts[0] || null;
+      const contactSummary = contacts.map(c => c.contact_role ? `${c.contact_name} (${c.contact_role})` : c.contact_name).join('; ');
+      const contactLinks = contacts.map(c => c.profile_url || c.email || '').filter(Boolean).join('; ');
       const row = [
         escapeCsv(a.id),
+        escapeCsv(resolveAppliedRowOwnerName(a) || ''),
         escapeCsv(a.applied_at),
         escapeCsv(a.title),
         escapeCsv(a.company),
         escapeCsv(a.location),
         escapeCsv(a.match_score),
+        escapeCsv(a.status),
+        escapeCsv(Array.isArray(a.included_artifacts) ? a.included_artifacts.join(', ') : ''),
+        escapeCsv(contactSummary),
+        escapeCsv(primary?.channel || ''),
+        escapeCsv(primary?.status || ''),
+        escapeCsv(primary?.last_contacted_at || ''),
+        escapeCsv(contactLinks),
+        escapeCsv(a.follow_up_date || primary?.next_followup_at || ''),
+        escapeCsv(a.interview_date || ''),
+        escapeCsv(a.updated_at ? a.updated_at.slice(0, 10) : ''),
         escapeCsv(a.job_url),
         escapeCsv(a.source),
-        escapeCsv(a.status),
         escapeCsv(a.notes || ''),
         escapeCsv(a.pdf_filename || a.docx_filename || '')
       ];

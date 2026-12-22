@@ -1,7 +1,6 @@
 /**
  * scripts/engine/render-cover-letter.js — ATS-Optimized Cover Letter Generator (TXT, DOCX, PDF)
  *
- * Reverse-engineered from career-ops generate-cover-letter.mjs & ai-job-search 06-cover-letter-templates.md:
  * Renders high-impact, single-page forward-looking cover letters matching candidate profile and target organization.
  */
 
@@ -184,9 +183,9 @@ function renderCoverLetterPdf({ profile, coverLetterText, companyName, roleTitle
 
       // Name Header
       doc.font('Helvetica-Bold')
-         .fontSize(16)
-         .fillColor('#111827')
-         .text((profile.name || 'Candidate').toUpperCase(), { width: contentWidth });
+        .fontSize(16)
+        .fillColor('#111827')
+        .text((profile.name || 'Candidate').toUpperCase(), { width: contentWidth });
 
       // Contact Line
       const contactParts = [];
@@ -198,44 +197,44 @@ function renderCoverLetterPdf({ profile, coverLetterText, companyName, roleTitle
       if (contactParts.length > 0) {
         doc.moveDown(0.2);
         doc.font('Helvetica')
-           .fontSize(9)
-           .fillColor('#6B7280')
-           .text(contactParts.join('  |  '), { width: contentWidth });
+          .fontSize(9)
+          .fillColor('#6B7280')
+          .text(contactParts.join('  |  '), { width: contentWidth });
       }
 
       // Divider Line
       doc.moveDown(0.4);
       const y = doc.y;
       doc.strokeColor('#CCCCCC')
-         .lineWidth(0.75)
-         .moveTo(margin, y)
-         .lineTo(doc.page.width - margin, y)
-         .stroke();
+        .lineWidth(0.75)
+        .moveTo(margin, y)
+        .lineTo(doc.page.width - margin, y)
+        .stroke();
       doc.y = y + 8;
 
       // Date
       doc.font('Helvetica')
-         .fontSize(9.5)
-         .fillColor('#4B5563')
-         .text(new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }));
+        .fontSize(9.5)
+        .fillColor('#4B5563')
+        .text(new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }));
 
       // Subject Line
       const subjectRole = roleTitle || 'Application';
       const subjectCompany = companyName ? ` at ${companyName}` : '';
       doc.moveDown(0.5);
       doc.font('Helvetica-Bold')
-         .fontSize(11)
-         .fillColor('#1A56A0')
-         .text(`Subject: ${subjectRole}${subjectCompany}`, { width: contentWidth });
+        .fontSize(11)
+        .fillColor('#1A56A0')
+        .text(`Subject: ${subjectRole}${subjectCompany}`, { width: contentWidth });
 
       // Letter Body
       doc.moveDown(0.5);
       const paragraphs = (coverLetterText || '').split(/\n\s*\n/).filter(p => p.trim());
       for (const para of paragraphs) {
         doc.font('Helvetica')
-           .fontSize(10)
-           .fillColor('#1F2937')
-           .text(para.trim(), { width: contentWidth, lineGap: 3 });
+          .fontSize(10)
+          .fillColor('#1F2937')
+          .text(para.trim(), { width: contentWidth, lineGap: 3 });
         doc.moveDown(0.5);
       }
 

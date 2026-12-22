@@ -13,6 +13,127 @@ window.appliedCurrentPage = 1;
 window.appliedPageSize = 10;
 const appliedJobsCache = new Map();
 
+// Privacy-first local A/B UX experiment harness (zero external trackers)
+const UX_EXPERIMENTS_KEY = 'jobryt_ux_experiments';
+function loadUxExperiments() {
+  try {
+    const raw = localStorage.getItem(UX_EXPERIMENTS_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (_) {}
+  return {
+    variants: { card_density: 'full_toolbar', followup_nudge: 'nudge_7d' },
+    metrics: { stageUpdates: 0, notesSaved: 0, followUpClicks: 0, manualAdds: 0 }
+  };
+}
+function saveUxExperiments(state) {
+  try { localStorage.setItem(UX_EXPERIMENTS_KEY, JSON.stringify(state)); } catch (_) {}
+}
+function trackLocalUxMetric(metricName) {
+  const st = loadUxExperiments();
+  st.metrics = st.metrics || {};
+  st.metrics[metricName] = (Number(st.metrics[metricName]) || 0) + 1;
+  saveUxExperiments(st);
+}
+function toggleAppliedCardDensity() {
+  const st = loadUxExperiments();
+  st.variants = st.variants || {};
+  st.variants.card_density = st.variants.card_density === 'compact_toolbar' ? 'full_toolbar' : 'compact_toolbar';
+  saveUxExperiments(st);
+  const btn = document.getElementById('btn-toggle-applied-density');
+  if (btn) btn.textContent = st.variants.card_density === 'compact_toolbar' ? 'Layout: Compact' : 'Layout: Expanded';
+  applyAppliedFiltersAndSort(false);
+}
+window.toggleAppliedCardDensity = toggleAppliedCardDensity;
+window.jobrytExperiments = { load: loadUxExperiments, track: trackLocalUxMetric };
+
+function escapeAttrId(id) {
+  return escapeHtml(String(id || '')).replace(/'/g, '&#39;');
+}
+
+function toSlimAppliedCacheRecord(j) {
+  if (!j || typeof j !== 'object') return j;
+  return {
+    id: j.id,
+    job_id: j.job_id,
+    title: j.title,
+    company: j.company,
+    location: j.location,
+    job_url: j.job_url,
+    source: j.source,
+    match_score: j.match_score,
+    ats_keyword_fit: j.ats_keyword_fit,
+    tailored_summary: typeof j.tailored_summary === 'string' ? j.tailored_summary.slice(0, 600) : '',
+    pdf_filename: j.pdf_filename,
+    docx_filename: j.docx_filename || null,
+    applied_at: j.applied_at,
+    updated_at: j.updated_at,
+    follow_up_date: j.follow_up_date,
+    interview_date: j.interview_date,
+    status: j.status,
+    notes: typeof j.notes === 'string' ? j.notes.slice(0, 800) : '',
+    status_history_json: j.status_history_json || null,
+    is_profile_mismatch: Boolean(j.is_profile_mismatch),
+    profile_owner_name: j.profile_owner_name || '',
+    linked_contacts: Array.isArray(j.linked_contacts) ? j.linked_contacts.slice(0, 5) : [],
+    included_artifacts: Array.isArray(j.included_artifacts) ? j.included_artifacts : []
+  };
+}
+
+function isFollowUpDue(app) {
+  const status = String(app?.status || 'Applied').toLowerCase();
+  if (status === 'rejected' || status === 'archived' || status === 'offer') return false;
+  const today = new Date().toISOString().slice(0, 10);
+  if (app.follow_up_date && String(app.follow_up_date).slice(0, 10) <= today) return true;
+  if (status === 'applied' && app.applied_at) {
+    const ageDays = (Date.now() - new Date(app.applied_at).getTime()) / (1000 * 60 * 60 * 24);
+    if (Number.isFinite(ageDays) && ageDays >= 7) return true;
+  }
+  return false;
+}
+
+function updateAppliedFunnelAndStageCounts(jobs) {
+  const list = Array.isArray(jobs) ? jobs : [];
+  const counts = { all: list.length, tailored: 0, applied: 0, interviewing: 0, offer: 0, rejected: 0 };
+  let followUpsDue = 0;
+
+  for (const j of list) {
+    const s = String(j.status || 'applied').toLowerCase();
+    if (s.startsWith('tailor') || s === 'draft') counts.tailored++;
+    else if (s.startsWith('interview')) counts.interviewing++;
+    else if (s.startsWith('offer')) counts.offer++;
+    else if (s.startsWith('reject') || s.startsWith('archiv')) counts.rejected++;
+    else counts.applied++;
+    if (isFollowUpDue(j)) followUpsDue++;
+  }
+
+  document.querySelectorAll('.btn-applied-filter').forEach(btn => {
+    const key = String(btn.dataset.filter || '').toLowerCase();
+    const baseLabel = btn.dataset.baseLabel || btn.textContent.replace(/\s*\(\d+\)\s*$/, '').trim();
+    btn.dataset.baseLabel = baseLabel;
+    if (counts[key] !== undefined) {
+      btn.textContent = `${baseLabel} (${counts[key]})`;
+    }
+  });
+
+  const strip = document.getElementById('applied-funnel-strip');
+  if (strip) {
+    strip.classList.toggle('hidden', list.length === 0);
+  }
+  const submittedPool = Math.max(1, list.length - counts.tailored);
+  const interviewRate = list.length > 0 ? Math.round(((counts.interviewing + counts.offer) / submittedPool) * 100) : 0;
+  const rateEl = document.getElementById('applied-metric-interview-rate');
+  if (rateEl) rateEl.textContent = `${interviewRate}%`;
+  const offersEl = document.getElementById('applied-metric-offers');
+  if (offersEl) offersEl.textContent = counts.offer;
+  const dueEl = document.getElementById('applied-metric-followups-due');
+  if (dueEl) dueEl.textContent = followUpsDue;
+  const densityBtn = document.getElementById('btn-toggle-applied-density');
+  if (densityBtn) {
+    const st = loadUxExperiments();
+    densityBtn.textContent = st.variants?.card_density === 'compact_toolbar' ? 'Layout: Compact' : 'Layout: Expanded';
+  }
+}
+
 function setAppliedScoreFilter(score) {
   window.appliedScoreFilter = score;
   window.appliedCurrentPage = 1;
@@ -106,7 +227,7 @@ function hydrateFromCachedAppliedJobs() {
 }
 window.hydrateFromCachedAppliedJobs = hydrateFromCachedAppliedJobs;
 
-async function loadAppliedJobs(filterStatus = null, silent = false) {
+async function loadAppliedJobs(filterStatus = null, silent = false, preloadedApplied = null) {
   const container = document.getElementById('applied-jobs-list');
   if (!container) return;
 
@@ -115,7 +236,7 @@ async function loadAppliedJobs(filterStatus = null, silent = false) {
   }
 
   const hasExisting = container.querySelectorAll('[data-applied-id]').length > 0;
-  if (!silent && !hasExisting) {
+  if (!silent && !hasExisting && !Array.isArray(preloadedApplied)) {
     container.innerHTML = `
       <div class="skeleton-card skeleton-shimmer space-y-3.5 mb-4">
         <div class="flex items-center justify-between">
@@ -147,16 +268,21 @@ async function loadAppliedJobs(filterStatus = null, silent = false) {
   }
 
   try {
-    const res = await fetch('/api/jobs/applied');
-    const data = await res.json();
-    allRawAppliedJobs = data.jobs || [];
+    if (Array.isArray(preloadedApplied)) {
+      allRawAppliedJobs = preloadedApplied;
+    } else {
+      const res = await fetch('/api/jobs/applied');
+      const data = await res.json();
+      allRawAppliedJobs = data.jobs || [];
+    }
 
     appliedJobsCache.clear();
     allRawAppliedJobs.forEach(j => appliedJobsCache.set(String(j.id), j));
 
     try {
       if (allRawAppliedJobs.length > 0) {
-        localStorage.setItem('jobryt_cached_applied_jobs', JSON.stringify(allRawAppliedJobs));
+        // Slim cache avoids blowing past Chrome's 5MB localStorage quota (strips pdf_base64, raw_jd_text, resume_json)
+        localStorage.setItem('jobryt_cached_applied_jobs', JSON.stringify(allRawAppliedJobs.map(toSlimAppliedCacheRecord)));
       } else {
         localStorage.removeItem('jobryt_cached_applied_jobs');
       }
@@ -192,6 +318,7 @@ function applyAppliedFiltersAndSort(syncBoards = true) {
 
   if (syncBoards) {
     populateAppliedBoardFilter(allRawAppliedJobs);
+    updateAppliedFunnelAndStageCounts(allRawAppliedJobs);
   }
 
   const searchInput = document.getElementById('applied-search-input');
@@ -285,7 +412,8 @@ function applyAppliedFiltersAndSort(syncBoards = true) {
   // 4. Update Header Badge & Pagination UI
   const badge = document.getElementById('applied-filtered-count');
   if (badge) {
-    if (query || (currentAppliedFilter && currentAppliedFilter !== 'all') || boardFilter !== 'all') {
+    const hasScoreFilter = window.appliedScoreFilter && window.appliedScoreFilter !== 'all';
+    if (query || (currentAppliedFilter && currentAppliedFilter !== 'all') || boardFilter !== 'all' || hasScoreFilter) {
       badge.textContent = `Showing ${filtered.length} of ${allRawAppliedJobs.length}`;
     } else {
       badge.textContent = `Showing all (${allRawAppliedJobs.length})`;
@@ -321,7 +449,14 @@ function resetAppliedFilters() {
 
   window.appliedBoardFilter = 'all';
   window.appliedSortBy = 'relevance';
+  window.appliedScoreFilter = 'all';
   window.appliedCurrentPage = 1;
+  document.querySelectorAll('.applied-score-btn').forEach(btn => {
+    const isAll = btn.getAttribute('data-applied-score') === 'all';
+    btn.className = isAll
+      ? 'applied-score-btn px-2.5 py-1 rounded text-[11px] font-medium bg-[#242830] text-[#E8E6E1] transition-all'
+      : 'applied-score-btn px-2.5 py-1 rounded text-[11px] font-medium text-[#9AA0A6] hover:text-[#E8E6E1] transition-all';
+  });
   filterAppliedJobs('all');
 }
 
@@ -407,35 +542,43 @@ function renderAppliedPagination(totalItems, currentPage, totalPages, startIndex
 
 function renderAppliedCards(applied, container) {
   try {
+    const uxState = loadUxExperiments();
+    const isCompactLayout = uxState.variants?.card_density === 'compact_toolbar';
+    const showFollowUpNudge = uxState.variants?.followup_nudge !== 'passive_date';
+
     container.innerHTML = applied.map(app => {
+      const safeId = escapeAttrId(app.id);
       const appliedDate = app.applied_at ? new Date(app.applied_at).toLocaleDateString() : 'Recent';
       const pdfFilename = app.pdf_filename;
       const pdfDownloadUrl = pdfFilename ? `/api/resume/download/${encodeURIComponent(pdfFilename)}` : null;
+      const docxFilename = app.docx_filename || (pdfFilename && /\.pdf$/i.test(pdfFilename) ? pdfFilename.replace(/\.pdf$/i, '.docx') : null);
+      const docxDownloadUrl = docxFilename ? `/api/resume/download/${encodeURIComponent(docxFilename)}` : null;
       const jobUrl = app.job_url || app.redirect_url || '';
       const currentStatus = app.status || 'Applied';
       const notes = app.notes || '';
+      const followUpDate = app.follow_up_date ? String(app.follow_up_date).slice(0, 10) : '';
+      const interviewDate = app.interview_date ? String(app.interview_date).slice(0, 10) : '';
+      const dueNow = showFollowUpNudge && isFollowUpDue(app);
 
-      // Stage Badge Color mapping
-      let badgeColor = 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
-      if (/tailored|draft/i.test(currentStatus)) {
-        badgeColor = 'bg-amber-500/10 text-amber-400 border-amber-500/20';
-      } else if (/interview/i.test(currentStatus)) {
-        badgeColor = 'bg-purple-500/10 text-purple-400 border-purple-500/20';
-      } else if (/offer/i.test(currentStatus)) {
-        badgeColor = 'bg-teal-500/10 text-teal-300 border-teal-500/20';
-      } else if (/reject|archived/i.test(currentStatus)) {
-        badgeColor = 'bg-rose-500/10 text-rose-400 border-rose-500/20';
-      }
+      let statusHistory = [];
+      try {
+        const parsedHist = JSON.parse(app.status_history_json || '[]');
+        if (Array.isArray(parsedHist)) statusHistory = parsedHist;
+      } catch (_) {}
 
       return `
-        <div id="applied-card-${app.id}" class="glass-card glass-card-hover rounded-xl p-4 sm:p-5 border border-white/[0.07] space-y-3.5 transition-all">
+        <div id="applied-card-${safeId}" data-applied-id="${safeId}" class="glass-card glass-card-hover rounded-xl p-4 sm:p-5 border border-white/[0.07] space-y-3.5 transition-all">
           <!-- TIER 1: Header (Title & Company on Left, Metrics & Stage on Right) -->
           <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <!-- Left: Job Title & Company -->
             <div class="space-y-0.5 min-w-0">
-              <h3 class="text-base sm:text-lg font-bold text-white tracking-tight leading-snug truncate" title="${escapeHtml(app.title)}">
-                ${escapeHtml(app.title)}
-              </h3>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="text-base sm:text-lg font-bold text-white tracking-tight leading-snug truncate" title="${escapeHtml(app.title)}">
+                  ${escapeHtml(app.title)}
+                </h3>
+                ${dueNow ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#D9A441]/15 text-[#D9A441] border border-[#D9A441]/30">Follow up due</span>` : ''}
+                ${interviewDate ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#1C1F24] text-[#CBD5E1] border border-[#2B3036]">Interview: ${escapeHtml(interviewDate)}</span>` : ''}
+              </div>
               <div class="flex items-center gap-2 text-xs font-medium text-slate-300 flex-wrap">
                 <span class="text-slate-200 font-semibold">${escapeHtml(app.company)}</span>
                 <span class="text-slate-600">•</span>
@@ -451,122 +594,143 @@ function renderAppliedCards(applied, container) {
               <!-- Stage Selector Pill -->
               <div class="flex items-center gap-1.5 bg-[#111317] px-2.5 py-1 rounded-lg border border-[#2B3036] shadow-xs">
                 <span class="text-[10px] uppercase font-bold text-[#9AA0A6] tracking-wider">Stage:</span>
-                <select onchange="updateApplicationStatus('${app.id}', this.value)" class="bg-transparent text-xs text-[#E8E6E1] font-semibold focus:outline-none cursor-pointer">
-                  <option value="Applied" ${currentStatus === 'Applied' ? 'selected' : ''} class="bg-[#1C1F24] text-emerald-400">Applied (Submitted)</option>
-                  <option value="Tailored" ${/tailored/i.test(currentStatus) ? 'selected' : ''} class="bg-[#1C1F24] text-amber-400">Tailored (Ready to Submit)</option>
-                  <option value="Interviewing" ${/interview/i.test(currentStatus) ? 'selected' : ''} class="bg-[#1C1F24] text-purple-400">Interviewing</option>
-                  <option value="Offer" ${/offer/i.test(currentStatus) ? 'selected' : ''} class="bg-[#1C1F24] text-teal-400">Offer Received 🎉</option>
+                <select onchange="updateApplicationStatus('${safeId}', this.value)" class="bg-transparent text-xs text-[#E8E6E1] font-semibold focus:outline-none cursor-pointer">
+                  <option value="Applied" ${currentStatus === 'Applied' ? 'selected' : ''} class="bg-[#1C1F24] text-[#E8E6E1]">Applied (Submitted)</option>
+                  <option value="Tailored" ${/tailored/i.test(currentStatus) ? 'selected' : ''} class="bg-[#1C1F24] text-[#D9A441]">Tailored (Ready to Submit)</option>
+                  <option value="Interviewing" ${/interview/i.test(currentStatus) ? 'selected' : ''} class="bg-[#1C1F24] text-[#E8E6E1]">Interviewing</option>
+                  <option value="Offer" ${/offer/i.test(currentStatus) ? 'selected' : ''} class="bg-[#1C1F24] text-emerald-400">Offer Received</option>
                   <option value="Rejected" ${/reject/i.test(currentStatus) ? 'selected' : ''} class="bg-[#1C1F24] text-rose-400">Archived / Rejected</option>
                 </select>
               </div>
 
+              ${Number(app.match_score) > 0 ? `
               <!-- Match Score Badge -->
-              <div class="px-2 py-1 rounded-lg bg-[#111317] border border-[#2B3036] text-[11px] font-mono text-slate-300 tabular-nums">
-                Match: <b class="text-[#E8E6E1]">${app.match_score}/100</b>
-              </div>
+              <div class="px-2 py-1 rounded-lg bg-[#111317] border border-[#2B3036] text-[11px] font-mono text-[#9AA0A6] tabular-nums">
+                Match: <b class="text-[#E8E6E1]">${Number(app.match_score)}/100</b>
+              </div>` : ''}
 
+              ${Number(app.ats_keyword_fit) > 0 ? `
               <!-- ATS Fit Badge -->
-              <div class="px-2 py-1 rounded-lg bg-[#111317] border border-blue-500/20 text-[11px] font-mono text-blue-400 tabular-nums">
-                ATS: <b class="text-blue-300">${app.ats_keyword_fit || 90}%</b>
-              </div>
+              <div class="px-2 py-1 rounded-lg bg-[#111317] border border-[#2B3036] text-[11px] font-mono text-[#9AA0A6] tabular-nums">
+                ATS: <b class="text-[#E8E6E1]">${Number(app.ats_keyword_fit)}%</b>
+              </div>` : ''}
 
               <!-- Date Badge -->
-              <div class="text-[11px] text-slate-400 font-mono tabular-nums px-1 hidden sm:inline">
-                ${appliedDate}
+              <div class="text-[11px] text-[#9AA0A6] font-mono tabular-nums px-1 hidden sm:inline">
+                ${escapeHtml(appliedDate)}
               </div>
             </div>
           </div>
 
-          <!-- TIER 2: Full-Width Executive Pitch / Alignment Summary -->
+          <!-- TIER 2: Executive Pitch / Summary -->
           ${app.tailored_summary ? `
             <div class="pitch-summary-card w-full p-2.5 sm:p-3 rounded-lg bg-[#111317]/60 border border-[#2B3036]/80 border-l-2 border-l-[#D9A441] space-y-1 transition-all">
               <div class="flex items-center justify-between text-[10.5px] font-mono">
-                <span class="flex items-center gap-1.5 font-bold tracking-wider text-[#D9A441] uppercase text-[10px]">
-                  <svg class="w-3 h-3 text-[#D9A441]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                  </svg>
-                  <span>Tailored Pitch & Executive Summary</span>
-                </span>
-                <span class="text-[9.5px] text-slate-400 font-sans hidden sm:inline">Role Alignment</span>
+                <span class="font-semibold tracking-wider text-[#D9A441] uppercase text-[10px]">Tailored Summary</span>
               </div>
-              <p id="pitch-text-${app.id}" class="text-xs text-slate-300 leading-relaxed font-normal line-clamp-2 transition-all select-text">
+              <p id="pitch-text-${safeId}" class="text-xs text-slate-300 leading-relaxed font-normal line-clamp-2 transition-all select-text">
                 "${escapeHtml(app.tailored_summary)}"
               </p>
               ${app.tailored_summary.length > 130 ? `
                 <div class="flex items-center justify-end pt-0.5">
-                  <button type="button" onclick="togglePitchExpand('${app.id}')" id="pitch-btn-${app.id}" class="text-[10.5px] font-semibold text-[#D9A441] hover:text-[#E8BD65] flex items-center gap-1 cursor-pointer transition-colors focus:outline-none">
-                    <span id="pitch-label-${app.id}">Read full pitch</span>
-                    <svg id="pitch-icon-${app.id}" class="w-3 h-3 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
+                  <button type="button" onclick="togglePitchExpand('${safeId}')" id="pitch-btn-${safeId}" class="text-[10.5px] font-semibold text-[#D9A441] hover:text-[#E8BD65] flex items-center gap-1 cursor-pointer transition-colors focus:outline-none">
+                    <span id="pitch-label-${safeId}">Read full pitch</span>
+                    <svg id="pitch-icon-${safeId}" class="w-3 h-3 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
                   </button>
                 </div>
               ` : ''}
             </div>
           ` : ''}
 
-          <!-- TIER 3: Dedicated Bottom Action Toolbar -->
-          <div class="pt-2 border-t border-white/[0.06] flex items-center justify-between flex-wrap gap-2">
+          <!-- TIER 3: Calm, Unified Action Toolbar (Neutral at Rest -> Warm Gold Fill on Hover) -->
+          <div class="pt-2.5 border-t border-white/[0.06] flex items-center justify-between flex-wrap gap-2">
             <!-- Primary Application & Outreach Actions -->
-            <div class="flex items-center gap-2 flex-wrap">
+            <div class="flex items-center gap-1.5 flex-wrap">
               <!-- Job Posting Link -->
               ${sanitizeExternalUrl(jobUrl) ? `
-                <a href="${escapeHtml(sanitizeExternalUrl(jobUrl))}" target="_blank" rel="noopener noreferrer" class="btn-card-action btn-card-joblink px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#9AA0A6] hover:text-[#E8E6E1] bg-[#111317] hover:bg-[#242830] border border-[#2B3036] flex items-center gap-1.5 transition-colors" title="Open Original Posting">
-                  <svg class="w-3.5 h-3.5 text-[#D9A441]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                <a href="${escapeHtml(sanitizeExternalUrl(jobUrl))}" target="_blank" rel="noopener noreferrer" class="btn-listing-action btn-card-action btn-card-joblink px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5" title="Open Original Posting">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
                   <span>Job Link</span>
                 </a>
               ` : `
-                <a href="https://www.google.com/search?q=${encodeURIComponent((app.title || '') + ' ' + (app.company || '') + ' job')}" target="_blank" rel="noopener noreferrer" class="btn-card-action btn-card-jobsearch px-2.5 py-1.5 rounded-lg text-xs font-medium text-blue-400 hover:text-blue-300 bg-[#111317] hover:bg-[#242830] border border-blue-500/30 flex items-center gap-1.5 transition-colors" title="Find job posting on Google">
-                  <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                <a href="https://www.google.com/search?q=${encodeURIComponent((app.title || '') + ' ' + (app.company || '') + ' job')}" target="_blank" rel="noopener noreferrer" class="btn-listing-action btn-card-action btn-card-jobsearch px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5" title="Find job posting on Google">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                   <span>Search Job</span>
                 </a>
               `}
 
               <!-- PDF Resume Download -->
               ${pdfDownloadUrl ? `
-                <a href="${pdfDownloadUrl}" target="_blank" download class="btn-card-pdf px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] transition-all flex items-center gap-1.5 active:scale-95 shadow-xs cursor-pointer">
+                <a href="${pdfDownloadUrl}" target="_blank" download class="btn-listing-action btn-card-action btn-card-pdf px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 active:scale-95 cursor-pointer">
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                   <span>PDF Resume</span>
                 </a>
               ` : ''}
 
+              <!-- Word (.docx) Resume Download -->
+              ${docxDownloadUrl ? `
+                <a href="${docxDownloadUrl}" target="_blank" download class="btn-listing-action btn-card-action btn-card-docx px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 active:scale-95 cursor-pointer" title="Download Editable Word Resume (.docx)">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                  <span>Word (.docx)</span>
+                </a>
+              ` : ''}
+
+              <!-- View Tailored Kit / Tailor Resume (hidden on cross-profile applications) -->
+              ${app.is_profile_mismatch ? '' : ((pdfDownloadUrl || docxDownloadUrl || app.cover_letter || app.tailored_summary) ? `
+                <button type="button" onclick="openSavedApplicationPackage('${safeId}')" class="btn-listing-action btn-card-action btn-card-open-package px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 active:scale-95 cursor-pointer" title="View saved Resume, Skill Match, Cover Letter, Q&A & STAR, and Referrals">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
+                  <span>View Tailored Kit</span>
+                </button>
+              ` : `
+                <button type="button" onclick="tailorSavedApplication('${safeId}')" class="btn-listing-action btn-card-action btn-card-tailor-saved px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 active:scale-95 cursor-pointer" title="Generate tailored PDF/Word resume, cover letter & Q&A for this tracked job">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                  <span>Tailor Resume</span>
+                </button>
+              `)}
+
+              ${!isCompactLayout ? `
               <!-- Cover Letter Preview -->
-              <button onclick="previewCardLetter('${app.id}')" class="btn-card-action btn-card-coverletter px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer" title="View & Copy Tailored Cover Letter">
-                <svg class="w-3.5 h-3.5 text-[#D9A441]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+              <button type="button" onclick="previewCardLetter('${safeId}')" class="btn-listing-action btn-card-action btn-card-coverletter px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 active:scale-95 cursor-pointer" title="View & Copy Tailored Cover Letter">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
                 <span>Cover Letter</span>
               </button>
 
               <!-- Gap Resolution Drawer Button -->
-              <button onclick="toggleCardGaps('${app.id}')" class="btn-card-action btn-card-gaps px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-950/30 hover:bg-amber-900/40 text-amber-300 hover:text-amber-200 border border-amber-500/30 transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer" title="Target Gaps & Verification Questions">
-                <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+              <button type="button" data-drawer-btn="gaps" aria-expanded="false" onclick="toggleCardGaps('${safeId}')" class="btn-listing-action btn-card-action btn-card-gaps px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 active:scale-95 cursor-pointer" title="Target Gaps & Verification Questions">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                 <span>Gaps &amp; Questions</span>
               </button>
+              ` : ''}
 
-              <!-- Find Recruiters Button -->
-              <button onclick="toggleCardRecruiters('${app.id}')" class="btn-card-action btn-find-recruiters px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-950/40 hover:bg-sky-900/50 text-sky-300 hover:text-sky-200 border border-sky-500/30 transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer" title="Find Recruiters & Hiring Managers on LinkedIn">
-                <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
-                <span>Find Recruiters</span>
+              <!-- Referrals & Outreach Modal Trigger -->
+              <button type="button" onclick="openCardRecruitersModal('${safeId}')" class="btn-listing-action btn-card-action btn-find-recruiters px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 active:scale-95 cursor-pointer" title="Open Referrals & Outreach popup">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                <span>${dueNow ? 'Follow Up & Referrals' : 'Referrals & Outreach'}</span>
               </button>
             </div>
 
-            <!-- Right Action: Notes Drawer Toggle -->
-            <button onclick="toggleCardNotes('${app.id}')" class="btn-card-action btn-card-notes px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] flex items-center gap-1.5 active:scale-95 cursor-pointer" title="Application & Interview Notes">
-              <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-              <span>Notes ${notes ? '●' : ''}</span>
-            </button>
+            <!-- Right Actions: Notes & Tracking + Delete -->
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-drawer-btn="notes" aria-expanded="false" onclick="toggleCardNotes('${safeId}')" class="btn-listing-action btn-card-action btn-card-notes px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 active:scale-95 cursor-pointer" title="Dates, Stage History & Interview Notes">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                <span>Notes &amp; Dates${notes || followUpDate || interviewDate ? ' ·' : ''}</span>
+              </button>
+              <button type="button" onclick="deleteApplicationRecord('${safeId}')" class="px-2 py-1.5 rounded-lg text-xs font-medium bg-[#1C1F24] hover:bg-rose-500/15 text-[#9AA0A6] hover:text-rose-400 border border-[#2B3036] hover:border-rose-500/30 transition-colors cursor-pointer" title="Remove application from tracker" aria-label="Remove application">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </div>
           </div>
 
-          <!-- Inline Gaps & Interview Questions Drawer -->
-          <div id="gaps-drawer-${app.id}" class="card-gaps-drawer hidden pt-3 border-t border-[#2B3036]/60 space-y-2.5">
+          <!-- Inline Gaps & Interview Questions Drawer (Exclusive Accordion) -->
+          <div id="gaps-drawer-${safeId}" class="card-gaps-drawer hidden pt-3 border-t border-[#2B3036]/60 space-y-2.5">
             <div class="flex items-center justify-between">
-              <span class="text-[11px] font-semibold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
-                <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                <span>Gap Resolution &amp; Interview Grounding</span>
-              </span>
-              <span class="text-[10px] text-slate-500 font-mono">Zero Fabrication Invariant</span>
+              <span class="text-[11px] font-semibold text-[#E8E6E1] uppercase tracking-wider">Gaps &amp; Interview Questions</span>
+              <button type="button" onclick="closeAllCardDrawers('${safeId}')" class="p-1 rounded text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#242830] cursor-pointer" aria-label="Close drawer">&times;</button>
             </div>
             <div class="p-3.5 rounded-xl bg-[#111317] border border-[#2B3036] text-xs space-y-2.5">
               ${(Array.isArray(app.unmatched_requirements) && app.unmatched_requirements.length > 0) ? `
                 <div>
-                  <div class="text-[11px] font-bold text-amber-400 mb-1">Unmatched JD Requirements:</div>
+                  <div class="text-[11px] font-semibold text-[#D9A441] mb-1">Unmatched JD Requirements:</div>
                   <ul class="list-disc list-inside space-y-0.5 text-slate-300">
                     ${app.unmatched_requirements.map(req => `<li>${escapeHtml(req)}</li>`).join('')}
                   </ul>
@@ -576,7 +740,7 @@ function renderAppliedCards(applied, container) {
               `}
               ${(Array.isArray(app.suggested_skills_to_confirm) && app.suggested_skills_to_confirm.length > 0) ? `
                 <div class="pt-2 border-t border-[#242830]">
-                  <div class="text-[11px] font-bold text-sky-400 mb-1">Adjacent Skills to Confirm:</div>
+                  <div class="text-[11px] font-semibold text-[#E8E6E1] mb-1">Adjacent Skills to Confirm:</div>
                   <ul class="list-disc list-inside space-y-0.5 text-slate-300">
                     ${app.suggested_skills_to_confirm.map(s => `<li>${escapeHtml(s)}</li>`).join('')}
                   </ul>
@@ -584,7 +748,7 @@ function renderAppliedCards(applied, container) {
               ` : ''}
               ${(Array.isArray(app.metric_questions) && app.metric_questions.length > 0) ? `
                 <div class="pt-2 border-t border-[#242830]">
-                  <div class="text-[11px] font-bold text-emerald-400 mb-1">Quantified Metric Prompts:</div>
+                  <div class="text-[11px] font-semibold text-emerald-400 mb-1">Quantified Metric Prompts:</div>
                   <ul class="list-disc list-inside space-y-0.5 text-slate-300">
                     ${app.metric_questions.map(m => `<li>${escapeHtml(m)}</li>`).join('')}
                   </ul>
@@ -593,33 +757,32 @@ function renderAppliedCards(applied, container) {
             </div>
           </div>
 
-          <!-- Inline Notes Editor Drawer -->
-          <div id="notes-drawer-${app.id}" class="card-notes-drawer hidden pt-3 border-t border-[#2B3036]/60">
-            <div class="flex items-center justify-between mb-1.5">
-              <span class="text-[11px] font-semibold text-[#9AA0A6] uppercase tracking-wider">Application & Interview Notes</span>
-              <span class="text-[10px] text-slate-500 font-mono">Saved in SQLite</span>
+          <!-- Inline Notes, Dates & Stage Timeline Drawer (Exclusive Accordion) -->
+          <div id="notes-drawer-${safeId}" class="card-notes-drawer hidden pt-3 border-t border-[#2B3036]/60 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold text-[#E8E6E1] uppercase tracking-wider">Notes &amp; Dates</span>
+              <button type="button" onclick="closeAllCardDrawers('${safeId}')" class="p-1 rounded text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#242830] cursor-pointer" aria-label="Close drawer">&times;</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <label class="flex items-center gap-2 bg-[#111317] px-2.5 py-1.5 rounded-md border border-[#2B3036]">
+                <span class="text-[11px] text-[#9AA0A6] shrink-0">Follow-Up:</span>
+                <input id="followup-input-${safeId}" type="date" value="${escapeHtml(followUpDate)}" class="bg-transparent text-xs text-[#E8E6E1] outline-none flex-1">
+              </label>
+              <label class="flex items-center gap-2 bg-[#111317] px-2.5 py-1.5 rounded-md border border-[#2B3036]">
+                <span class="text-[11px] text-[#9AA0A6] shrink-0">Interview:</span>
+                <input id="interview-input-${safeId}" type="date" value="${escapeHtml(interviewDate)}" class="bg-transparent text-xs text-[#E8E6E1] outline-none flex-1">
+              </label>
             </div>
             <div class="flex gap-2">
-              <textarea id="notes-input-${app.id}" rows="2" class="card-notes-textarea flex-1 px-3 py-1.5 rounded-md bg-[#111317] border border-[#2B3036] text-xs text-[#E8E6E1] placeholder:text-[#5F6B76] focus:border-[#D9A441] outline-none" placeholder="Add recruiter contact, screening date, questions asked, or referral notes...">${escapeHtml(notes)}</textarea>
-              <button onclick="saveApplicationNotes('${app.id}')" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] shrink-0 self-end cursor-pointer">Save Note</button>
+              <textarea id="notes-input-${safeId}" rows="2" class="card-notes-textarea flex-1 px-3 py-1.5 rounded-md bg-[#111317] border border-[#2B3036] text-xs text-[#E8E6E1] placeholder:text-[#5F6B76] focus:border-[#D9A441] outline-none" placeholder="Add recruiter contact, screening date, questions asked, or referral notes...">${escapeHtml(notes)}</textarea>
+              <button type="button" onclick="saveApplicationTracking('${safeId}')" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] shrink-0 self-end cursor-pointer">Save</button>
             </div>
-          </div>
-
-          <!-- Inline Recruiter Intelligence Drawer -->
-          <div id="recruiter-drawer-${app.id}" class="card-recruiter-drawer hidden pt-3 border-t border-[#2B3036]/60 space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-sky-400"></span>
-                <span class="recruiter-drawer-title text-[11px] font-semibold text-sky-300 uppercase tracking-wider">Recruiter & Hiring Intelligence — ${escapeHtml(app.company || '')}</span>
+            ${statusHistory.length > 0 ? `
+              <div class="pt-1 text-[11px] text-[#9AA0A6] flex items-center gap-1.5 flex-wrap">
+                <span class="font-semibold text-slate-400">Timeline:</span>
+                ${statusHistory.slice(-5).map(h => `<span class="px-1.5 py-0.5 rounded bg-[#111317] border border-[#2B3036] font-mono text-[10px]">${escapeHtml(h.status)} · ${escapeHtml(String(h.at || '').slice(0, 10))}</span>`).join('<span class="text-slate-600">→</span>')}
               </div>
-              <span class="recruiter-drawer-badge text-[10px] text-slate-400 font-mono">100% Free • Direct LinkedIn & Google X-Ray</span>
-            </div>
-            <div id="recruiter-content-${app.id}" class="recruiter-content-card p-3.5 rounded-xl bg-[#111317] border border-[#2B3036] text-xs text-[#9AA0A6]">
-              <div class="flex items-center gap-2 text-slate-400">
-                <svg class="w-4 h-4 animate-spin text-sky-400" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
-                <span>Loading recruiter search links and drafting outreach message...</span>
-              </div>
-            </div>
+            ` : ''}
           </div>
         </div>
       `;
@@ -638,8 +801,9 @@ async function updateApplicationStatus(jobId, newStatus) {
     });
     const data = await res.json();
     if (data.success) {
+      trackLocalUxMetric('stageUpdates');
       showToast(`Status updated to "${newStatus}"`, 'success');
-      await loadAppliedJobs();
+      await loadAppliedJobs(null, true);
     } else {
       showToast(data.error || 'Failed to update status', 'error');
     }
@@ -648,25 +812,142 @@ async function updateApplicationStatus(jobId, newStatus) {
   }
 }
 
-function toggleCardNotes(jobId) {
-  const drawer = document.getElementById(`notes-drawer-${jobId}`);
-  if (drawer) {
-    drawer.classList.toggle('hidden');
+async function saveApplicationTracking(jobId) {
+  const notesEl = document.getElementById(`notes-input-${jobId}`);
+  const followUpEl = document.getElementById(`followup-input-${jobId}`);
+  const interviewEl = document.getElementById(`interview-input-${jobId}`);
+  const payload = {
+    notes: notesEl ? notesEl.value.trim() : '',
+    follow_up_date: followUpEl ? followUpEl.value.trim() : '',
+    interview_date: interviewEl ? interviewEl.value.trim() : ''
+  };
+  try {
+    const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}/tracking`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (data.success) {
+      trackLocalUxMetric('notesSaved');
+      showToast('Tracking dates & notes saved', 'success');
+      await loadAppliedJobs(null, true);
+    } else {
+      showToast(data.error || 'Failed to save tracking details', 'error');
+    }
+  } catch (err) {
+    showToast('Network error: ' + err.message, 'error');
   }
 }
+window.saveApplicationTracking = saveApplicationTracking;
+
+async function deleteApplicationRecord(jobId) {
+  const app = appliedJobsCache.get(String(jobId));
+  const label = app ? `"${app.title}" at ${app.company}` : 'this application';
+  if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+    if (!window.confirm(`Remove ${label} from My Applications?`)) return;
+  }
+  try {
+    const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`, { method: 'DELETE' });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.success !== false) {
+      showToast('Application removed from tracker', 'success');
+      await loadAppliedJobs(null, true);
+      if (typeof loadStatus === 'function') loadStatus();
+    } else {
+      showToast(data.error || 'Failed to remove application', 'error');
+    }
+  } catch (err) {
+    showToast('Network error: ' + err.message, 'error');
+  }
+}
+window.deleteApplicationRecord = deleteApplicationRecord;
+
+function openManualAppliedModal() {
+  const modal = document.getElementById('manual-applied-modal');
+  if (modal) modal.classList.remove('hidden');
+}
+function closeManualAppliedModal() {
+  const modal = document.getElementById('manual-applied-modal');
+  if (modal) modal.classList.add('hidden');
+  const form = document.getElementById('manual-applied-form');
+  if (form) form.reset();
+}
+async function submitManualAppliedJob(event) {
+  if (event) event.preventDefault();
+  const payload = {
+    title: document.getElementById('manual-app-title')?.value?.trim() || '',
+    company: document.getElementById('manual-app-company')?.value?.trim() || '',
+    location: document.getElementById('manual-app-location')?.value?.trim() || 'Unspecified',
+    status: document.getElementById('manual-app-status')?.value || 'Applied',
+    job_url: document.getElementById('manual-app-url')?.value?.trim() || '',
+    follow_up_date: document.getElementById('manual-app-followup')?.value?.trim() || '',
+    notes: document.getElementById('manual-app-notes')?.value?.trim() || ''
+  };
+  try {
+    const res = await fetch('/api/jobs/applied/manual', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      trackLocalUxMetric('manualAdds');
+      closeManualAppliedModal();
+      showToast(`Logged "${payload.title}" at ${payload.company}`, 'success');
+      await loadAppliedJobs(null, true);
+      if (typeof loadStatus === 'function') loadStatus();
+    } else {
+      showToast(data.error || 'Could not log application', 'error');
+    }
+  } catch (err) {
+    showToast('Network error: ' + err.message, 'error');
+  }
+}
+window.openManualAppliedModal = openManualAppliedModal;
+window.closeManualAppliedModal = closeManualAppliedModal;
+window.submitManualAppliedJob = submitManualAppliedJob;
+
+function closeAllCardDrawers(jobId) {
+  const card = document.getElementById(`applied-card-${jobId}`);
+  const gapsDrawer = document.getElementById(`gaps-drawer-${jobId}`);
+  const notesDrawer = document.getElementById(`notes-drawer-${jobId}`);
+  if (gapsDrawer) gapsDrawer.classList.add('hidden');
+  if (notesDrawer) notesDrawer.classList.add('hidden');
+  if (card) {
+    card.querySelectorAll('[data-drawer-btn]').forEach(btn => {
+      btn.classList.remove('btn-drawer-active');
+      btn.setAttribute('aria-expanded', 'false');
+    });
+  }
+}
+window.closeAllCardDrawers = closeAllCardDrawers;
+
+function toggleAppliedCardDrawer(jobId, drawerType) {
+  const drawerId = drawerType === 'gaps' ? `gaps-drawer-${jobId}` : `notes-drawer-${jobId}`;
+  const drawer = document.getElementById(drawerId);
+  if (!drawer) return;
+  const willOpen = drawer.classList.contains('hidden');
+  closeAllCardDrawers(jobId);
+  if (willOpen) {
+    drawer.classList.remove('hidden');
+    const card = document.getElementById(`applied-card-${jobId}`);
+    const trigger = card?.querySelector(`[data-drawer-btn="${drawerType}"]`);
+    if (trigger) {
+      trigger.classList.add('btn-drawer-active');
+      trigger.setAttribute('aria-expanded', 'true');
+    }
+  }
+}
+window.toggleAppliedCardDrawer = toggleAppliedCardDrawer;
+
+function toggleCardNotes(jobId) {
+  toggleAppliedCardDrawer(jobId, 'notes');
+}
+window.toggleCardNotes = toggleCardNotes;
 
 function toggleCardGaps(jobId) {
-  const drawer = document.getElementById(`gaps-drawer-${jobId}`);
-  if (!drawer) return;
-  const isHidden = drawer.classList.contains('hidden');
-  document.querySelectorAll('.card-gaps-drawer, .card-notes-drawer, .card-recruiter-drawer').forEach(d => {
-    if (d.id !== `gaps-drawer-${jobId}`) d.classList.add('hidden');
-  });
-  if (isHidden) {
-    drawer.classList.remove('hidden');
-  } else {
-    drawer.classList.add('hidden');
-  }
+  toggleAppliedCardDrawer(jobId, 'gaps');
 }
 window.toggleCardGaps = toggleCardGaps;
 
@@ -735,109 +1016,203 @@ function previewCardLetter(appId) {
   previewLetter(app.title || '', app.company || '', app.cover_letter || '');
 }
 
-// In-Card Recruiter Intelligence
-const recruiterCardCache = {};
+// Referrals & Outreach Modal Popup (replaces inline card stacking)
+function ensureAppliedReferralsModal() {
+  let modal = document.getElementById('applied-referrals-modal');
+  if (modal) return modal;
+  modal = document.createElement('div');
+  modal.id = 'applied-referrals-modal';
+  modal.className = 'jr-modal-overlay fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-xs';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-labelledby', 'applied-referrals-modal-title');
+  modal.innerHTML = `
+    <div id="applied-referrals-modal-panel" class="jr-modal-panel w-full max-w-2xl max-h-[86vh] flex flex-col rounded-2xl bg-[#16191E] border border-[#2B3036] shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between gap-3 px-5 py-4 border-b border-[#2B3036] bg-[#14161A]">
+        <div class="min-w-0">
+          <h3 id="applied-referrals-modal-title" class="text-sm sm:text-base font-bold text-[#E8E6E1] truncate">Referrals &amp; Outreach</h3>
+          <p id="applied-referrals-modal-sub" class="text-xs text-[#9AA0A6] truncate mt-0.5"></p>
+        </div>
+        <button type="button" onclick="closeCardRecruitersModal()" class="w-8 h-8 rounded-lg flex items-center justify-center text-[#9AA0A6] hover:text-[#E8E6E1] hover:bg-[#242830] border border-transparent hover:border-[#2B3036] transition-colors cursor-pointer text-lg leading-none" aria-label="Close Referrals & Outreach">&times;</button>
+      </div>
+      <div id="applied-referrals-modal-body" class="p-5 overflow-y-auto flex-1 text-xs text-[#9AA0A6]"></div>
+    </div>
+  `;
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeCardRecruitersModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+      closeCardRecruitersModal();
+    }
+  });
+  document.body.appendChild(modal);
+  return modal;
+}
 
-async function toggleCardRecruiters(appId) {
-  const drawer = document.getElementById(`recruiter-drawer-${appId}`);
-  if (!drawer) return;
+function closeCardRecruitersModal() {
+  const modal = document.getElementById('applied-referrals-modal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+  document.body.classList.remove('jr-modal-open');
+}
+window.closeCardRecruitersModal = closeCardRecruitersModal;
 
-  const isHidden = drawer.classList.contains('hidden');
-  if (!isHidden) {
-    drawer.classList.add('hidden');
-    return;
-  }
-
-  drawer.classList.remove('hidden');
-
-  const contentEl = document.getElementById(`recruiter-content-${appId}`);
-  if (!contentEl) return;
+async function openCardRecruitersModal(appId) {
+  closeAllCardDrawers(appId);
+  const modal = ensureAppliedReferralsModal();
+  const titleEl = document.getElementById('applied-referrals-modal-title');
+  const subEl = document.getElementById('applied-referrals-modal-sub');
+  const bodyEl = document.getElementById('applied-referrals-modal-body');
 
   const app = appliedJobsCache.get(String(appId)) || {};
   const company = app.company || '';
   const location = app.location || '';
   const title = app.title || '';
 
-  if (recruiterCardCache[appId]) {
-    renderRecruiterContent(appId, recruiterCardCache[appId], company, title);
+  if (titleEl) titleEl.textContent = company ? `Referrals & Outreach · ${company}` : 'Referrals & Outreach';
+  if (subEl) subEl.textContent = [title, location].filter(Boolean).join(' • ');
+
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+  document.body.classList.add('jr-modal-open');
+
+  if (!bodyEl) return;
+  if (typeof window.renderUnifiedOutreachWidget === 'function') {
+    try {
+      await window.renderUnifiedOutreachWidget(bodyEl, {
+        company,
+        role: title,
+        location,
+        stage: app?.status || 'Applied',
+        appliedJobId: String(appId || '')
+      });
+    } catch (err) {
+      if (err && err.name !== 'AbortError') {
+        bodyEl.innerHTML = `<p class="text-rose-400 text-xs">${escapeHtml(err.message || 'Unable to load outreach tools right now. Please try again.')}</p>`;
+      }
+    }
     return;
   }
-
-  try {
-    const res = await fetch(`/api/recruiters/search?company=${encodeURIComponent(company)}&city=${encodeURIComponent(location || '')}`);
-    const data = await res.json();
-    if (data.success) {
-      recruiterCardCache[appId] = data;
-      renderRecruiterContent(appId, data, company, title);
-    } else {
-      contentEl.innerHTML = `<p class="text-rose-400 text-xs">${escapeHtml(data.error || 'Failed to fetch recruiter info')}</p>`;
-    }
-  } catch (err) {
-    contentEl.innerHTML = `<p class="text-rose-400 text-xs">Error connecting to recruiter service: ${escapeHtml(err.message)}</p>`;
-  }
+  bodyEl.innerHTML = `<p class="text-xs text-[#9AA0A6]">Outreach module unavailable.</p>`;
 }
+window.openCardRecruitersModal = openCardRecruitersModal;
 
-function renderRecruiterContent(appId, data, company, title) {
-  const contentEl = document.getElementById(`recruiter-content-${appId}`);
-  if (!contentEl) return;
-
-  const roleText = title ? title : 'open';
-  const customNote = data.draftLinkedInNote || `Hi there! I noticed your talent leadership at ${company} and recently applied for the ${roleText} position. My background aligns strongly with your team's mission. Would love to connect!`;
-
-  contentEl.innerHTML = `
-    <div class="space-y-3">
-      <!-- Search Chips -->
-      <div class="flex items-center gap-2 flex-wrap">
-        <a href="${data.xRaySearchUrl}" target="_blank" rel="noopener noreferrer" class="chip-recruiter chip-xray px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 flex items-center gap-1.5 transition-all active:scale-95" title="Google X-Ray targeting technical recruiters & talent acquisition on LinkedIn">
-          <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-          <span>Find Recruiters (Google X-Ray)</span>
-        </a>
-        <a href="${data.leadershipSearchUrl}" target="_blank" rel="noopener noreferrer" class="chip-recruiter chip-leadership px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/30 flex items-center gap-1.5 transition-all active:scale-95" title="Google X-Ray targeting Engineering Managers & Department Heads">
-          <svg class="w-3.5 h-3.5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-          <span>Find Engineering Managers</span>
-        </a>
-        <a href="${data.linkedInSearchUrl}" target="_blank" rel="noopener noreferrer" class="chip-recruiter chip-linkedin px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] flex items-center gap-1.5 transition-all active:scale-95" title="LinkedIn Direct People Search">
-          <svg class="w-3.5 h-3.5 text-[#0A66C2]" fill="currentColor" viewBox="0 0 24 24"><path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/></svg>
-          <span>LinkedIn People</span>
-        </a>
-      </div>
-
-      <!-- Pre-drafted Outreach Message Box -->
-      <div class="space-y-1.5 pt-1">
-        <div class="flex items-center justify-between text-[11px]">
-          <span class="recruiter-note-label font-medium text-slate-300">Tailored LinkedIn Connection Note (${customNote.length}/300 chars):</span>
-          <button onclick="copyRecruiterNote('${appId}')" class="btn-copy-recruiter-note px-2.5 py-1 rounded bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] font-semibold text-[11px] flex items-center gap-1 active:scale-95 transition-all cursor-pointer">
-            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
-            <span>Copy Note</span>
-          </button>
-        </div>
-        <div id="recruiter-note-${appId}" class="recruiter-note-box p-3 rounded-lg bg-[#0D0F12] border border-[#2B3036] text-xs text-slate-200 leading-relaxed font-sans select-all font-mono text-[11px]">
-          ${escapeHtml(customNote)}
-        </div>
-      </div>
-    </div>
-  `;
+async function toggleCardRecruiters(appId) {
+  return openCardRecruitersModal(appId);
 }
+window.toggleCardRecruiters = toggleCardRecruiters;
 
 async function copyRecruiterNote(appId) {
   const noteEl = document.getElementById(`recruiter-note-${appId}`);
   if (!noteEl) return;
   const noteText = noteEl.textContent.trim();
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(noteText);
-    } else {
-      const textarea = document.createElement('textarea');
-      textarea.value = noteText;
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand('copy');
-      document.body.removeChild(textarea);
-    }
+  const ok = typeof window.copyTextSafe === 'function' ? await window.copyTextSafe(noteText) : false;
+  if (ok) {
     showToast('LinkedIn outreach note copied to clipboard!', 'success');
-  } catch (err) {
-    showToast('Failed to copy note: ' + err.message, 'error');
+  } else {
+    showToast('Could not copy note automatically — please select and copy.', 'error');
   }
 }
+
+async function openSavedApplicationPackage(appId) {
+  if (!appId) return;
+  const fetcher = typeof window.apiFetch === 'function' ? window.apiFetch : fetch;
+  try {
+    const res = await fetcher(`/api/jobs/applied/${encodeURIComponent(appId)}/package`, {}, { timeoutMs: 12000, retries: 1 });
+    const data = await res.json();
+    if (!data.success || !data.package) {
+      if (typeof showToast === 'function') showToast(data.error || 'Could not load saved tailored kit.', 'error');
+      return;
+    }
+    if (!data.package.hasTailoredPackage) {
+      if (typeof showToast === 'function') showToast('No tailored resume saved yet — generating one now...', 'info');
+      return tailorSavedApplication(appId);
+    }
+    if (typeof showApplicationPrompt === 'function') {
+      showApplicationPrompt(data.package, {
+        committed: true,
+        jobId: appId,
+        readOnlyProfileMismatch: Boolean(data.package.is_profile_mismatch)
+      });
+    } else if (typeof previewCardLetter === 'function') {
+      previewCardLetter(appId);
+    }
+  } catch (err) {
+    if (typeof showToast === 'function') showToast(err.message || 'Failed to load saved tailored kit.', 'error');
+  }
+}
+window.openSavedApplicationPackage = openSavedApplicationPackage;
+
+async function tailorSavedApplication(appId) {
+  if (!appId) return;
+  const app = appliedJobsCache.get(String(appId));
+  if (!app) return;
+  const fetcher = typeof window.apiFetch === 'function' ? window.apiFetch : fetch;
+  const controller = new AbortController();
+  if (typeof showTailoringProgressModal === 'function') {
+    showTailoringProgressModal(app.title || 'Target Role', app.company || 'Employer', controller);
+  }
+  try {
+    const res = await fetcher('/api/jobs/apply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jobId: appId, job: app, commit: true })
+    }, { timeoutMs: 90000, retries: 0 });
+    const data = await res.json();
+    if (typeof hideTailoringProgressModal === 'function') hideTailoringProgressModal();
+    if (data.success && data.appliedJob) {
+      if (typeof showToast === 'function') showToast('Tailored resume & kit attached to your application!', 'success');
+      await loadAppliedJobs();
+      if (typeof showApplicationPrompt === 'function') {
+        showApplicationPrompt(data.appliedJob, { committed: true, jobId: data.appliedJob.id || appId });
+      }
+    } else if (typeof showToast === 'function') {
+      showToast(data.error || 'Could not tailor this application.', 'error');
+    }
+  } catch (err) {
+    if (typeof hideTailoringProgressModal === 'function') hideTailoringProgressModal();
+    if (typeof showToast === 'function') showToast(err.message || 'Tailoring failed.', 'error');
+  }
+}
+window.tailorSavedApplication = tailorSavedApplication;
+
+async function autoFillManualAppFromUrl() {
+  const urlInput = document.getElementById('manual-app-url');
+  const btn = document.getElementById('btn-manual-autofill');
+  const url = urlInput ? urlInput.value.trim() : '';
+  if (!url || !/^https?:\/\//i.test(url)) {
+    if (typeof showToast === 'function') showToast('Paste a valid job URL (https://...) first.', 'error');
+    return;
+  }
+  const orig = btn ? btn.textContent : 'Auto-fill';
+  if (btn) { btn.disabled = true; btn.textContent = '...'; }
+  try {
+    const fetcher = typeof window.apiFetch === 'function' ? window.apiFetch : fetch;
+    const res = await fetcher('/api/pipeline/import-job-url', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url })
+    }, { timeoutMs: 20000, retries: 0 });
+    const data = await res.json();
+    if (data.success && data.job) {
+      const titleEl = document.getElementById('manual-app-title');
+      const companyEl = document.getElementById('manual-app-company');
+      const locEl = document.getElementById('manual-app-location');
+      if (titleEl && data.job.title) titleEl.value = data.job.title;
+      if (companyEl && data.job.company) companyEl.value = data.job.company;
+      if (locEl && data.job.location) locEl.value = data.job.location;
+      if (typeof showToast === 'function') showToast('Auto-filled job details from URL!', 'success');
+    } else if (typeof showToast === 'function') {
+      showToast(data.error || 'Could not auto-fill from this URL — enter details manually.', 'error');
+    }
+  } catch (err) {
+    if (typeof showToast === 'function') showToast(err.message || 'Auto-fill failed.', 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = orig; }
+  }
+}
+window.autoFillManualAppFromUrl = autoFillManualAppFromUrl;
 
 

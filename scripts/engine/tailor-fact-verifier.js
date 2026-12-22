@@ -1,7 +1,6 @@
 /**
  * scripts/engine/tailor-fact-verifier.js — Factual Grounding & Anti-Fabrication Verification Gate
  *
- * Reverse-engineered from career-ops/verify-cv-facts.mjs:
  * Inspects all drafted content (resume summary, bullets, skills, cover letter) against
  * the Candidate's Master Profile before document rendering.
  *

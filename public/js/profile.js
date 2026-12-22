@@ -1,13 +1,20 @@
 /**
- * Jobryt AI - Candidate Dossier & Master Profile Ground Truth
+ * Jobryt AI - Candidate Master Profile Ground Truth
  */
 
-async function loadProfile() {
+async function loadProfile(preloadedProfile = null) {
   window._isLoadingProfile = true;
   try {
-    const res = await fetch('/api/profile');
-    currentProfile = await res.json();
+    if (preloadedProfile && typeof preloadedProfile === 'object') {
+      currentProfile = preloadedProfile;
+    } else {
+      const res = await fetch('/api/profile');
+      currentProfile = await res.json();
+    }
     populateProfileForm(currentProfile);
+    if (typeof window.updateMainUserGreeting === 'function') {
+      window.updateMainUserGreeting(currentProfile?.name);
+    }
 
     // Pre-fill and sync manual config fields in Search Rules
     window.targetRolesList = Array.isArray(currentProfile.target_titles) && currentProfile.target_titles.length
@@ -914,7 +921,7 @@ function closeResumeValidationModal(scrollToForm = false) {
 let resumeLoaderInterval = null;
 const RESUME_PARSER_STAGES = [
   'Analyzing document structure & credentials...',
-  'Extracting verified career achievements & tech stack...',
+  'Extracting verified career achievements & core skills...',
   'Calibrating 4–10 market-validated target roles...',
   'Synchronizing master profile & search settings...'
 ];
@@ -1037,7 +1044,8 @@ async function handleResumeFileSelected(event) {
       fileText = await file.text();
     }
 
-    const res = await fetch('/api/profile/upload-resume', {
+    const fetcher = typeof window.apiFetch === 'function' ? window.apiFetch : fetch;
+    const res = await fetcher('/api/profile/upload-resume', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1045,7 +1053,7 @@ async function handleResumeFileSelected(event) {
         fileBase64: base64Data,
         fileText: fileText
       })
-    });
+    }, { timeoutMs: 90000, retries: 0 });
 
     const data = await res.json();
     if (res.ok && data.success && data.profile) {
@@ -1074,7 +1082,19 @@ async function handleResumeFileSelected(event) {
         else if (typeof window.renderLocationTags === 'function') window.renderLocationTags();
       }
 
-      showToast(`🎯 Discovered ${targetRoles.length} market target roles and synced with Search Settings! Auto-saving profile...`);
+      const pt = data.profile_transition;
+      if (pt && (pt.type === 'different_person' || pt.type === 'same_person_career_pivot')) {
+        const preserved = Number(pt.preservedApplied || 0);
+        showToast(
+          `New profile detected — cleared stale pending/rejected/seen jobs for a fresh scan.${preserved > 0 ? ` ${preserved} tracked application(s) preserved (AI tailoring locked for previous profile).` : ''}`,
+          'info'
+        );
+        if (typeof loadOpportunities === 'function') loadOpportunities();
+        if (typeof loadAppliedJobs === 'function') loadAppliedJobs();
+        if (typeof loadStatus === 'function') loadStatus();
+      } else {
+        showToast(`🎯 Discovered ${targetRoles.length} market target roles and synced with Search Settings! Auto-saving profile...`);
+      }
 
       if (typeof executeProfileAutoSave === 'function') {
         executeProfileAutoSave();
@@ -1142,7 +1162,7 @@ async function handleResumeFileSelected(event) {
               }
             }
           }
-        } catch (_) {}
+        } catch (_) { }
       }
     } else {
       const errDetail = data.message || data.error || 'Format or resume is not correct please fill the below master profile from UI.';
@@ -1299,7 +1319,7 @@ window.addEventListener('beforeunload', () => {
     try {
       const blob = new Blob([JSON.stringify(currentProfile)], { type: 'application/json' });
       navigator.sendBeacon('/api/profile', blob);
-    } catch (_) {}
+    } catch (_) { }
   }
 });
 

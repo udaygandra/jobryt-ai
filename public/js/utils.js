@@ -118,11 +118,41 @@ function previewLetter(title, company, text) {
   if (modal) modal.classList.remove('hidden');
 }
 
-function copyCoverLetter() {
+async function copyTextSafe(text) {
+  const val = String(text ?? '');
+  if (!val) return false;
+  try {
+    if (window.isSecureContext && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(val);
+      return true;
+    }
+  } catch (_) {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = val;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-9999px';
+    ta.style.left = '-9999px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    ta.setSelectionRange(0, val.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return Boolean(ok);
+  } catch (_) {
+    return false;
+  }
+}
+window.copyTextSafe = copyTextSafe;
+
+async function copyCoverLetter() {
   const body = document.getElementById('letter-modal-body');
   if (!body) return;
   const text = body.innerText;
-  navigator.clipboard.writeText(text);
+  await copyTextSafe(text);
   const btnText = document.getElementById('copy-btn-text');
   if (btnText) {
     btnText.innerText = 'Copied to Clipboard!';
@@ -320,4 +350,64 @@ if (typeof window !== 'undefined') {
       configurable: true
     });
   } catch (_) {}
+}
+
+// ── Global Resilient API Fetch Helper (Phase 184) ───────────────────────────
+// Provides automatic client-side timeout, 1-retry on transient timeout/502/503/504,
+// and cancelKey stale-request cancellation so rapid clicks never race or hang spinners.
+const _activeApiFetchControllers = new Map();
+
+async function apiFetch(url, fetchOpts = {}, { timeoutMs = 22000, retries = 1, cancelKey = null } = {}) {
+  if (cancelKey && _activeApiFetchControllers.has(cancelKey)) {
+    try { _activeApiFetchControllers.get(cancelKey).abort(new Error('Superseded by newer request')); } catch (_) {}
+    _activeApiFetchControllers.delete(cancelKey);
+  }
+
+  const maxAttempts = Math.max(1, 1 + (Number(retries) || 0));
+  let lastError = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    if (cancelKey) _activeApiFetchControllers.set(cancelKey, controller);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      try { controller.abort(new Error('Client timeout')); } catch (_) {}
+    }, timeoutMs);
+
+    try {
+      const res = await fetch(url, { ...fetchOpts, signal: controller.signal });
+      clearTimeout(timer);
+      if (cancelKey && _activeApiFetchControllers.get(cancelKey) === controller) {
+        _activeApiFetchControllers.delete(cancelKey);
+      }
+      if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 600));
+        continue;
+      }
+      return res;
+    } catch (err) {
+      clearTimeout(timer);
+      if (cancelKey && _activeApiFetchControllers.get(cancelKey) === controller) {
+        _activeApiFetchControllers.delete(cancelKey);
+      }
+      // If superseded by a newer click (not a timeout), bubble AbortError silently
+      if (!timedOut && err && err.name === 'AbortError') {
+        throw err;
+      }
+      lastError = timedOut
+        ? new Error('Taking longer than expected — AI is busy right now. Please try again in a moment.')
+        : (err || new Error('Network error — please try again shortly.'));
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 600));
+        continue;
+      }
+      throw lastError;
+    }
+  }
+  throw lastError || new Error('Request failed — please try again shortly.');
+}
+
+if (typeof window !== 'undefined') {
+  window.apiFetch = apiFetch;
 }

@@ -11,8 +11,8 @@
  *   and seniority to dictate true candidate quality without geographic distortion.
  */
 
-const { classifyWorkMode } = require('./board-requests');
-const { calculateLocationFitScore, isJobLocationEligible } = require('../core/geo-helper');
+const { resolveCanonicalWorkMode } = require('./board-requests');
+const { calculateLocationFitScore, isJobLocationEligible, isJobWorkplaceEligible, calculateCommuteDistanceKm } = require('../core/geo-helper');
 
 const WEIGHTS = Object.freeze({
   skills: 0.45,
@@ -34,35 +34,89 @@ function locationGate(job = {}, profile = {}, settings = {}) {
   const jobDesc = job.description || job.snippet || '';
   const boardSource = job.source || '';
 
-  const locations = profile.locations || settings.target_locations || (profile.basics?.location ? [profile.basics.location] : []);
-  const countryScope = profile.country_scope || settings.target_country || settings.country_scope || 'GLOBAL';
-  const workType = profile.work_type || settings.work_type || 'Open to All';
-  const commuteRadius = (settings && settings.commute_radius_km !== undefined)
+  // Explicit user Settings preferences ALWAYS take precedence over stale resume-parsed profile defaults
+  const locations = (Array.isArray(settings?.locations) && settings.locations.length > 0)
+    ? settings.locations
+    : ((Array.isArray(settings?.target_locations) && settings.target_locations.length > 0)
+      ? settings.target_locations
+      : (Array.isArray(profile?.locations) && profile.locations.length > 0
+        ? profile.locations
+        : (profile?.basics?.location ? [profile.basics.location] : [])));
+  const countryScope = (settings?.country_scope && settings.country_scope !== 'AUTO')
+    ? settings.country_scope
+    : (settings?.target_country || profile?.country_scope || 'GLOBAL');
+  const workType = settings?.work_type || profile?.work_type || 'Open to All';
+  const commuteRadius = (settings && settings.commute_radius_km !== undefined && settings.commute_radius_km !== null)
     ? Number(settings.commute_radius_km)
-    : ((settings && settings.target_radius !== undefined)
+    : ((settings && settings.target_radius !== undefined && settings.target_radius !== null)
       ? Number(settings.target_radius)
-      : ((profile && profile.commute_radius_km !== undefined)
+      : ((profile && profile.commute_radius_km !== undefined && profile.commute_radius_km !== null)
         ? Number(profile.commute_radius_km)
-        : ((profile && profile.target_radius !== undefined) ? Number(profile.target_radius) : 50)));
+        : ((profile && profile.target_radius !== undefined && profile.target_radius !== null) ? Number(profile.target_radius) : 50)));
 
-  const mode = classifyWorkMode(jobTitle, jobLoc, jobDesc, { sourceRemote: job.remote === true });
+  const canonicalWork = resolveCanonicalWorkMode({
+    title: jobTitle,
+    location: jobLoc,
+    description: jobDesc,
+    remote: job.remote === true,
+    work_mode: job.work_mode || '',
+    work_mode_from_filter: job.work_mode_from_filter || '',
+    work_mode_confidence: job.work_mode_confidence || '',
+    source: boardSource
+  }, { postHydration: true });
+  const aiMode = ['remote', 'hybrid', 'onsite'].includes(String(job.ai_work_mode || '').toLowerCase())
+    ? String(job.ai_work_mode).toLowerCase()
+    : '';
+  // Grounded AI work-mode (verified verbatim against JD by verifyGroundedWorkModeEvidence) overrides noisy/unknown tags
+  const mode = aiMode || canonicalWork.mode;
   const isRemote = mode === 'remote';
 
-  // 1. Check basic geographic eligibility with Hierarchical Geo Ladder
+  let distanceKm = null;
+  if (isRemote) {
+    distanceKm = 0;
+  } else if (typeof calculateCommuteDistanceKm === 'function' && jobLoc && locations.length > 0) {
+    try {
+      const d = calculateCommuteDistanceKm(jobLoc, locations);
+      if (Number.isFinite(d) && d < 20000) distanceKm = Math.round(d * 10) / 10;
+    } catch (_) {}
+  }
+
+  // 1. Enforce Workplace Type preference inside scoring gate (prevents Onsite passing Remote Only, etc.)
+  const workEligible = isJobWorkplaceEligible(jobLoc, jobDesc, jobTitle, workType, isRemote, {
+    workMode: aiMode || (canonicalWork.confidence === 'board_api_field' || canonicalWork.confidence === 'explicit_text' || canonicalWork.confidence === 'remote_first_board' ? (job.work_mode || mode) : ''),
+    workModeFromFilter: aiMode ? '' : (job.work_mode_from_filter || ''),
+    workModeConfidence: aiMode ? 'ai_grounded' : (canonicalWork.confidence || job.work_mode_confidence || ''),
+    resolvedModeOverride: aiMode || '',
+    source: boardSource,
+    isPreview: false,
+    postHydration: true
+  });
+  if (!workEligible) {
+    return {
+      pass: false,
+      score: 15,
+      reason: `Job workplace mode (${mode}) does not match candidate preference (${workType}).`,
+      mode,
+      distance_km: distanceKm
+    };
+  }
+
+  // 2. Check basic geographic eligibility with Hierarchical Geo Ladder
   const eligible = isJobLocationEligible(jobLoc, locations, countryScope, isRemote, jobDesc, boardSource, commuteRadius);
   if (!eligible) {
     return {
       pass: false,
       score: 15,
       reason: 'Job location is outside candidate commuting area and is not a 100% remote nationwide role.',
-      mode
+      mode,
+      distance_km: distanceKm
     };
   }
 
   // 2. Compute deterministic radial / remote score with Hierarchical Geo Ladder
   let geoScore = 85;
   try {
-    geoScore = calculateLocationFitScore(jobLoc, locations, countryScope, isRemote, workType, commuteRadius, jobDesc, boardSource);
+    geoScore = calculateLocationFitScore(jobLoc, locations, countryScope, isRemote, workType, commuteRadius, jobDesc, boardSource, mode);
   } catch (_) {
     geoScore = isRemote ? 100 : 85;
   }
@@ -72,7 +126,8 @@ function locationGate(job = {}, profile = {}, settings = {}) {
       pass: false,
       score: geoScore,
       reason: 'Job location is outside candidate commuting area and is not a 100% remote nationwide role.',
-      mode
+      mode,
+      distance_km: distanceKm
     };
   }
 
@@ -80,7 +135,8 @@ function locationGate(job = {}, profile = {}, settings = {}) {
     pass: true,
     score: geoScore,
     reason: null,
-    mode
+    mode,
+    distance_km: distanceKm
   };
 }
 

@@ -1082,7 +1082,6 @@ module.exports = {
   extractNonResumeGates,
   normalizeJdMetadata,
   stripJobBoardBoilerplate,
-  detectLanguageSupport,
   learnAcronymPairs,
   normalizeTerm,
   canonicalStem,

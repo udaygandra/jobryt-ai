@@ -112,11 +112,22 @@ const COUNTRY_BOARDS = Object.freeze({
 
 // Worldwide Remote Feeds (Applicable across all countries, 100% Free & Verified)
 const GLOBAL_REMOTE_BOARDS = Object.freeze([
-  { id: 'arbeitnow', name: 'ArbeitNow (Remote & EU ATS)', tier: 'remote', is_free_api: true, fake_risk: 'Zero (ATS Direct)', description: 'Direct ATS job postings with salary details and visa sponsorship filter.' },
   { id: 'jobicy', name: 'Jobicy (Worldwide Remote)', tier: 'remote', is_free_api: true, fake_risk: 'Low', description: 'Curated remote developer, data, and design positions across 70+ countries.' },
   { id: 'remotive', name: 'Remotive (Tech Remote)', tier: 'remote', is_free_api: true, fake_risk: 'Zero (Curated)', description: 'Hand-screened remote tech, developer, product, and data jobs.' },
   { id: 'himalayas', name: 'Himalayas (Remote Tech)', tier: 'remote', is_free_api: true, fake_risk: 'Zero (Curated)', description: 'Quality-filtered global remote opportunities with deep company profiles.' }
 ]);
+
+// European & UK regional remote/ATS board (kept out of Americas/APAC scans to prevent thousands of irrelevant EU listings)
+const EU_REGIONAL_ARBEITNOW = Object.freeze({
+  id: 'arbeitnow',
+  name: 'ArbeitNow (Remote & EU ATS)',
+  tier: 'remote',
+  is_free_api: true,
+  fake_risk: 'Zero (ATS Direct)',
+  description: 'Direct ATS job postings across Europe/DACH with salary details and visa sponsorship filter.'
+});
+
+const EU_ARBEITNOW_COUNTRIES = new Set(['DE', 'NL', 'AT', 'CH', 'FR', 'ES', 'IT', 'PL', 'IE', 'SE', 'GB', 'UK', 'GLOBAL', 'AUTO']);
 
 const BOARD_KEY_REQUIREMENTS = Object.freeze({
   'adzuna': {
@@ -139,18 +150,51 @@ const BOARD_KEY_REQUIREMENTS = Object.freeze({
   }
 });
 
+const IMPLEMENTED_FETCHER_IDS = new Set([
+  'linkedin', 'indeed', 'canada_job_bank', 'adzuna', 'usajobs', 'dice',
+  'reed', 'arbeitsagentur', 'arbeitnow', 'wttj', 'naukri', 'seek',
+  'bayt', 'mycareersfuture', 'daijob', 'vagas', 'jobicy', 'remotive', 'himalayas'
+]);
+
+const TECH_ONLY_BOARD_IDS = new Set([
+  'dice', 'cwjobs', 'techcareers', 'arbeitnow', 'instahyre',
+  'nodeflair', 'wantedly', 'remotive', 'himalayas', 'jobicy'
+]);
+
+const TECH_ROLE_CUE_RE = /\b(?:software|developer|programmer|full[- ]?stack|front[- ]?end|back[- ]?end|devops|sre|cloud\s+(?:engineer|architect)|data\s+(?:engineer|scientist|analyst)|machine\s+learning|ml\s+engineer|ai\s+engineer|cybersecurity|soc\s+analyst|infosec|network\s+engineer|systems?\s+administrator|qa\s+automation|sdet|database\s+administrator|dba|it\s+(?:support|engineer|specialist)|web\s+developer|mobile\s+developer|ios|android|embedded\s+software|firmware)\b/i;
+
+/**
+ * Determines whether a candidate's target roles belong to software/IT/data/cybersecurity.
+ * Non-tech professions (Healthcare, Finance, Hospitality, Trades, Legal, Supply Chain, Education,
+ * Civil/Mechanical Engineering, Pharma, Agronomy) return false so tech-only boards are skipped.
+ */
+function isTechTargetProfile(targetRoles = []) {
+  const list = Array.isArray(targetRoles) ? targetRoles : (targetRoles ? [targetRoles] : []);
+  if (list.length === 0) return true;
+  return list.some(r => TECH_ROLE_CUE_RE.test(String(r || '')));
+}
+
 function enrichBoard(board) {
   if (!board) return board;
   const req = BOARD_KEY_REQUIREMENTS[board.id];
+  const implemented = IMPLEMENTED_FETCHER_IDS.has(board.id);
+  const domain_scope = TECH_ONLY_BOARD_IDS.has(board.id) ? 'tech_only' : 'all';
   if (req) {
-    return { ...board, ...req };
+    return { ...board, ...req, implemented, domain_scope };
   }
-  return { ...board, requires_api_key: false };
+  return { ...board, requires_api_key: false, implemented, domain_scope };
+}
+
+function getSmartBoardsForCountry(countryCode = 'GLOBAL', targetRoles = []) {
+  const boards = getBoardsForCountry(countryCode);
+  const isTech = isTechTargetProfile(targetRoles);
+  if (isTech) return boards;
+  return boards.filter(b => b.domain_scope !== 'tech_only');
 }
 
 /**
  * Returns the curated, top-tier job boards for a specific country scope.
- * Hides foreign boards that have zero relevance in this market.
+ * Hides foreign boards that have zero relevance in this market and deduplicates board IDs.
  */
 function getBoardsForCountry(countryCode = 'GLOBAL') {
   const code = (countryCode || 'GLOBAL').toUpperCase().trim();
@@ -160,28 +204,36 @@ function getBoardsForCountry(countryCode = 'GLOBAL') {
     rawList = [
       { id: 'linkedin', name: 'LinkedIn (Global Guest)', tier: 'primary', is_free_api: true, fake_risk: 'Low', description: 'Worldwide professional postings' },
       { id: 'adzuna', name: 'Adzuna (16 Countries)', tier: 'primary', is_free_api: true, fake_risk: 'Low', description: 'Multi-country free search gateway' },
+      EU_REGIONAL_ARBEITNOW,
       ...GLOBAL_REMOTE_BOARDS
     ];
   } else if (code === 'US_CA') {
     const usBoards = COUNTRY_BOARDS['US'] || [];
     const caBoards = COUNTRY_BOARDS['CA'] || [];
-    const merged = new Map();
-    [...usBoards, ...caBoards].forEach(b => merged.set(b.id, b));
-    rawList = [...merged.values(), ...GLOBAL_REMOTE_BOARDS];
+    rawList = [...usBoards, ...caBoards, ...GLOBAL_REMOTE_BOARDS];
   } else {
     const countrySpecific = COUNTRY_BOARDS[code] || [];
+    const euBonus = EU_ARBEITNOW_COUNTRIES.has(code) ? [EU_REGIONAL_ARBEITNOW] : [];
     if (countrySpecific.length > 0) {
-      rawList = [...countrySpecific, ...GLOBAL_REMOTE_BOARDS];
+      rawList = [...countrySpecific, ...euBonus, ...GLOBAL_REMOTE_BOARDS];
     } else {
       rawList = [
         { id: 'linkedin', name: `LinkedIn (${code})`, tier: 'primary', is_free_api: true, fake_risk: 'Low', description: 'Professional network' },
         { id: 'adzuna', name: 'Adzuna Global', tier: 'primary', is_free_api: true, fake_risk: 'Low', description: 'Free API search gateway' },
+        ...euBonus,
         ...GLOBAL_REMOTE_BOARDS
       ];
     }
   }
 
-  return rawList.map(enrichBoard);
+  // Deduplicate by board.id (prevents e.g. duplicate arbeitnow in DE/NL)
+  const deduped = new Map();
+  for (const b of rawList) {
+    if (b && b.id && !deduped.has(b.id)) {
+      deduped.set(b.id, enrichBoard(b));
+    }
+  }
+  return [...deduped.values()];
 }
 
 /**
@@ -204,6 +256,9 @@ module.exports = {
   COUNTRY_BOARDS,
   GLOBAL_REMOTE_BOARDS,
   BOARD_KEY_REQUIREMENTS,
+  TECH_ONLY_BOARD_IDS,
+  isTechTargetProfile,
   getBoardsForCountry,
+  getSmartBoardsForCountry,
   getAllSupportedBoards
 };

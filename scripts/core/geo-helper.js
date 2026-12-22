@@ -213,42 +213,115 @@ const SUPPORTED_COUNTRIES = Object.freeze([
   { id: 'AT', code: 'AT', name: 'Austria', flag: '🇦🇹', scope: 'AT', adzuna: 'at' },
   { id: 'NZ', code: 'NZ', name: 'New Zealand', flag: '🇳🇿', scope: 'NZ', adzuna: 'nz' },
   { id: 'MX', code: 'MX', name: 'Mexico', flag: '🇲🇽', scope: 'MX', adzuna: 'mx' },
+  { id: 'PT', code: 'PT', name: 'Portugal', flag: '🇵🇹', scope: 'PT', adzuna: 'es' },
   { id: 'US_CA', code: 'US_CA', name: 'North America (USA & Canada)', flag: '🌎', scope: 'US_CA', adzuna: 'us' },
   { id: 'GLOBAL', code: 'GLOBAL', name: 'Worldwide / Global Remote', flag: '🌐', scope: 'GLOBAL', adzuna: 'us' }
 ]);
 
+// Lazy-loaded O(1) global city -> ISO country code lookup built dynamically from public/data/global-cities.json
+let _globalCityCountryIndex = null;
+function getGlobalCityCountryIndex() {
+  if (_globalCityCountryIndex) return _globalCityCountryIndex;
+  _globalCityCountryIndex = new Map();
+  try {
+    const citiesPath = path.resolve(__dirname, '../../public/data/global-cities.json');
+    if (fs.existsSync(citiesPath)) {
+      const raw = JSON.parse(fs.readFileSync(citiesPath, 'utf8'));
+      const entries = Array.isArray(raw) ? raw : Object.entries(raw || {}).flatMap(([cc, arr]) =>
+        (Array.isArray(arr) ? arr : []).map(item => (typeof item === 'string' ? { name: item, country: cc } : { ...item, country: item.country || cc }))
+      );
+      const cityCount = new Map();
+      const cityCountry = new Map();
+      for (const item of entries) {
+        const cc = String(item.country || item.countryCode || '').toUpperCase().trim();
+        const rawName = String(item.name || item.city || '').split(',')[0].trim();
+        if (!cc || cc.length !== 2 || rawName.length < 4) continue;
+        const norm = rawName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        if (!norm || norm.length < 4) continue;
+        const prev = cityCountry.get(norm);
+        if (!prev) {
+          cityCountry.set(norm, cc);
+          cityCount.set(norm, 1);
+        } else if (prev !== cc) {
+          cityCount.set(norm, (cityCount.get(norm) || 1) + 1);
+        }
+      }
+      // Only index unambiguous city names (belonging to 1 country) to avoid cross-country collisions (e.g. London ON vs London UK)
+      for (const [norm, cc] of cityCountry.entries()) {
+        if (cityCount.get(norm) === 1) _globalCityCountryIndex.set(norm, cc);
+      }
+    }
+  } catch (_) {}
+  return _globalCityCountryIndex;
+}
+
+const E164_COUNTRY_PREFIXES = [
+  ['+971', 'AE'], ['+351', 'PT'], ['+353', 'IE'], ['+64', 'NZ'], ['+65', 'SG'],
+  ['+61', 'AU'], ['+44', 'GB'], ['+49', 'DE'], ['+33', 'FR'], ['+91', 'IN'],
+  ['+31', 'NL'], ['+81', 'JP'], ['+55', 'BR'], ['+39', 'IT'], ['+48', 'PL'],
+  ['+27', 'ZA'], ['+43', 'AT'], ['+52', 'MX'], ['+41', 'CH'], ['+34', 'ES']
+];
+
+function detectCountryFromPhoneOrEmail(phone = '', email = '') {
+  const cleanPhone = String(phone || '').replace(/[\s().-]/g, '');
+  for (const [prefix, cc] of E164_COUNTRY_PREFIXES) {
+    if (cleanPhone.startsWith(prefix)) return cc;
+  }
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const tldMatch = cleanEmail.match(/\.([a-z]{2})$/);
+  if (tldMatch) {
+    const tld = tldMatch[1].toUpperCase();
+    const valid = new Set(['UK', 'GB', 'DE', 'AU', 'FR', 'IN', 'NL', 'AE', 'SG', 'JP', 'BR', 'IT', 'PL', 'ZA', 'AT', 'NZ', 'MX', 'PT', 'CA', 'IE', 'CH', 'ES']);
+    if (valid.has(tld)) return tld === 'UK' ? 'GB' : tld;
+  }
+  return null;
+}
+
 function detectTargetCountryScope(locations) {
   if (!locations) return 'GLOBAL';
   const geo = loadGeoHierarchy();
-  const text = (Array.isArray(locations) ? locations : [locations]).join(' ').toLowerCase();
+  const rawText = (Array.isArray(locations) ? locations : [locations]).join(' ');
+  // Strip bare URLs/social handles so e.g. linkedin.com/in/... never triggers a false country match
+  const cleanedText = rawText.replace(/(?:https?:\/\/)?(?:www\.)?(?:linkedin|github|gitlab)\.com\/[^\s|,;]+/gi, ' ');
+  const text = cleanedText.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
   const isCrossBorder = /us\s*(&|\band\b|\/)\s*canada|cross[- ]border|north america/i.test(text);
   if (isCrossBorder) return 'US_CA';
 
-  // Check specific international markets first
+  // Check explicit country names first (diacritic-normalized)
   if (/\b(uk|united kingdom|great britain|england|scotland|wales|london)\b/i.test(text)) return 'GB';
-  if (/\b(germany|deutschland|berlin|munich|münchen|frankfurt|hamburg)\b/i.test(text)) return 'DE';
+  if (/\b(germany|deutschland|berlin|munich|munchen|frankfurt|hamburg|stuttgart)\b/i.test(text)) return 'DE';
   if (/\b(australia|sydney|melbourne|brisbane|perth)\b/i.test(text)) return 'AU';
   if (/\b(india|delhi|mumbai|bangalore|bengaluru|hyderabad|pune|chennai)\b/i.test(text)) return 'IN';
   if (/\b(france|paris|lyon|marseille)\b/i.test(text)) return 'FR';
   if (/\b(netherlands|holland|amsterdam|rotterdam|utrecht)\b/i.test(text)) return 'NL';
   if (/\b(uae|united arab emirates|dubai|abu dhabi|sharjah|gulf)\b/i.test(text)) return 'AE';
-  if (/\b(singapore)\b/i.test(text)) return 'SG';
+  if (/\b(singapore|jurong)\b/i.test(text)) return 'SG';
   if (/\b(japan|tokyo|osaka|kyoto|yokohama)\b/i.test(text)) return 'JP';
-  if (/\b(brazil|brasil|são paulo|sao paulo|rio de janeiro)\b/i.test(text)) return 'BR';
-  if (/\b(italy|italia|milan|milano|rome|roma)\b/i.test(text)) return 'IT';
+  if (/\b(brazil|brasil|sao paulo|rio de janeiro|curitiba)\b/i.test(text)) return 'BR';
+  if (/\b(italy|italia|milan|milano|rome|roma|bologna)\b/i.test(text)) return 'IT';
   if (/\b(poland|polska|warsaw|warszawa|krakow)\b/i.test(text)) return 'PL';
-  if (/\b(south africa|johannesburg|cape town)\b/i.test(text)) return 'ZA';
-  if (/\b(austria|österreich|vienna|wien)\b/i.test(text)) return 'AT';
-  if (/\b(new zealand|auckland|wellington)\b/i.test(text)) return 'NZ';
-  if (/\b(mexico|méxico|mexico city|guadalajara)\b/i.test(text)) return 'MX';
+  if (/\b(south africa|johannesburg|cape town|durban)\b/i.test(text)) return 'ZA';
+  if (/\b(austria|osterreich|vienna|wien|graz)\b/i.test(text)) return 'AT';
+  if (/\b(new zealand|auckland|wellington|christchurch)\b/i.test(text)) return 'NZ';
+  if (/\b(mexico|mexico city|guadalajara|monterrey)\b/i.test(text)) return 'MX';
+  if (/\b(portugal|lisbon|lisboa|porto)\b/i.test(text)) return 'PT';
   if (/\b(ireland|dublin|cork)\b/i.test(text)) return 'IE';
-  if (/\b(switzerland|schweiz|suisse|zurich|zürich|geneva)\b/i.test(text)) return 'CH';
-  if (/\b(spain|españa|madrid|barcelona)\b/i.test(text)) return 'ES';
+  if (/\b(switzerland|schweiz|suisse|zurich|geneva)\b/i.test(text)) return 'CH';
+  if (/\b(spain|espana|madrid|barcelona)\b/i.test(text)) return 'ES';
 
   // Explicit country disambiguation (prevents ", CA, USA" California from colliding with Canada "CA")
   if (/\b(usa|united states|u\.s\.a\.?)\b/i.test(text) && !/\bcanada\b/i.test(text)) return 'US';
   if (/\bcanada\b/i.test(text) && !/\b(usa|united states|u\.s\.a\.?)\b/i.test(text)) return 'CA';
+
+  // Dynamic O(1) global city lookup from public/data/global-cities.json (universal zero-hardcoding coverage)
+  const cityIdx = getGlobalCityCountryIndex();
+  if (cityIdx.size > 0) {
+    const segments = text.split(/[,;|/\n]+/).map(s => s.replace(/\b[a-z]?\d[a-z0-9\s-]{1,8}\b/gi, '').trim()).filter(s => s.length >= 4);
+    for (const seg of segments) {
+      if (cityIdx.has(seg)) return cityIdx.get(seg);
+    }
+  }
 
   let hasCaMatch = false;
   for (const token of geo.caTokens) {
@@ -669,9 +742,12 @@ function resolveHierarchicalGeo(jobLoc, candidateLocations = [], countryScope = 
       }
     }
 
-    const radius = Number(commuteRadiusKm) || 50;
-    if (minDist <= radius) {
-      const score = Math.round(100 - (minDist / radius) * 20);
+    const hasExplicitRadius = commuteRadiusKm !== undefined && commuteRadiusKm !== null && commuteRadiusKm !== '';
+    const rawRadius = hasExplicitRadius ? Number(commuteRadiusKm) : 50;
+    const radius = Number.isFinite(rawRadius) ? Math.max(0, rawRadius) : 50;
+    const effectiveRadius = radius === 0 ? 8 : radius; // 0 km = exact city only (<= 8km city-center tolerance)
+    if (minDist <= effectiveRadius) {
+      const score = Math.round(100 - (minDist / effectiveRadius) * 20);
       return { level: 1, pass: true, score, distance: minDist, isRemote: false, reason: `Level 1: Municipal GPS (${minDist}km <= ${radius}km)` };
     } else {
       // Mapped municipal coordinates outside commute radius -> HARD REJECT!
@@ -1112,6 +1188,46 @@ const CITY_COORDINATES = Object.freeze({
   'durban': { lat: -29.8587, lon: 31.0218 },
   'pretoria': { lat: -25.7479, lon: 28.2293 },
 
+  // Netherlands & Switzerland & Extended Global Cities (prevents province/canton homonym leaks like Groningen/Geneva)
+  'amsterdam': { lat: 52.3676, lon: 4.9041 },
+  'rotterdam': { lat: 51.9244, lon: 4.4777 },
+  'utrecht': { lat: 52.0907, lon: 5.1214 },
+  'the hague': { lat: 52.0705, lon: 4.3007 },
+  'den haag': { lat: 52.0705, lon: 4.3007 },
+  'eindhoven': { lat: 51.4416, lon: 5.4697 },
+  'groningen': { lat: 53.2194, lon: 6.5665 },
+  'zurich': { lat: 47.3769, lon: 8.5417 },
+  'zürich': { lat: 47.3769, lon: 8.5417 },
+  'geneva': { lat: 46.2044, lon: 6.1432 },
+  'genève': { lat: 46.2044, lon: 6.1432 },
+  'basel': { lat: 47.5596, lon: 7.5886 },
+  'bern': { lat: 46.9480, lon: 7.4474 },
+  'lausanne': { lat: 46.5197, lon: 6.6323 },
+  'winterthur': { lat: 47.4988, lon: 8.7237 },
+  'raleigh': { lat: 35.7796, lon: -78.6382 },
+  'durham': { lat: 35.9940, lon: -78.8986 },
+  'charlotte': { lat: 35.2271, lon: -80.8431 },
+  'philadelphia': { lat: 39.9526, lon: -75.1652 },
+  'naperville': { lat: 41.7508, lon: -88.1535 },
+  'milwaukee': { lat: 43.0389, lon: -87.9065 },
+  'round rock': { lat: 30.5083, lon: -97.6789 },
+  'san antonio': { lat: 29.4241, lon: -98.4936 },
+  'sacramento': { lat: 38.5816, lon: -121.4944 },
+  'reading': { lat: 51.4543, lon: -0.9781 },
+  'salford': { lat: 53.4875, lon: -2.2901 },
+  'croydon': { lat: 51.3762, lon: -0.0982 },
+  'augsburg': { lat: 48.3705, lon: 10.8978 },
+  'potsdam': { lat: 52.3906, lon: 13.0645 },
+  'mainz': { lat: 49.9929, lon: 8.2473 },
+  'versailles': { lat: 48.8014, lon: 2.1301 },
+  'villeurbanne': { lat: 45.7667, lon: 4.8833 },
+  'grenoble': { lat: 45.1885, lon: 5.7245 },
+  'orleans': { lat: 47.9029, lon: 1.9093 },
+  'mysuru': { lat: 12.2958, lon: 76.6394 },
+  'pimpri-chinchwad': { lat: 18.6298, lon: 73.7997 },
+  'parramatta': { lat: -33.8151, lon: 151.0011 },
+  'jurong': { lat: 1.3329, lon: 103.7436 },
+
   // Austria (AT)
   'vienna': { lat: 48.2082, lon: 16.3738 },
   'wien': { lat: 48.2082, lon: 16.3738 },
@@ -1219,7 +1335,7 @@ function calculateCommuteDistanceKm(jobLoc, candidateLocations = []) {
   return minDistance;
 }
 
-function calculateLocationFitScore(jobLoc, candidateLocations = [], countryScope = 'GLOBAL', isJobRemote = false, candidateWorkType = 'Open to All', commuteRadiusKm = 50, jobDesc = '', boardSource = '') {
+function calculateLocationFitScore(jobLoc, candidateLocations = [], countryScope = 'GLOBAL', isJobRemote = false, candidateWorkType = 'Open to All', commuteRadiusKm = 50, jobDesc = '', boardSource = '', canonicalMode = '') {
   if (!jobLoc && boardSource) {
     const ladder = resolveHierarchicalGeo(jobLoc, candidateLocations, countryScope, jobDesc, boardSource, isJobRemote, commuteRadiusKm);
     if (ladder.pass) return ladder.score;
@@ -1230,30 +1346,39 @@ function calculateLocationFitScore(jobLoc, candidateLocations = [], countryScope
   const candLocsText = (Array.isArray(candidateLocations) ? candidateLocations.join(' ') : String(candidateLocations || '')).toLowerCase();
   const pref = (candidateWorkType || 'Open to All').toLowerCase().trim();
 
+  // Single-source-of-truth canonical work-mode resolution (zero drift vs Stage 1 & locationGate)
+  const { resolveCanonicalWorkMode } = require('../engine/board-requests');
+  const resolvedMode = canonicalMode || resolveCanonicalWorkMode({
+    location: jobLoc,
+    description: jobDesc,
+    remote: Boolean(isJobRemote),
+    source: boardSource
+  }).mode;
+
+  const isHybridJob = resolvedMode === 'hybrid';
+  const hasNegativeRemote = resolvedMode === 'onsite' || isExplicitlyNegativeRemote(lower) || isExplicitlyNegativeRemote(descText);
+  const isEffectiveRemote = resolvedMode === 'remote' || (resolvedMode === 'unknown' && Boolean(isJobRemote) && !hasNegativeRemote && !isHybridJob);
+
   // Check Hierarchical Geo Ladder with commute radius bounds
-  const ladderRes = resolveHierarchicalGeo(jobLoc, candidateLocations, countryScope, descText, boardSource, isJobRemote, commuteRadiusKm);
+  const ladderRes = resolveHierarchicalGeo(jobLoc, candidateLocations, countryScope, descText, boardSource, isEffectiveRemote, commuteRadiusKm);
   if (!ladderRes.pass) {
     return 15; // Hard rejection for out-of-commute physical cities!
   }
   if (ladderRes.pass && (ladderRes.level >= 3 || ladderRes.isRemote)) {
+    // Still enforce workplace mode compatibility even for nationwide/remote ladder hits
+    if (pref === 'hybrid only' && !isHybridJob) return 15;
+    if ((pref === 'onsite only' || pref === 'onsite' || pref === 'on-site' || pref === 'on-site only' || pref.includes('in-person') || pref.includes('onsite')) && (isEffectiveRemote || isHybridJob)) return 15;
     return ladderRes.score;
   }
 
-  const hasNegativeRemote = isExplicitlyNegativeRemote(lower) || isExplicitlyNegativeRemote(descText);
-  const isDetectedRemote = !hasNegativeRemote && (
-    isJobRemote ||
-    ladderRes.isRemote ||
-    /^(worldwide|global|remote|anywhere)$/i.test(lower) ||
-    /\b(remote|work from home|wfh|telecommute|virtual|anywhere)\b/i.test(lower) ||
-    /\(remote\)|-\s*remote|remote\s*in\b|canada\s*wide\s*remote|remote\s*across/i.test(lower) ||
-    /\b(100% remote|fully remote|remote work available across|remote across canada|remote anywhere in canada)\b/i.test(descText)
+  const isDetectedRemote = !hasNegativeRemote && !isHybridJob && (
+    isEffectiveRemote ||
+    ladderRes.isRemote
   );
 
   // 1. Check basic country eligibility & city bounds
   const eligible = isJobLocationEligible(jobLoc, candidateLocations, countryScope, isDetectedRemote, descText, boardSource, commuteRadiusKm);
   if (!eligible) return 15;
-
-  const isHybridJob = /\b(hybrid|hybride|flexible work model|in-office \d days|partially remote|in-office and remote|in office and remote)\b/i.test(`${lower} ${descText}`);
 
   // 2. Candidate wants Remote-only but job is strictly onsite, negative-remote, or hybrid
   if (pref === 'remote only' || (pref.includes('remote') && !pref.includes('hybrid') && !pref.includes('all'))) {
@@ -1265,8 +1390,13 @@ function calculateLocationFitScore(jobLoc, candidateLocations = [], countryScope
     if (!isHybridJob) return 15;
   }
 
+  // Candidate wants Hybrid & Remote but job is confirmed onsite
+  if (pref === 'hybrid & remote' || pref === 'hybrid and remote' || (pref.includes('hybrid') && pref.includes('remote'))) {
+    if (!isDetectedRemote && !isHybridJob) return 15;
+  }
+
   // Candidate wants Onsite Only but job is remote or hybrid
-  if (pref === 'onsite only' || pref === 'onsite' || pref === 'on-site' || pref === 'on-site only') {
+  if (pref === 'onsite only' || pref === 'onsite' || pref === 'on-site' || pref === 'on-site only' || pref.includes('in-person') || pref.includes('onsite')) {
     if (isDetectedRemote || isHybridJob) return 15;
   }
 
@@ -1321,35 +1451,51 @@ function calculateLocationFitScore(jobLoc, candidateLocations = [], countryScope
   }
 }
 
-function isJobWorkplaceEligible(jobLoc, jobDesc = '', jobTitle = '', candidateWorkType = 'Open to All', isExplicitRemoteSource = false) {
+function isJobWorkplaceEligible(jobLoc, jobDesc = '', jobTitle = '', candidateWorkType = 'Open to All', isExplicitRemoteSource = false, options = {}) {
   if (!candidateWorkType || candidateWorkType === 'Open to All' || candidateWorkType === 'Any') return true;
-  const pref = candidateWorkType.toLowerCase().trim();
-  const text = `${jobLoc || ''} ${jobTitle || ''} ${jobDesc || ''}`.toLowerCase();
+  const pref = String(candidateWorkType).toLowerCase().trim();
+  const opts = (options && typeof options === 'object') ? options : { workMode: String(options || '') };
 
-  const hasNegativeRemote = isExplicitlyNegativeRemote(text);
-  const isHybridJob = /\b(hybrid|hybride|flexible work model|in-office \d days|partially remote|in-office and remote|in office and remote)\b/i.test(text);
-  const isStrictlyOnsite = hasNegativeRemote || /\b(100% on-site|on-site only|in-person only|no remote|must be in office 5 days|strictly in-office|strictly on-site)\b/i.test(text);
-  // Pure remote role: has remote indicator, NOT hybrid, and NOT strictly onsite
-  const isRemoteJob = !hasNegativeRemote && !isHybridJob && (isExplicitRemoteSource || /\b(remote|work from home|wfh|telecommute|virtual|anywhere)\b/i.test(text));
+  const { resolveCanonicalWorkMode } = require('../engine/board-requests');
+  const resolved = opts.resolvedModeOverride
+    ? { mode: String(opts.resolvedModeOverride).toLowerCase() }
+    : resolveCanonicalWorkMode({
+        title: jobTitle,
+        location: jobLoc,
+        description: jobDesc,
+        remote: Boolean(isExplicitRemoteSource),
+        work_mode: opts.workMode || '',
+        work_mode_from_filter: opts.workModeFromFilter || '',
+        work_mode_confidence: opts.workModeConfidence || '',
+        source: opts.source || ''
+      }, { postHydration: Boolean(opts.postHydration) });
+  const mode = resolved.mode; // 'remote' | 'hybrid' | 'onsite' | 'unknown'
+  const isPreview = Boolean(opts.isPreview);
 
   // 1. Remote Only (100% Remote, zero hybrid, zero onsite)
   if (pref === 'remote only' || (pref.includes('remote') && !pref.includes('hybrid') && !pref.includes('all'))) {
-    return isRemoteJob && !isStrictlyOnsite && !isHybridJob;
+    if (mode === 'onsite' || mode === 'hybrid') return false;
+    if (mode === 'unknown') return isPreview; // Never prematurely drop unhydrated previews; enforce strictly on full JD
+    return mode === 'remote';
   }
 
   // 2. Hybrid Only (Partial Remote / In-office, zero pure remote, zero pure onsite)
   if (pref === 'hybrid only') {
-    return isHybridJob && !isStrictlyOnsite;
+    if (mode === 'onsite' || mode === 'remote') return false;
+    if (mode === 'unknown') return isPreview;
+    return mode === 'hybrid';
   }
 
-  // 3. Hybrid & Remote (Allows Remote OR Hybrid, strictly NO 100% Onsite)
+  // 3. Hybrid & Remote (Allows Remote OR Hybrid, strictly NO confirmed 100% Onsite)
   if (pref === 'hybrid & remote' || pref === 'hybrid and remote' || (pref.includes('hybrid') && pref.includes('remote'))) {
-    return (isRemoteJob || isHybridJob) && !isStrictlyOnsite;
+    if (mode === 'onsite') return false;
+    if (mode === 'unknown') return isPreview;
+    return mode === 'remote' || mode === 'hybrid';
   }
 
-  // 4. Onsite Only (100% In-Office, zero remote, zero hybrid)
-  if (pref === 'onsite only' || pref === 'onsite' || pref === 'on-site' || pref === 'on-site only') {
-    return !isRemoteJob && !isHybridJob;
+  // 4. Onsite Only / In-person Only (Allows confirmed onsite OR traditional local unknown postings; rejects remote & hybrid)
+  if (pref === 'onsite only' || pref === 'onsite' || pref === 'on-site' || pref === 'on-site only' || pref.includes('in-person') || pref.includes('onsite')) {
+    return mode !== 'remote' && mode !== 'hybrid';
   }
 
   // 5. Open to All
@@ -2201,6 +2347,7 @@ module.exports = {
   isLocationOrScheduleTag,
   formatLocationName,
   detectTargetCountryScope,
+  detectCountryFromPhoneOrEmail,
   getSearchLocationQuery,
   isJobLocationEligible,
   isJobWorkplaceEligible,

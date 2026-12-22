@@ -1,7 +1,6 @@
 /**
  * scripts/engine/tailor-reviewer.js — Two-Pass Adversarial Hiring Manager Reviewer
  *
- * Reverse-engineered from ai-job-search/application-reviewer.md:
  * Acts as an adversarial hiring manager proxy that audits and critiques the drafted tailored
  * resume and cover letter against the candidate's Master Profile and target JD.
  *
@@ -463,7 +462,6 @@ function buildResumeScorecard({
 }
 
 module.exports = {
-  buildReviewerPrompt,
   runLocalReviewerAudit,
   reviewTailoredApplication,
   applyReviewerStructuredEdits,

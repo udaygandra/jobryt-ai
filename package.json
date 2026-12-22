@@ -17,8 +17,11 @@
     "parse-resume": "node scripts/engine/resume-to-profile.js",
     "test-resume": "node scripts/engine/resume-to-profile.js --test",
     "promote-profile": "node scripts/engine/resume-to-profile.js --promote",
+    "verify:boot": "node scripts/admin/verify-boot.js",
     "audit:security": "node scripts/admin/security-audit.js && npm audit --omit=dev",
-    "test": "node tests/test-phase144-performance-and-scans.test.js && node tests/test-phase142-security.test.js && node tests/test-phase141-universal-global-all-professions.test.js && node tests/test-phase140-universal-20job-ats-overhaul.test.js && node tests/test-phase139-accuracy-edit-all-callbacks.test.js && node tests/test-phase138-hitl-metrics-cover-qa.test.js && node tests/test-phase137-truth-reliability-hitl.test.js && node tests/test-phase136-live-quality-overhaul.test.js && node tests/test-phase135-jd-specific-rewrites-and-diff.test.js && node tests/test-phase134-universal-competency-purity.test.js && node tests/test-phase133-universal-tailoring-qa.test.js && node tests/test-phase132-hr-jd-intelligence.test.js && node tests/test-phase131-skill-ledger-parity.test.js && node tests/test-phase130-skill-confirmation-qa.test.js && node tests/test-phase129-skill-match-bar-integrity.test.js && node tests/test-phase116.js && node tests/test-phase115.js && node tests/test-phase105-concept-matching-and-gates.test.js",
+    "build:css": "tailwindcss -i ./public/css/tailwind-input.css -o ./public/css/tailwind.generated.css --minify",
+    "test:e2e:responsive": "playwright test",
+    "test": "node --test tests/test-phase169-customer-journey-and-readiness.test.js && node --test tests/test-phase168-find-jobs-ux-and-qa.test.js && node --test tests/test-phase167-application-tracker-qa.test.js && node --test tests/test-phase166-resilient-scan-tracking.test.js && node --test tests/test-phase165-workmode-provenance-integrity.test.js && node --test tests/test-phase164-theme-and-skill-parity.test.js && node --test tests/test-phase163-preference-aware-dedup.test.js && node --test tests/test-phase162-all-boards-global-matrix.test.js && node --test tests/test-all-worktypes-funnel-precision.test.js && node tests/test-phase160-30combo-geo-worktype-distance.test.js && node tests/test-phase159-batch-scoring-and-rpm-pacer.test.js && node tests/test-phase157-multikey-pool-and-scoring-timeout.test.js && node tests/test-phase156-failproof-quick-boot.test.js && node tests/test-phase155-zero-hardcoding-and-smart-routing.test.js && node tests/test-phase154-universal-ai-first-and-data-driven-taxonomy.test.js && node tests/test-phase153-universal-jd-skill-extraction.test.js && node tests/test-phase152-universal-frontend-and-sandbox.test.js && node tests/test-phase151-hydration-memory.test.js && node tests/test-phase151-full-jd-e2e.test.js && node tests/test-phase144-performance-and-scans.test.js && node tests/test-phase142-security.test.js && node tests/test-phase141-universal-global-all-professions.test.js && node tests/test-phase140-universal-20job-ats-overhaul.test.js && node tests/test-phase139-accuracy-edit-all-callbacks.test.js && node tests/test-phase138-hitl-metrics-cover-qa.test.js && node tests/test-phase137-truth-reliability-hitl.test.js && node tests/test-phase136-live-quality-overhaul.test.js && node tests/test-phase135-jd-specific-rewrites-and-diff.test.js && node tests/test-phase134-universal-competency-purity.test.js && node tests/test-phase133-universal-tailoring-qa.test.js && node tests/test-phase132-hr-jd-intelligence.test.js && node tests/test-phase131-skill-ledger-parity.test.js && node tests/test-phase130-skill-confirmation-qa.test.js && node tests/test-phase129-skill-match-bar-integrity.test.js && node tests/test-phase116.js && node tests/test-phase115.js && node tests/test-phase105-concept-matching-and-gates.test.js",
     "test:boards": "node --test tests/test-all-jobboards.test.js",
     "test:llm": "node tests/test-multi-llm-providers.js",
     "test:e2e": "node tests/test-all-features-e2e.js",
@@ -49,8 +52,14 @@
     "luxon": "^3.7.2",
     "mammoth": "^1.13.0",
     "node-cron": "^4.6.0",
+    "node-html-parser": "^9.0.22",
     "pdf-parse": "^2.4.5",
     "pdfkit": "^0.20.2",
-    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "tailwindcss": "^3.4.19"
   }
 }

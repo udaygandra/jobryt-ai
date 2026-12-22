@@ -13,11 +13,20 @@ const BANNED_TITLE_REGEX = /\b(?:ninja|guru|rockstar|wizard)\b|^(?:employee|prof
 
 function cleanTitle(str) {
   if (!str || typeof str !== 'string') return '';
-  return str
+  let s = str
     .replace(/^[\s•*·\-–—\d.)\]]+\s*/, '')
     .replace(/[\s•*·\-–—]+$/, '')
     .replace(/\s+/g, ' ')
     .trim();
+  // Balance or strip dangling unmatched parentheses (e.g. truncated "(Medical" or orphan "Developer)")
+  const openCount = (s.match(/\(/g) || []).length;
+  const closeCount = (s.match(/\)/g) || []).length;
+  if (openCount > closeCount) {
+    s = s.replace(/\s*\([^)]*$/, '').trim();
+  } else if (closeCount > openCount) {
+    s = s.replace(/^[^(]*\)\s*/, '').replace(/\)+$/, '').trim();
+  }
+  return s;
 }
 
 /**
@@ -65,10 +74,20 @@ function discoverMarketRoles(existingTitles = [], profile = {}) {
     return results.slice(0, 10);
   }
 
-  // 2. Otherwise: expand using experience history
+  const yearsExp = parseFloat(profile.total_experience_stated || profile.years_of_experience || 0) || 0;
+  const firstRoleText = results[0] || (Array.isArray(profile.experience) && profile.experience[0]?.role) || profile.headline || '';
+  const isEntryRole = /\b(?:graduate|intern|internship|trainee|apprentice|co-op|student|entry[- ]level|junior|jr\.?)\b/i.test(firstRoleText);
+  const isSenior = !isEntryRole && (yearsExp >= 4 || /\b(?:senior|sr\.?|lead|principal|staff|director|head|manager|vp)\b/i.test(firstRoleText));
+  const suppressJuniorHistorical = yearsExp >= 3 && !isEntryRole;
+
+  // 2. Otherwise: expand using experience history (skipping historical Intern/Junior/Trainee titles for mid/senior candidates)
   if (Array.isArray(profile.experience)) {
     for (const exp of profile.experience) {
-      if (exp && exp.role) addTitle(exp.role);
+      if (!exp || !exp.role) continue;
+      if (suppressJuniorHistorical && /\b(?:intern|internship|trainee|apprentice|co-op|student|junior|jr\.?|resident\s*\(intern\))\b/i.test(exp.role)) {
+        continue;
+      }
+      addTitle(exp.role);
     }
   }
 
@@ -76,7 +95,7 @@ function discoverMarketRoles(existingTitles = [], profile = {}) {
     return results.slice(0, 10);
   }
 
-  // 3. Candidate has fewer than 4 titles: discover market equivalents based on stack & domain
+  // 3. Candidate has fewer than 3 titles: discover market equivalents based on stack & domain
   const allSkills = Array.isArray(profile.skills)
     ? profile.skills.map(s => String(s).toLowerCase().trim()).filter(Boolean)
     : [];
@@ -86,9 +105,6 @@ function discoverMarketRoles(existingTitles = [], profile = {}) {
     ? profile.experience.map(e => (e.role || '') + ' ' + (e.company || '') + ' ' + (Array.isArray(e.bullets) ? e.bullets.join(' ') : '')).join(' ').toLowerCase()
     : '';
   const fullCorpus = `${summaryText} ${skillsText} ${expBulletsText}`;
-
-  const yearsExp = parseFloat(profile.total_experience_stated || profile.years_of_experience || 0) || 0;
-  const isSenior = yearsExp >= 4 || /\bsenior\b/i.test(results[0] || profile.headline || '');
 
   const hasSkill = (term) => {
     const r = new RegExp(`\\b${term}\\b`, 'i');
@@ -283,26 +299,28 @@ function discoverMarketRoles(existingTitles = [], profile = {}) {
   // ── Universal Dynamic Morphological & Seniority-Calibrated Expansion for ANY role globally ──
   if (results.length < 4 && results.length > 0) {
     const base = results[0];
+    // Strip seniority modifiers (including Graduate/Intern/Trainee) but NEVER strip the head occupation noun
     const core = base
-      .replace(/^(?:Senior|Junior|Lead|Principal|Staff|Associate|Entry[- ]Level|Chief|Head)\s+/i, '')
-      .replace(/\s+(?:II|III|IV|I|Specialist|Consultant|Lead)$/i, '')
+      .replace(/^(?:Senior|Sr\.?|Junior|Jr\.?|Lead|Principal|Staff|Associate|Graduate|Entry[- ]Level|Trainee|Chief|Head)\s+/i, '')
+      .replace(/\s+(?:II|III|IV|I)$/i, '')
       .trim();
+    const isSoftwareRole = /\b(?:software|full[- ]?stack|front[- ]?end|back[- ]?end|web|mobile|cloud|devops|application|systems?\s+software)\b/i.test(core);
 
-    if (core) {
+    if (core && core.length >= 4) {
       addTitle(core);
       if (isSenior) {
         addTitle(`Senior ${core}`);
         addTitle(`Lead ${core}`);
-      } else if (yearsExp > 0 && yearsExp < 2) {
+      } else if (isEntryRole || (yearsExp > 0 && yearsExp < 2)) {
         addTitle(`Associate ${core}`);
         addTitle(`Junior ${core}`);
       } else {
         addTitle(`Associate ${core}`);
       }
 
-      // Structural occupational noun equivalents (profession-agnostic)
+      // Structural occupational noun equivalents (strictly domain-safe: Engineer->Developer ONLY for software roles)
       const nounSwaps = [
-        [/\bEngineer\b/i, 'Developer'],
+        ...(isSoftwareRole ? [[/\bEngineer\b/i, 'Developer']] : []),
         [/\bDeveloper\b/i, 'Engineer'],
         [/\bManager\b/i, 'Lead'],
         [/\bCoordinator\b/i, 'Specialist'],
@@ -316,9 +334,11 @@ function discoverMarketRoles(existingTitles = [], profile = {}) {
         }
       }
 
-      addTitle(`${core} Specialist`);
-      addTitle(`${core} Consultant`);
-      addTitle(`${core} Coordinator`);
+      // Only append Consultant/Advisor if title doesn't already end with an occupation noun like Specialist/Consultant/Coordinator
+      if (!/\b(?:Specialist|Consultant|Coordinator|Associate|Engineer|Scientist|Manager|Analyst)\b$/i.test(core)) {
+        addTitle(`${core} Specialist`);
+        addTitle(`${core} Consultant`);
+      }
     }
 
     // Expand using top candidate skills
@@ -331,14 +351,16 @@ function discoverMarketRoles(existingTitles = [], profile = {}) {
     }
   }
 
-  // If candidate had zero titles to begin with (derive from headline, skills, never hardcode tech)
+  // If candidate had zero titles to begin with (derive from recent experience role, headline, or skills — never bare "Specialist")
   if (results.length === 0) {
-    const headline = profile.headline || profile.role || (allSkills[0] ? `${allSkills[0]} Specialist` : 'Specialist');
+    const expRole = Array.isArray(profile.experience) && profile.experience[0]?.role ? profile.experience[0].role : '';
+    const headline = expRole || profile.headline || profile.role || (allSkills[0] ? `${allSkills[0]} Specialist` : '');
     const cleanedHeadline = cleanTitle(headline);
-    addTitle(cleanedHeadline);
-    if (isSenior) addTitle(`Senior ${cleanedHeadline}`);
-    addTitle(`${cleanedHeadline} Consultant`);
-    addTitle(`${cleanedHeadline} Coordinator`);
+    if (cleanedHeadline) {
+      addTitle(cleanedHeadline);
+      if (isSenior) addTitle(`Senior ${cleanedHeadline}`);
+      if (!/\b(?:Consultant|Advisor)\b$/i.test(cleanedHeadline)) addTitle(`${cleanedHeadline} Consultant`);
+    }
   }
 
   return results.slice(0, 10);

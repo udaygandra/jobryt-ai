@@ -51,11 +51,9 @@ function applyStatusData(data) {
 
   // AI Connection State Synchronization across all tabs
   window.currentStatus = data;
-  if (data.llm && data.llm.hasKey) {
-    window._llmKeyConnected = true;
-    if (typeof updateSettingsTabBadges === 'function') {
-      updateSettingsTabBadges();
-    }
+  window._llmKeyConnected = Boolean(data.llm && data.llm.hasKey);
+  if (typeof updateSettingsTabBadges === 'function') {
+    updateSettingsTabBadges();
   }
 
   if (data.integrations?.bridgeRunning) {
@@ -69,6 +67,103 @@ function applyStatusData(data) {
       sideTgBadge.innerText = 'Online';
       sideTgBadge.className = 'text-[10px] font-mono text-emerald-400 font-semibold px-1.5 py-0.5 rounded bg-emerald-500/10';
     }
+  }
+
+  reconcilePendingCountWithFeedDom(pendingCount);
+  renderAppJourneyStepper(data.readiness);
+  if (typeof window.updateMainUserGreeting === 'function' && data.candidate?.name) {
+    window.updateMainUserGreeting(data.candidate.name);
+  }
+}
+
+function updateMainUserGreeting(rawName) {
+  const el = document.getElementById('main-user-greeting');
+  if (!el) return;
+  const clean = String(rawName || '').trim();
+  const isPlaceholder = !clean || /^(your name|not configured|candidate|unknown|n\/a)$/i.test(clean);
+  if (isPlaceholder) {
+    el.textContent = 'Job Search Workspace';
+    return;
+  }
+  el.textContent = `Hi, ${clean}`;
+}
+window.updateMainUserGreeting = updateMainUserGreeting;
+
+function jumpToJourneyStep(tab, subtab) {
+  if (typeof selectNavTab === 'function') {
+    selectNavTab(tab);
+  }
+  if (subtab && tab === 'config' && typeof switchSettingsSubtab === 'function') {
+    setTimeout(() => switchSettingsSubtab(subtab), 50);
+  }
+}
+window.jumpToJourneyStep = jumpToJourneyStep;
+
+function renderAppJourneyStepper(readiness) {
+  const banner = document.getElementById('global-setup-banner');
+  if (!banner || !readiness) return;
+  if (readiness.isComplete) {
+    banner.classList.add('hidden');
+    return;
+  }
+  banner.classList.remove('hidden');
+  const pill = document.getElementById('journey-progress-pill');
+  if (pill) pill.textContent = `Setup ${readiness.completedCount || 0}/${readiness.totalSteps || 3}`;
+  const summaryText = document.getElementById('global-setup-missing-text');
+  if (summaryText && readiness.nextStep) {
+    summaryText.textContent = `Next step: ${readiness.nextStep.title} — ${readiness.nextStep.hint}`;
+  }
+  for (const step of (readiness.steps || [])) {
+    const el = document.getElementById(`journey-step-${step.id}`);
+    if (!el) continue;
+    const badge = el.querySelector('.journey-step-badge');
+    if (step.done) {
+      el.classList.remove('border-[#D9A441]/60');
+      el.classList.add('border-emerald-500/30');
+      if (badge) {
+        badge.textContent = '✓ Done';
+        badge.className = 'journey-step-badge text-[10px] font-mono text-emerald-400 font-semibold shrink-0';
+      }
+    } else {
+      const isNext = readiness.nextStep && readiness.nextStep.id === step.id;
+      el.classList.toggle('border-[#D9A441]/60', Boolean(isNext));
+      el.classList.remove('border-emerald-500/30');
+      if (badge) {
+        badge.textContent = isNext ? 'Next →' : 'Pending';
+        badge.className = isNext
+          ? 'journey-step-badge text-[10px] font-mono text-[#D9A441] font-semibold shrink-0'
+          : 'journey-step-badge text-[10px] font-mono text-[#9AA0A6] shrink-0';
+      }
+    }
+  }
+}
+window.renderAppJourneyStepper = renderAppJourneyStepper;
+
+function reconcilePendingCountWithFeedDom(pendingCount) {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (!window._bootstrapComplete || !(Number(pendingCount) > 0)) return;
+  if (typeof activeTab !== 'undefined' && activeTab !== 'feed') return;
+
+  const container = document.getElementById('pending-jobs-list');
+  if (!container) return;
+  const hasCards = container.querySelectorAll('[data-job-id]').length > 0;
+  const hasFilterZero = Boolean(container.querySelector('[data-opp-empty-state="filter-zero"]'));
+  if (hasCards || hasFilterZero) return;
+
+  const now = Date.now();
+  if (window._lastPendingFeedReconcileAt && (now - window._lastPendingFeedReconcileAt) < 5000) return;
+  window._lastPendingFeedReconcileAt = now;
+
+  if (typeof window.loadPendingJobs === 'function') {
+    window.loadPendingJobs(true);
+  } else {
+    container.innerHTML = `
+      <div class="glass-card rounded-2xl p-6 text-center max-w-xl mx-auto space-y-3 my-4 border border-[#2B3036]">
+        <h3 class="text-sm font-bold text-[#E8E6E1]">Opportunities module requires a page refresh</h3>
+        <p class="text-xs text-[#9AA0A6]">${Number(pendingCount)} pending opportunities are ready in your queue.</p>
+        <button type="button" onclick="window.location.reload()" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#D9A441] text-[#14161A] cursor-pointer">Reload Page</button>
+      </div>
+    `;
   }
 }
 
@@ -97,3 +192,4 @@ async function loadStatus() {
 
 window.applyStatusData = applyStatusData;
 window.hydrateFromCachedStatus = hydrateFromCachedStatus;
+window.reconcilePendingCountWithFeedDom = reconcilePendingCountWithFeedDom;

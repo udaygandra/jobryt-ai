@@ -46,15 +46,6 @@ const GEMINI_WATERFALL = [
     description: 'Gemini 3 Flash channel — isolated flagship quota pool (5 RPM, 20 RPD free)'
   },
   {
-    modelId: 'gemini-2.5-flash',
-    rpm: 5,
-    rpd: 20,
-    tpm: 250000,
-    contextWindow: 1048576,
-    role: 'flagship',
-    description: 'Proven 2.5 Flash workhorse — flagship tailoring fallback (5 RPM, 20 RPD free)'
-  },
-  {
     modelId: 'gemini-3.5-flash-lite',
     rpm: 15,
     rpd: 500,

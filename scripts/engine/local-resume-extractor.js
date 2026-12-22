@@ -113,6 +113,34 @@ const DATE_RANGE_REGEX = new RegExp(
 const ROLE_TITLE_REGEX = /\b(?:Analyst|Engineer|Developer|Architect|Scientist|Specialist|Manager|Consultant|Administrator|Designer|Director|Lead|Officer|Intern|Associate|Coordinator|Programmer|Technician|VP|Vice President|Head|Representative|Expert|Researcher|Leader|Strategist|Auditor|Accountant|Controller|Bookkeeper|Nurse|RN|LPN|NP|Physician|Doctor|Pharmacist|Therapist|Attorney|Lawyer|Paralegal|Counsel|Teacher|Professor|Instructor|Educator|Recruiter|Buyer|Planner|Supervisor|Superintendent|Underwriter|Actuary|Chemist|Biologist|Economist|Copywriter|Editor|Producer|Marketer|Scrum Master|Product Owner|DevOps|SRE|Member|Fellow)\b/i;
 const COMPANY_INDICATOR_REGEX = /\b(?:Inc|LLC|Corp|Corporation|Ltd|Limited|GmbH|AG|PLC|Pvt|Pty|B\.V\.|S\.A\.|SAS|SARL|AB|ApS|Technologies|Labs|Systems|Solutions|Services|Bank|Consulting|Group|Company|Co\.|Networks|Global|Partners|Enterprise|Studio|Software|Hospital|Clinic|NHS|Trust|Holdings|Capital|Financial|Healthcare|Dynamics|Energy)\b/i;
 
+function splitTopLevelRoleParts(str, includeComma = false) {
+  const s = String(str || '');
+  const parts = [];
+  let buf = '';
+  let depth = 0;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '(' || ch === '[') { depth++; buf += ch; continue; }
+    if (ch === ')' || ch === ']') { depth = Math.max(0, depth - 1); buf += ch; continue; }
+    if (depth === 0) {
+      if (ch === '|' || ch === '—' || (includeComma && ch === ',')) {
+        if (buf.trim()) parts.push(buf.trim());
+        buf = '';
+        continue;
+      }
+      // Split on en-dash or ASCII hyphen ONLY when surrounded by spaces (preserves compound words like Full-Stack, E-Drive, Fill-Finish)
+      if ((ch === '-' || ch === '–') && i > 0 && i < s.length - 1 && /\s/.test(s[i - 1]) && /\s/.test(s[i + 1])) {
+        if (buf.trim()) parts.push(buf.trim());
+        buf = '';
+        continue;
+      }
+    }
+    buf += ch;
+  }
+  if (buf.trim()) parts.push(buf.trim());
+  return parts;
+}
+
 const BULLET_REGEX = /^[\s•*·\-–—▪▫\u2022\u25cf\u25cb\u25aa\u25ab]/;
 
 /**
@@ -517,22 +545,64 @@ function extractOpenXmlDocxParts(buf) {
 
               const CREDENTIAL_SUFFIX_RE = /,\s*(?:RN|BSN|MSN|NP|MD|DO|DDS|PharmD|CPA|CFA|CMA|CIA|MBA|MSc|BSc|PhD|EdD|JD|LLM|PMP|PMI|CSM|CSPO|PE|EIT|FE|CISSP|CISM|CISA|CEH|SHRM|PHR|SPHR|CCNA|CCNP)\b/i;
 
-              // Structural Section Patterns (defined before Name heuristic so section headings are never captured as names)
+              // Universal Head-Noun Stem Section Classifier (handles all global, multi-industry section headings)
               const SECTION_PATTERNS = [
-                { key: 'summary', regex: /^(?:professional\s+summary|executive\s+summary|executive\s+profile|career\s+summary|personal\s+statement|summary|profile|professional\s+profile|about\s+me|about|career\s+objective|objective|overview|career\s+highlights|highlights)(?:\s*(?:&|and)\s*[\w\s]+)?:?$/i },
-                { key: 'skills', regex: /^(?:core\s+competencies(?:\s*(?:&|and)\s*(?:skills|technical\s+skills|technologies|tools))?|skills\s*(?:&|and)\s*(?:competencies|tools|technologies|abilities)|technical\s+skills|technical\s+expertise|clinical\s+skills|core\s+skills|technologies|tech\s+stack|skills\s*&?\s*tools|technical\s+proficiencies|proficiencies|key\s+skills|areas\s+of\s+expertise|expertise|skills|tools\s*(?:&|and)\s*technologies|key\s+competencies|competencies):?$/i },
-                { key: 'experience', regex: /^(?:professional\s+experience|work\s+experience|relevant\s+experience|clinical\s+experience|research\s+experience|teaching\s+experience|consulting\s+experience|career\s+experience|work\s*(?:&|and)\s*leadership\s+experience|experience|employment\s+history|employment|career\s+history|work\s+history|positions\s+held|professional\s+background|internships):?$/i },
-                { key: 'certifications', regex: /^(?:certifications|certificates|licenses\s*(?:&|and)\s*certifications|certifications\s*(?:&|and)\s*licenses|professional\s+certifications|professional\s+licenses|clinical\s+licenses|board\s+certifications|credentials|training\s*(?:&|and)\s*courses):?$/i },
-                { key: 'education', regex: /^(?:education(?:\s*(?:&|and)\s*certifications)?|academic\s+background|academic\s+history|academic\s+qualifications|qualifications|academic\s+credentials|education\s*(?:&|and)\s*training|degrees):?$/i },
-                { key: 'projects', regex: /^(?:key\s+projects|technical\s+projects|projects|personal\s+projects|selected\s+projects|portfolio|academic\s+projects):?$/i },
-                { key: 'languages', regex: /^(?:languages|spoken\s+languages|language\s+proficiencies|language\s+skills):?$/i },
-                { key: 'status', regex: /^(?:status\s*\/\s*work\s+authorization|work\s+authorization|visa\s+status|residency\s+status|right\s+to\s+work|citizenship|security\s+clearance):?$/i },
-                { key: 'other', regex: /^(?:awards(?:\s*(?:&|and)\s*honors)?|honors|publications|presentations|volunteer(?:\s+experience)?|community\s+involvement|professional\s+affiliations|affiliations|memberships|patents|references|interests|hobbies|additional\s+information|personal\s+details):?$/i }
+                { key: 'summary', regex: /^(?:(?:professional|executive|career|personal)\s+)?(?:summary|profile|statement|objective|overview|about(?:\s+me)?|highlights)(?:\s*(?:&|and)\s*[\w\s]+)?$/i },
+                { key: 'status', regex: /^(?:status\s*\/\s*work\s+authorization|work\s+authorization|visa\s+status|residency\s+status|right\s+to\s+work|citizenship|security\s+clearance)$/i },
+                { key: 'education', regex: /\b(?:education|academic\s+(?:background|history|qualifications|credentials)|degrees?|schooling|vocational\s+training)\b/i },
+                { key: 'certifications', regex: /\b(?:certif(?:ication|icate)s?|licen[sc](?:e|es|ure)|registrations?|qualifications?|credentials?|tickets?|clearances?|accreditations?)\b/i },
+                { key: 'skills', regex: /(?:\b(?:skills?|competenc(?:y|ies)|tech(?:nical)?\s*stack|stack|proficienc(?:y|ies)|capabilities|expertise|tools)\b|\bsystems\s*(?:&|and|,)|\b(?:it|core|technical|clinical|regulatory)\s+systems\b)/i },
+                { key: 'experience', regex: /\b(?:experience|employment(?:\s+history)?|career\s+history|work\s+history|positions\s+held|professional\s+background|internships)\b/i },
+                { key: 'projects', regex: /\b(?:projects?|portfolio|home\s+lab)\b/i },
+                { key: 'languages', regex: /^(?:spoken\s+)?languages?(?:\s+(?:proficiencies|skills))?$/i },
+                { key: 'other', regex: /\b(?:awards?|honors?|recognition|publications?|presentations?|volunteer|community|affiliations?|memberships?|patents?|references?|referees?|interests?|hobbies|additional\s+information|personal\s+details|industry\s+involvement|executive\s+training)\b/i }
               ];
 
-              function isSectionHeading(line) {
+              function classifySectionHeading(line) {
+                if (!line || /\t/.test(line)) return null; // Tab-delimited lines are role/company/date rows, never section headings
                 const cleanSecHeader = (line || '').replace(/^[#•*·\-–—\s]+/, '').replace(/[:\s]+$/, '').trim();
-                return SECTION_PATTERNS.some(sec => sec.regex.test(cleanSecHeader));
+                if (!cleanSecHeader || cleanSecHeader.length < 3 || cleanSecHeader.length > 65) return null;
+                if (cleanSecHeader.split(/\s+/).length > 8) return null;
+                if (/[.!?]$/.test(cleanSecHeader) || DATE_RANGE_REGEX.test(cleanSecHeader) || /[|()]/.test(cleanSecHeader)) return null;
+                if (cleanSecHeader.includes('@') || /linkedin\.com|github\.com|https?:\/\//i.test(cleanSecHeader)) return null;
+                // Require heading-like casing: ALL CAPS or Title Case (no mostly-lowercase prose lines)
+                const words = cleanSecHeader.split(/\s+/).filter(w => !/^(?:&|and|of|in|for|the|to|\/|-|–)$/i.test(w));
+                const capWords = words.filter(w => /^[A-Z\u00C0-\u024F]/.test(w)).length;
+                if (words.length > 0 && capWords / words.length < 0.75) return null;
+                // Exclude volunteer/community experience from paid work experience
+                if (/\b(?:volunteer|community)\b/i.test(cleanSecHeader)) return 'other';
+                // Prioritize 'other' for explicit awards/patents/recognition/memberships-only headings unless paired with tickets/clearances/certs
+                if (/^(?:awards?|honors?|recognition|patents?|publications?|references?|interests?|referees?|industry\s+involvement|executive\s+training)\b/i.test(cleanSecHeader) &&
+                    !/\b(?:certif|licen[sc]|ticket|clearance|skill|competenc)/i.test(cleanSecHeader)) {
+                  return 'other';
+                }
+                for (const sec of SECTION_PATTERNS) {
+                  if (sec.regex.test(cleanSecHeader)) return sec.key;
+                }
+                return null;
+              }
+
+              function isSectionHeading(line) {
+                return classifySectionHeading(line) !== null;
+              }
+
+              // Algorithmic Post-Nominal Credential Stripper (strips trailing comma-separated degrees/licenses/charters into profile.credentials)
+              function stripPostNominalCredentials(rawName) {
+                const clean = String(rawName || '').replace(/^(?:Name:\s*|[#\s]+)/i, '').trim();
+                const commaIdx = clean.indexOf(',');
+                if (commaIdx === -1) return { name: clean, credentials: [] };
+                const base = clean.slice(0, commaIdx).trim();
+                const tail = clean.slice(commaIdx + 1).trim();
+                if (!base || base.split(/\s+/).length < 2 || !tail) return { name: clean, credentials: [] };
+                const tokens = tail.split(/\s*,\s*/).map(t => t.trim()).filter(Boolean);
+                // Every trailing comma-segment must look like a credential/degree/honor (short, contains uppercase abbr, dots, or parens)
+                const looksLikeCredential = tokens.length > 0 && tokens.every(t =>
+                  t.length <= 18 && (/[A-Z]{2,}/.test(t) || /\./.test(t) || /\([A-Za-z]+\)/.test(t) || /^(?:BA|BS|MA|MS|RN|MD|DO|JD|PE|CA|CPA|CFA|ACA|PMP|CHA|BSc|MSc|PhD|PharmD|BTech|MEng|LLB|LLM)$/i.test(t))
+                );
+                if (looksLikeCredential) {
+                  return { name: base, credentials: tokens };
+                }
+                return { name: clean, credentials: [] };
               }
 
               // Name heuristic: Usually the first non-contact, non-section-header line at top of resume (before any section begins)
@@ -564,7 +634,9 @@ function extractOpenXmlDocxParts(buf) {
     const line = rawLines[i];
     if (isSectionHeading(line)) break;
     if (isLikelyPersonName(line)) {
-      profile.name = line.replace(/^(?:Name:\s*|[#\s]+)/i, '').trim();
+      const stripped = stripPostNominalCredentials(line);
+      profile.name = stripped.name;
+      if (stripped.credentials.length > 0) profile.credentials = stripped.credentials;
       nameLineIdx = i;
       break;
     }
@@ -576,7 +648,9 @@ function extractOpenXmlDocxParts(buf) {
       for (let offset = -1; offset >= -4; offset--) {
         const idx = anchor + offset;
         if (idx >= 0 && idx < rawLines.length && isLikelyPersonName(rawLines[idx])) {
-          profile.name = rawLines[idx].replace(/^(?:Name:\s*|[#\s]+)/i, '').trim();
+          const stripped = stripPostNominalCredentials(rawLines[idx]);
+          profile.name = stripped.name;
+          if (stripped.credentials.length > 0) profile.credentials = stripped.credentials;
           nameLineIdx = idx;
           break;
         }
@@ -585,16 +659,21 @@ function extractOpenXmlDocxParts(buf) {
     }
   }
 
-  // Location detection across top header, footer, and contact anchor neighborhoods (handles header, center, footer, sidebar)
+  // Location detection across top header (before first section heading), footer, and contact anchor neighborhoods
   const locCandidateSet = new Set();
-  for (let i = 0; i < Math.min(15, rawLines.length); i++) locCandidateSet.add(i);
-  for (let i = Math.max(0, rawLines.length - 8); i < rawLines.length; i++) locCandidateSet.add(i);
+  for (let i = 0; i < Math.min(12, rawLines.length); i++) {
+    if (i > 0 && isSectionHeading(rawLines[i])) break;
+    locCandidateSet.add(i);
+  }
   for (const anchor of contactAnchorIndices) {
-    for (let d = -4; d <= 4; d++) {
+    for (let d = -2; d <= 2; d++) {
       const idx = anchor + d;
-      if (idx >= 0 && idx < rawLines.length) locCandidateSet.add(idx);
+      if (idx >= 0 && idx < rawLines.length && !isSectionHeading(rawLines[idx]) && !DATE_RANGE_REGEX.test(rawLines[idx])) {
+        locCandidateSet.add(idx);
+      }
     }
   }
+  for (let i = Math.max(0, rawLines.length - 4); i < rawLines.length; i++) locCandidateSet.add(i);
 
   // Universal Location detection using structural City, Region/Country patterns + dynamic GeoHierarchy
   let geoTokensRe = null;
@@ -609,6 +688,22 @@ function extractOpenXmlDocxParts(buf) {
     }
   } catch (_) { }
 
+  const URL_OR_SOCIAL_RE = /(?:https?:\/\/|www\.|linkedin\.com|github\.com|gitlab\.com|\/in\/|mailto:|\b[a-z0-9-]+\.(?:com|org|net|io|dev|co)\/)/i;
+  const PHONE_LIKE_RE = /^(?:\+\d|\(\d{2,4}\)\s*\d|\d{3}[-.\s]\d{3}[-.\s]\d{4})/;
+  const NON_LOC_PHRASE_RE = /\b(?:Permanent Resident|Citizen|Work Permit|Visa|NEXUS|Travel|Driving Licen[sc]e|Executive|SaaS|Engineer|Manager|Analyst|Developer|Consultant|Specialist|Architect|Director|Account)\b/i;
+  const stripPostalCode = (s) => String(s || '')
+    .replace(/\b[A-Z]\d[A-Z]\s*\d[A-Z]\d\b/gi, '')           // Canadian postal code (B3J 1S9, T2P 3C5)
+    .replace(/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/gi, '')  // UK postcode (M2 5DB)
+    .replace(/\b\d{4}\s*[A-Z]{2}\b/g, '')                    // Dutch postcode (3011 AA)
+    .replace(/\b\d{2,6}(?:-\d{2,4})?\b/g, '')                // US ZIP, EU/PL/BR/JP/SG/IN/MX/PT postal codes
+    .replace(/\(\s*Remote[^)]*\)/gi, '')
+    .replace(/\(\s*WET[^)]*\)/gi, '')
+    .replace(/\s+,/g, ',')
+    .replace(/,\s*,+/g, ', ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s,-]+|[\s,-]+$/g, '')
+    .trim();
+
   for (const i of locCandidateSet) {
     if (i === nameLineIdx) continue;
     const line = rawLines[i];
@@ -616,14 +711,17 @@ function extractOpenXmlDocxParts(buf) {
     const parts = line.split(/[|•·;]+/).map(p => p.trim()).filter(Boolean);
     for (const p of parts) {
       if (CREDENTIAL_SUFFIX_RE.test(p) || ROLE_TITLE_REGEX.test(p)) continue;
-      if (p.includes('@') || p.includes('http') || /\d{3}/.test(p) || /Permanent Resident|Citizen|Work Permit|Visa/i.test(p) || p.length >= 60) continue;
-      const isCityRegionCountry = /^[A-Z][a-zA-Z\s.'-]+,\s*[A-Z]{2,}(?:\s*,\s*[A-Za-z\s]+)?$/.test(p) ||
-        /^[A-Z][a-zA-Z\s.'-]+,\s*[A-Z][a-zA-Z\s.'-]+$/.test(p) ||
+      if (p.includes('@') || URL_OR_SOCIAL_RE.test(p) || PHONE_LIKE_RE.test(p)) continue;
+      if ((p.match(/\d/g) || []).length >= 9 || ((p.match(/\d/g) || []).length >= 7 && !/[a-zA-Z]{4,}/.test(p))) continue; // Reject phone numbers while allowing postal codes alongside city names
+      if (NON_LOC_PHRASE_RE.test(p) || p.length >= 70) continue;
+      const pNoPostal = stripPostalCode(p);
+      if (!pNoPostal || pNoPostal.length < 3) continue;
+      const isCityRegionCountry = /^[A-Z\u00C0-\u024F][a-zA-Z0-9\u00C0-\u024F\s.'-]+(?:,\s*[A-Za-z\u00C0-\u024F][a-zA-Z\u00C0-\u024F\s.'-]{1,}){1,3}$/.test(pNoPostal) ||
         /\bRemote\b/i.test(p);
-      const isKnownGlobalGeo = detectScopeFn && p.split(/\s+/).length <= 3 && detectScopeFn(p) !== 'GLOBAL';
-      if (isCityRegionCountry || isKnownGlobalGeo || (geoTokensRe && geoTokensRe.test(p))) {
-        profile.contact.location = p;
-        profile.locations = [p];
+      const isKnownGlobalGeo = detectScopeFn && pNoPostal.split(/\s+/).length <= 4 && detectScopeFn(pNoPostal) !== 'GLOBAL';
+      if (isCityRegionCountry || isKnownGlobalGeo || (geoTokensRe && geoTokensRe.test(pNoPostal))) {
+        profile.contact.location = pNoPostal;
+        profile.locations = [pNoPostal];
         break;
       }
     }
@@ -672,13 +770,7 @@ function extractOpenXmlDocxParts(buf) {
                         const otherSectionsMap = new Map();
                         for (const line of rawLines) {
                           const cleanSecHeader = line.replace(/^[#•*·\-–—\s]+/, '').replace(/[:\s]+$/, '').trim();
-                          let matchedKey = null;
-                          for (const sec of SECTION_PATTERNS) {
-                            if (sec.regex.test(cleanSecHeader)) {
-                              matchedKey = sec.key;
-                              break;
-                            }
-                          }
+                          const matchedKey = classifySectionHeading(line);
 
                           if (matchedKey) {
                             activeSection = matchedKey;
@@ -779,7 +871,7 @@ function extractOpenXmlDocxParts(buf) {
                           } else {
                             // Freeform uncategorized lines
                             categoryGroups.push({
-                              name: 'Technical Skills',
+                              name: 'Core Skills',
                               content: l
                             });
                           }
@@ -995,7 +1087,7 @@ function extractOpenXmlDocxParts(buf) {
                             }
 
                             // Parse roleLine (split Role — Project/Domain cleanly when separated by dash/pipe)
-                            const roleParts = roleLine.split(/\s*(?:—|–|-|\|)\s*/);
+                            const roleParts = splitTopLevelRoleParts(roleLine);
                             if (roleParts.length > 1 && ROLE_TITLE_REGEX.test(roleParts[0])) {
                               role = roleParts[0].trim();
                               project = roleParts.slice(1).join(' - ').trim();
@@ -1027,7 +1119,7 @@ function extractOpenXmlDocxParts(buf) {
                               company = compParts[0].trim();
                               if (compParts.length > 1) location = compParts.slice(1).join(', ').trim();
                             } else {
-                              const parts = line0.split(/\s*(?:—|–|-|\|)\s*/);
+                              const parts = splitTopLevelRoleParts(line0);
                               if (parts.length >= 2) {
                                 const p0IsRole = ROLE_TITLE_REGEX.test(parts[0]);
                                 const p1IsRole = ROLE_TITLE_REGEX.test(parts[1]);
@@ -1064,7 +1156,7 @@ function extractOpenXmlDocxParts(buf) {
 
                           // Process leftover text on the date line if company or location is still missing
                           if (dateLineRemaining) {
-                            const remParts = dateLineRemaining.split(/\s*(?:—|–|-|\|)\s*/).map(p => p.trim()).filter(Boolean);
+                            const remParts = splitTopLevelRoleParts(dateLineRemaining);
                             if (remParts.length >= 2 && !role && !company) {
                               // e.g. "Company – Project – Domain" or "Role – Company – Location" or "Company – Domain"
                               const p0IsRole = ROLE_TITLE_REGEX.test(remParts[0]);
@@ -1082,7 +1174,7 @@ function extractOpenXmlDocxParts(buf) {
                                 project = remParts.slice(1).join(' - ');
                               }
                             } else {
-                              const commaParts = dateLineRemaining.split(/\s*(?:—|–|-|,|\|)\s*/).map(p => p.trim()).filter(Boolean);
+                              const commaParts = splitTopLevelRoleParts(dateLineRemaining, true);
                               for (const p of commaParts) {
                                 if (!role && ROLE_TITLE_REGEX.test(p) && !COMPANY_INDICATOR_REGEX.test(p)) {
                                   role = p;
@@ -1458,24 +1550,36 @@ function extractOpenXmlDocxParts(buf) {
                           profile.seniority_level = 'Entry';
                         }
 
-                        // Infer country code from prioritized structured signals (location -> status -> recent experience -> recent education -> header)
+                        // Infer country code from prioritized structured signals (explicit E.164 phone/ccTLD -> location -> status -> recent experience -> education -> header)
                         if (!profile.contact.country_code) {
                           try {
-                            const { detectTargetCountryScope } = require('../core/geo-helper');
-                            const signalTiers = [
-                              [profile.contact.location, ...(Array.isArray(profile.locations) ? profile.locations : [])].filter(Boolean),
-                              profile.contact.status ? [profile.contact.status] : [],
-                              ...experiences.map(e => e.location ? [e.location] : []).filter(a => a.length),
-                              ...[...educationList].reverse().map(e => e.institution ? [e.institution] : []).filter(a => a.length),
-                              [rawLines.slice(0, 10).join(' ')]
-                            ];
-                            for (const tier of signalTiers) {
-                              if (!tier.length) continue;
-                              const detected = detectTargetCountryScope(tier);
-                              if (detected && detected !== 'GLOBAL') {
-                                profile.contact.country_code = detected;
-                                profile.country_code = detected;
-                                break;
+                            const { detectTargetCountryScope, detectCountryFromPhoneOrEmail } = require('../core/geo-helper');
+                            // Unambiguous non-US/CA E.164 country calling code (e.g. +44 UK, +49 DE, +61 AU) resolves cross-country city collisions (e.g. Manchester UK vs Manchester NH)
+                            const phoneEmailCc = typeof detectCountryFromPhoneOrEmail === 'function'
+                              ? detectCountryFromPhoneOrEmail(profile.contact.phone, profile.contact.email)
+                              : null;
+                            const locScope = profile.contact.location ? detectTargetCountryScope([profile.contact.location]) : 'GLOBAL';
+                            if (phoneEmailCc && (locScope === 'GLOBAL' || (locScope === 'US' && !/\b(?:usa|united states|u\.s\.a)\b/i.test(profile.contact.location || '')))) {
+                              profile.contact.country_code = phoneEmailCc;
+                              profile.country_code = phoneEmailCc;
+                              profile.country = phoneEmailCc;
+                            } else {
+                              const signalTiers = [
+                                [profile.contact.location, ...(Array.isArray(profile.locations) ? profile.locations : [])].filter(Boolean),
+                                profile.contact.status ? [profile.contact.status] : [],
+                                ...experiences.map(e => e.location ? [e.location] : []).filter(a => a.length),
+                                ...[...educationList].reverse().map(e => e.institution ? [e.institution] : []).filter(a => a.length),
+                                [rawLines.slice(0, 10).join(' ')]
+                              ];
+                              for (const tier of signalTiers) {
+                                if (!tier.length) continue;
+                                const detected = detectTargetCountryScope(tier);
+                                if (detected && detected !== 'GLOBAL') {
+                                  profile.contact.country_code = detected;
+                                  profile.country_code = detected;
+                                  profile.country = detected;
+                                  break;
+                                }
                               }
                             }
                           } catch (_) { }

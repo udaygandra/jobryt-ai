@@ -10,6 +10,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { readJsonFile, invalidateJsonFileCache } = require('../core/common-utils');
 
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours daily refresh
 const EXCLUDED_FAMILY_RE = /\b(?:embedding|embed|imagen|veo|aqa|tts|audio|live|native-audio|robotics|computer-use|learnlm|vision-only|bison|gecko|deep-research|lyria|genie|nano-banana|image|transcribe|translate|decision|antigravity)\b/i;
@@ -178,17 +179,13 @@ async function fetchLiveModelsFromProvider(apiKey, fetchFn = global.fetch) {
 
 function readLiveModelsCache() {
   const cachePath = getLiveModelsCachePath();
-  if (!fs.existsSync(cachePath)) return null;
-  try {
-    return JSON.parse(fs.readFileSync(cachePath, 'utf8'));
-  } catch (_) {
-    return null;
-  }
+  return readJsonFile(cachePath, null);
 }
 
 function writeLiveModelsCache(payload) {
   const cachePath = getLiveModelsCachePath();
   fs.writeFileSync(cachePath, JSON.stringify(payload, null, 2), 'utf8');
+  invalidateJsonFileCache(cachePath);
 }
 
 /**

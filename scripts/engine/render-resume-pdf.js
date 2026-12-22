@@ -1,8 +1,7 @@
 /**
  * scripts/engine/render-resume-pdf.js — ATS-Optimized PDF Document Generator
  *
- * Implements industry-standard single-column ATS resume PDF generation using `pdfkit`.
- * Reverse-engineered from career-ops generate-pdf.mjs & ai-job-search:
+ * Implements industry-standard single-column ATS resume PDF generation using `pdfkit`:
  * - Uses standard static Helvetica fonts to guarantee zero ligature glyph errors (fi/fl) in ATS text extractors.
  * - Single-column standard hierarchy with 0.6 inch (43.2 pt) margins.
  * - Generates high-fidelity, selectable UTF-8 text layer readable by pdftotext and ATS parsers.
@@ -360,26 +359,7 @@ function renderResumePdf({
   });
 }
 
-/**
- * Generates an ATS-optimized PDF resume and returns its binary Buffer.
- */
-async function generateResumePdf(profile, targetJob = {}) {
-  const tempPath = path.join(os.tmpdir(), `temp_resume_${Date.now()}_${Math.random().toString(36).substring(7)}.pdf`);
-  await renderResumePdf({
-    profile,
-    targetRole: profile.headline || profile.targetRole || targetJob.title,
-    tailoredSummary: profile.summary || profile.tailoredSummary,
-    categorizedSkills: profile.categorizedSkills || profile.skills_categorized,
-    tailoredExperience: profile.experience || profile.tailoredExperience,
-    outputPath: tempPath
-  });
-  const buffer = fs.readFileSync(tempPath);
-  try { fs.unlinkSync(tempPath); } catch (_) { }
-  return buffer;
-}
-
 module.exports = {
   renderResumePdf,
-  generateResumePdf,
   resolvePageFormat
 };

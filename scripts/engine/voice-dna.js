@@ -1,7 +1,7 @@
 /**
  * scripts/engine/voice-dna.js — Anti-AI-Slop Voice DNA & Business-Value Guardrails
  *
- * Reverse-engineered from career-ops modes/_writing.md & ai-job-search 03-writing-style.md:
+ * Voice DNA typography and anti-cliché rules:
  * - Tier 1 (Hard Rule): Banned clichés across all generated prose (CV bullets, summary, cover letters).
  * - Tier 2 (Conversational Voice): First-person task-solving framing in cover letters.
  * - Business-Value Bullet validation: Action + scope/system + tool + outcome.
@@ -63,7 +63,7 @@ function cleanVoiceDna(text, isConversational = false) {
   let cleaned = text;
 
   // 1. Unicode & ATS typography normalization:
-  // Convert em-dashes and en-dashes to clean commas (career-ops writing rule: no em-dashes)
+  // Convert em-dashes and en-dashes to clean commas (ATS typography hygiene: no em-dashes)
   cleaned = cleaned.replace(/\s*[\u2014\u2013]\s*/g, ', ');
   cleaned = cleaned.replace(/\s*-\s*-\s*/g, ', ');
   // Convert curly quotes to standard ASCII
@@ -305,39 +305,6 @@ function strengthenBullet(bullet) {
   return cleanVoiceDna(b, false);
 }
 
-/**
- * Validates whether a bullet contains substantive business value:
- * Checks for action verbs, concrete tools/scope, and numbers or outcomes.
- *
- * @param {string} bullet
- * @returns {{ isValid: boolean, issues: string[] }}
- */
-function validateBusinessBullet(bullet) {
-  const issues = [];
-  if (!bullet || typeof bullet !== 'string' || bullet.trim().length < 20) {
-    issues.push('Bullet is too brief (must be at least 20 characters)');
-    return { isValid: false, issues };
-  }
-
-  const b = bullet.trim();
-  for (const item of WEAK_OPENERS) {
-    if (item.regex.test(b)) {
-      issues.push(`Avoid passive opener: "${b.slice(0, 15)}..."`);
-    }
-  }
-
-  for (const item of BANNED_PATTERNS) {
-    if (item.regex.test(b)) {
-      issues.push(`Contains banned cliché matching ${item.regex}`);
-    }
-  }
-
-  return {
-    isValid: issues.length === 0,
-    issues
-  };
-}
-
 const INFLATING_VERBS = ['architected', 'spearheaded', 'orchestrated', 'pioneered'];
 
 const BANNED_CLICHES = [
@@ -354,10 +321,8 @@ module.exports = {
   INFLATING_VERBS,
   cleanVoiceDna,
   cleanBulletCadence,
-  balancePunctuation,
   lintProseString,
   lintTailoredOutput,
   auditTailoredOutputBlocking,
-  strengthenBullet,
-  validateBusinessBullet
+  strengthenBullet
 };

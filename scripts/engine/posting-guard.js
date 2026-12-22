@@ -1,7 +1,6 @@
 /**
  * posting-guard.js — Deterministic Security Posting Guard & Anti-Injection Sanitizer
  *
- * Reverse-engineered from ai-job-search (tools/posting_guard.py).
  * Defense-in-depth gate for job postings before evaluation, scoring, or model prompts:
  *   1. Hidden HTML Stripper (display:none, visibility:hidden, opacity:0, font-size:0, clip-path, offscreen, aria-hidden, hidden attr)
  *   2. Invisible Unicode Remover (zero-width characters, bidi overrides/isolates, soft hyphens)
@@ -180,7 +179,7 @@ function cleanText(text) {
   const allInvisiblePattern = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F­؜᠎​-‏‪-‮⁠-⁯﻿\u{E0000}-\u{E007F}]/gu;
   
   // Isolate flags so they are not stripped
-  const flags = text.match(RGI_TAG_FLAG);
+const flags = text.match(RGI_TAG_FLAG);
   if (flags && flags.length) {
     let pieces = [];
     let last = 0;
@@ -503,7 +502,7 @@ const EVERGREEN_OR_GHOST_RE = /\b(?:evergreen\s+(?:requisition|posting|role)|tal
 const PREDATORY_RED_FLAG_RE = /\b(?:unpaid\s+(?:internship|position|role|training)|100%\s+commission(?:\s+only)?|commission[- ]only\s+(?:pay|role|compensation)|pay\s+(?:for|to)\s+(?:training|onboarding|equipment)|training\s+fee\s+required|telegram\s+interview|whatsapp\s+only\s+interview)\b/i;
 
 /**
- * Career-Ops inspired Fit Gate & Posting Legitimacy Evaluator (100% deterministic, universal across all countries & roles).
+ * Deterministic Fit Gate & Posting Legitimacy Evaluator (100% deterministic, universal across all countries & roles).
  * Surfaces low-fit warnings and ghost/predatory/vague posting signals so candidates invest effort where interview odds are real.
  */
 function evaluatePostingFitAndLegitimacy(job = {}, profile = {}) {
@@ -585,7 +584,6 @@ module.exports = {
   cleanText,
   cleanHtml,
   scanSecurity,
-  formatVerdict,
   isElementHidden,
   evaluatePostingFitAndLegitimacy
 };
