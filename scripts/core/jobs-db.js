@@ -149,12 +149,27 @@ function getDb() {
   // Single-OS Linux deployments may opt into WAL + NORMAL via SQLITE_JOURNAL_MODE=WAL.
   dbInstance.exec('PRAGMA busy_timeout = 10000;');
   dbInstance.exec('PRAGMA foreign_keys = ON;');
-  dbInstance.exec('PRAGMA temp_store = MEMORY;');
+  const tempStoreMode = String(process.env.SQLITE_TEMP_STORE || 'MEMORY').toUpperCase() === 'FILE' ? 'FILE' : 'MEMORY';
+  dbInstance.exec(`PRAGMA temp_store = ${tempStoreMode};`);
+
+  // Bounded RAM page cache (e.g. SQLITE_CACHE_KB=-16000 -> 16 MB cap for 2 GB RAM cloud VMs)
+  const cacheKb = parseInt(process.env.SQLITE_CACHE_KB || '', 10);
+  if (Number.isFinite(cacheKb) && cacheKb < 0) {
+    try { dbInstance.exec(`PRAGMA cache_size = ${cacheKb};`); } catch (_) {}
+  }
+
+  // Optional memory-mapped I/O for fast reads on Linux block storage (e.g. 64 MB)
+  const mmapBytes = parseInt(process.env.SQLITE_MMAP_BYTES || '', 10);
+  if (Number.isFinite(mmapBytes) && mmapBytes > 0) {
+    try { dbInstance.exec(`PRAGMA mmap_size = ${mmapBytes};`); } catch (_) {}
+  }
+
   const preferWal = String(process.env.SQLITE_JOURNAL_MODE || '').toUpperCase() === 'WAL';
   try {
     if (preferWal) {
       dbInstance.exec('PRAGMA journal_mode = WAL;');
       dbInstance.exec('PRAGMA synchronous = NORMAL;');
+      dbInstance.exec('PRAGMA wal_autocheckpoint = 1000;');
     } else {
       dbInstance.exec('PRAGMA journal_mode = DELETE;');
       dbInstance.exec('PRAGMA synchronous = FULL;');
@@ -283,10 +298,20 @@ function getDb() {
     );
     CREATE INDEX IF NOT EXISTS idx_outreach_contacts_company ON outreach_contacts(company);
     CREATE INDEX IF NOT EXISTS idx_outreach_contacts_next_followup ON outreach_contacts(next_followup_at);
+
+    CREATE TABLE IF NOT EXISTS application_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      applied_job_id TEXT NOT NULL,
+      type TEXT NOT NULL,
+      payload_json TEXT DEFAULT '{}',
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_application_events_app_created
+      ON application_events(applied_job_id, created_at DESC);
   `);
 
   // Gate one-time schema migrations & backfills via PRAGMA user_version inside an ACID transaction
-  const CURRENT_SCHEMA_VERSION = 4;
+  const CURRENT_SCHEMA_VERSION = 5;
   let userVersion = 0;
   try {
     const vRow = dbInstance.prepare('PRAGMA user_version;').get();
@@ -299,6 +324,8 @@ function getDb() {
     const requiredAppliedCols = [
       ['status_history_json', "TEXT DEFAULT '[]'"],
       ['updated_at', "TEXT DEFAULT ''"],
+      ['stage_updated_at', "TEXT DEFAULT ''"],
+      ['deleted_at', "TEXT DEFAULT ''"],
       ['follow_up_date', "TEXT DEFAULT ''"],
       ['interview_date', "TEXT DEFAULT ''"],
       ['profile_fingerprint', "TEXT DEFAULT ''"],
@@ -310,6 +337,13 @@ function getDb() {
         try { dbInstance.exec(`ALTER TABLE applied_jobs ADD COLUMN ${col} ${def};`); } catch (_) {}
       }
     }
+    try {
+      dbInstance.exec(`
+        UPDATE applied_jobs
+        SET stage_updated_at = COALESCE(NULLIF(updated_at, ''), applied_at)
+        WHERE stage_updated_at IS NULL OR stage_updated_at = '';
+      `);
+    } catch (_) {}
     const existingContactCols = new Set(dbInstance.prepare('PRAGMA table_info(outreach_contacts)').all().map(c => c.name));
     const requiredContactCols = [
       ['company_key', "TEXT DEFAULT ''"],
@@ -1007,15 +1041,15 @@ function saveAppliedJob(job) {
   });
 }
 
-function getAppliedJobs(limit = null) {
+function getAppliedJobs(limit = null, { includeDeleted = false } = {}) {
   try {
     const db = getDb();
-    if (!_readCache.applied) {
-      const rows = db.prepare(`
-        SELECT * FROM applied_jobs
-        ORDER BY applied_at DESC
-      `).all();
-      _readCache.applied = rows.map(r => {
+    if (!_readCache.applied || includeDeleted) {
+      const sql = includeDeleted
+        ? `SELECT * FROM applied_jobs ORDER BY applied_at DESC`
+        : `SELECT * FROM applied_jobs WHERE deleted_at IS NULL OR deleted_at = '' ORDER BY applied_at DESC`;
+      const rows = db.prepare(sql).all();
+      const mapped = rows.map(r => {
         let parsed = {};
         if (r.payload_json) {
           try { parsed = JSON.parse(r.payload_json); } catch (_) {}
@@ -1028,9 +1062,15 @@ function getAppliedJobs(limit = null) {
           requirements: parsed.requirements || [],
           key_matched_skills: parsed.key_matched_skills || [],
           missing_skills: parsed.missing_skills || [],
+          stage_updated_at: r.stage_updated_at || r.updated_at || r.applied_at,
           scanned_at: r.scanned_at || parsed.scanned_at || r.applied_at
         };
       });
+      if (includeDeleted) {
+        const slice = (limit && Number(limit) > 0) ? mapped.slice(0, Number(limit)) : mapped;
+        return slice.map(item => ({ ...item }));
+      }
+      _readCache.applied = mapped;
     }
     const slice = (limit && Number(limit) > 0) ? _readCache.applied.slice(0, Number(limit)) : _readCache.applied;
     return slice.map(item => ({ ...item }));
@@ -1041,10 +1081,12 @@ function getAppliedJobs(limit = null) {
 }
 
 const VALID_APPLICATION_STATUSES = Object.freeze([
+  'Saved',
   'Tailored',
   'Applied',
   'Interviewing',
   'Offer',
+  'Ghosted',
   'Rejected',
   'Archived'
 ]);
@@ -1056,34 +1098,119 @@ function normalizeApplicationStatus(raw = '') {
   return found || null;
 }
 
+function recordApplicationEvent(appliedJobId, type, payload = {}, txDb = null) {
+  const appId = String(appliedJobId || '').trim();
+  const evType = String(type || '').trim();
+  if (!appId || !evType) return null;
+  try {
+    const db = txDb || getDb();
+    const nowIso = new Date().toISOString();
+    const payloadJson = JSON.stringify(payload && typeof payload === 'object' ? payload : {});
+    const info = db.prepare(`
+      INSERT INTO application_events (applied_job_id, type, payload_json, created_at)
+      VALUES (?, ?, ?, ?)
+    `).run(appId, evType, payloadJson, nowIso);
+    return { id: Number(info?.lastInsertRowid || 0), applied_job_id: appId, type: evType, payload, created_at: nowIso };
+  } catch (err) {
+    console.error('recordApplicationEvent error:', err.message);
+    return null;
+  }
+}
+
+function getApplicationEvents(appliedJobId, { limit = 50, offset = 0 } = {}) {
+  const appId = String(appliedJobId || '').trim();
+  if (!appId) return [];
+  try {
+    const db = getDb();
+    const safeLimit = Math.max(1, Math.min(200, Number(limit) || 50));
+    const safeOffset = Math.max(0, Number(offset) || 0);
+    const rows = db.prepare(`
+      SELECT id, applied_job_id, type, payload_json, created_at
+      FROM application_events
+      WHERE applied_job_id = ?
+      ORDER BY created_at DESC, id DESC
+      LIMIT ? OFFSET ?
+    `).all(appId, safeLimit, safeOffset);
+    return rows.map(r => {
+      let payload = {};
+      try { payload = JSON.parse(r.payload_json || '{}'); } catch (_) {}
+      return { id: r.id, applied_job_id: r.applied_job_id, type: r.type, payload, created_at: r.created_at };
+    });
+  } catch (err) {
+    console.error('getApplicationEvents error:', err.message);
+    return [];
+  }
+}
+
+function getAllApplicationEvents(limit = 500) {
+  try {
+    const db = getDb();
+    const safeLimit = Math.max(1, Math.min(2000, Number(limit) || 500));
+    const rows = db.prepare(`
+      SELECT e.id, e.applied_job_id, e.type, e.payload_json, e.created_at,
+             a.title AS job_title, a.company AS company
+      FROM application_events e
+      LEFT JOIN applied_jobs a ON a.id = e.applied_job_id
+      ORDER BY e.created_at DESC, e.id DESC
+      LIMIT ?
+    `).all(safeLimit);
+    return rows.map(r => {
+      let payload = {};
+      try { payload = JSON.parse(r.payload_json || '{}'); } catch (_) {}
+      return {
+        id: r.id,
+        applied_job_id: r.applied_job_id,
+        job_title: r.job_title || '',
+        company: r.company || '',
+        type: r.type,
+        payload,
+        created_at: r.created_at
+      };
+    });
+  } catch (err) {
+    console.error('getAllApplicationEvents error:', err.message);
+    return [];
+  }
+}
+
 function updateJobStatus(id, status, notes = null) {
   if (!id) return false;
   const canonical = normalizeApplicationStatus(status);
   if (!canonical) return false;
   try {
     const db = getDb();
-    const nowIso = new Date().toISOString();
-    const existing = db.prepare(`SELECT status, status_history_json FROM applied_jobs WHERE id = ? OR job_id = ? LIMIT 1`).get(String(id), String(id));
-    if (!existing) return false;
+    return withTransaction(db, (txDb) => {
+      const nowIso = new Date().toISOString();
+      const existing = txDb.prepare(`SELECT id, status, status_history_json FROM applied_jobs WHERE id = ? OR job_id = ? LIMIT 1`).get(String(id), String(id));
+      if (!existing) return false;
 
-    let history = [];
-    try {
-      const parsed = JSON.parse(existing.status_history_json || '[]');
-      if (Array.isArray(parsed)) history = parsed;
-    } catch (_) {}
-    history.push({ status: canonical, at: nowIso, note: notes ? String(notes).slice(0, 300) : '' });
-    if (history.length > 40) history = history.slice(-40);
-    const historyJson = JSON.stringify(history);
+      let history = [];
+      try {
+        const parsed = JSON.parse(existing.status_history_json || '[]');
+        if (Array.isArray(parsed)) history = parsed;
+      } catch (_) {}
+      history.push({ status: canonical, at: nowIso, note: notes ? String(notes).slice(0, 300) : '' });
+      if (history.length > 40) history = history.slice(-40);
+      const historyJson = JSON.stringify(history);
 
-    let res;
-    if (notes !== null && notes !== undefined) {
-      res = db.prepare(`UPDATE applied_jobs SET status = ?, notes = ?, updated_at = ?, status_history_json = ? WHERE id = ? OR job_id = ?`)
-        .run(canonical, String(notes), nowIso, historyJson, String(id), String(id));
-    } else {
-      res = db.prepare(`UPDATE applied_jobs SET status = ?, updated_at = ?, status_history_json = ? WHERE id = ? OR job_id = ?`)
-        .run(canonical, nowIso, historyJson, String(id), String(id));
-    }
-    return Boolean(res && res.changes > 0);
+      let res;
+      if (notes !== null && notes !== undefined) {
+        res = txDb.prepare(`UPDATE applied_jobs SET status = ?, notes = ?, updated_at = ?, stage_updated_at = ?, status_history_json = ? WHERE id = ?`)
+          .run(canonical, String(notes), nowIso, nowIso, historyJson, existing.id);
+      } else {
+        res = txDb.prepare(`UPDATE applied_jobs SET status = ?, updated_at = ?, stage_updated_at = ?, status_history_json = ? WHERE id = ?`)
+          .run(canonical, nowIso, nowIso, historyJson, existing.id);
+      }
+      if (res && res.changes > 0) {
+        recordApplicationEvent(existing.id, 'stage_changed', {
+          from: existing.status || '',
+          to: canonical,
+          note: notes ? String(notes).slice(0, 200) : ''
+        }, txDb);
+        return true;
+      }
+      return false;
+    });
   } catch (err) {
     console.error('updateJobStatus error:', err.message);
     return false;
@@ -1108,15 +1235,25 @@ function updateJobTracking(id, { follow_up_date, interview_date, notes } = {}) {
   if (!id) return false;
   try {
     const db = getDb();
-    const existing = db.prepare(`SELECT id, follow_up_date, interview_date, notes FROM applied_jobs WHERE id = ? OR job_id = ? LIMIT 1`).get(String(id), String(id));
-    if (!existing) return false;
-    const nowIso = new Date().toISOString();
-    const nextFollowUp = follow_up_date !== undefined ? (follow_up_date ? String(follow_up_date).slice(0, 10) : null) : existing.follow_up_date;
-    const nextInterview = interview_date !== undefined ? (interview_date ? String(interview_date).slice(0, 10) : null) : existing.interview_date;
-    const nextNotes = notes !== undefined ? String(notes || '') : existing.notes;
-    const res = db.prepare(`UPDATE applied_jobs SET follow_up_date = ?, interview_date = ?, notes = ?, updated_at = ? WHERE id = ? OR job_id = ?`)
-      .run(nextFollowUp, nextInterview, nextNotes, nowIso, String(id), String(id));
-    return Boolean(res && res.changes > 0);
+    return withTransaction(db, (txDb) => {
+      const existing = txDb.prepare(`SELECT id, follow_up_date, interview_date, notes FROM applied_jobs WHERE id = ? OR job_id = ? LIMIT 1`).get(String(id), String(id));
+      if (!existing) return false;
+      const nowIso = new Date().toISOString();
+      const nextFollowUp = follow_up_date !== undefined ? (follow_up_date ? String(follow_up_date).slice(0, 10) : null) : existing.follow_up_date;
+      const nextInterview = interview_date !== undefined ? (interview_date ? String(interview_date).slice(0, 10) : null) : existing.interview_date;
+      const nextNotes = notes !== undefined ? String(notes || '') : existing.notes;
+      const res = txDb.prepare(`UPDATE applied_jobs SET follow_up_date = ?, interview_date = ?, notes = ?, updated_at = ? WHERE id = ?`)
+        .run(nextFollowUp, nextInterview, nextNotes, nowIso, existing.id);
+      if (res && res.changes > 0) {
+        recordApplicationEvent(existing.id, 'tracking_updated', {
+          follow_up_date: nextFollowUp || '',
+          interview_date: nextInterview || '',
+          notes_changed: notes !== undefined && String(notes || '') !== String(existing.notes || '')
+        }, txDb);
+        return true;
+      }
+      return false;
+    });
   } catch (err) {
     console.error('updateJobTracking error:', err.message);
     return false;
@@ -1267,14 +1404,59 @@ function resetScanStateForProfileSwitch() {
   });
 }
 
+function softDeleteAppliedJob(id) {
+  if (!id) return false;
+  try {
+    const db = getDb();
+    return withTransaction(db, (txDb) => {
+      const existing = txDb.prepare(`SELECT id FROM applied_jobs WHERE id = ? OR job_id = ? LIMIT 1`).get(String(id), String(id));
+      if (!existing) return false;
+      const nowIso = new Date().toISOString();
+      const res = txDb.prepare(`UPDATE applied_jobs SET deleted_at = ?, updated_at = ? WHERE id = ?`).run(nowIso, nowIso, existing.id);
+      if (res && res.changes > 0) {
+        recordApplicationEvent(existing.id, 'soft_deleted', {}, txDb);
+        return true;
+      }
+      return false;
+    });
+  } catch (err) {
+    console.error('softDeleteAppliedJob error:', err.message);
+    return false;
+  }
+}
+
+function restoreAppliedJob(id) {
+  if (!id) return false;
+  try {
+    const db = getDb();
+    return withTransaction(db, (txDb) => {
+      const existing = txDb.prepare(`SELECT id FROM applied_jobs WHERE id = ? OR job_id = ? LIMIT 1`).get(String(id), String(id));
+      if (!existing) return false;
+      const nowIso = new Date().toISOString();
+      const res = txDb.prepare(`UPDATE applied_jobs SET deleted_at = '', updated_at = ? WHERE id = ?`).run(nowIso, existing.id);
+      if (res && res.changes > 0) {
+        recordApplicationEvent(existing.id, 'restored', {}, txDb);
+        return true;
+      }
+      return false;
+    });
+  } catch (err) {
+    console.error('restoreAppliedJob error:', err.message);
+    return false;
+  }
+}
+
 function deleteAppliedJob(id) {
   if (!id) return false;
   try {
     const db = getDb();
     return withTransaction(db, (txDb) => {
+      const existing = txDb.prepare(`SELECT id FROM applied_jobs WHERE id = ? OR job_id = ? LIMIT 1`).get(String(id), String(id));
+      const targetId = existing ? existing.id : String(id);
       // Referential integrity: clear applied_job_id on linked contacts without deleting the contact itself
-      txDb.prepare(`UPDATE outreach_contacts SET applied_job_id = '' WHERE applied_job_id = ?`).run(String(id));
-      txDb.prepare(`DELETE FROM applied_jobs WHERE id = ? OR job_id = ?`).run(String(id), String(id));
+      txDb.prepare(`UPDATE outreach_contacts SET applied_job_id = '' WHERE applied_job_id = ?`).run(targetId);
+      txDb.prepare(`DELETE FROM application_events WHERE applied_job_id = ?`).run(targetId);
+      txDb.prepare(`DELETE FROM applied_jobs WHERE id = ? OR job_id = ?`).run(targetId, String(id));
       return true;
     });
   } catch (err) {
@@ -2252,6 +2434,9 @@ module.exports = {
   purgeSyntheticTestArtifacts,
   VALID_APPLICATION_STATUSES,
   normalizeApplicationStatus,
+  recordApplicationEvent,
+  getApplicationEvents,
+  getAllApplicationEvents,
   saveAppliedJob,
   createManualAppliedJob,
   backfillAppliedJobsProfile,
@@ -2261,6 +2446,8 @@ module.exports = {
   updateJobStatus,
   updateJobNotes,
   updateJobTracking,
+  softDeleteAppliedJob,
+  restoreAppliedJob,
   deleteAppliedJob,
   markJobSeen,
   markJobsSeen,

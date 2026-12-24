@@ -1097,10 +1097,13 @@ async function handleResumeFileSelected(event) {
       }
 
       if (typeof executeProfileAutoSave === 'function') {
-        executeProfileAutoSave();
+        await executeProfileAutoSave();
       }
       if (typeof window.executeSettingsAutoSave === 'function') {
-        window.executeSettingsAutoSave();
+        await window.executeSettingsAutoSave();
+      }
+      if (typeof window.refreshReadinessNow === 'function') {
+        await window.refreshReadinessNow();
       }
 
       // Notify wizard or listeners about successful parse completion
@@ -1145,12 +1148,13 @@ async function handleResumeFileSelected(event) {
           }
         }
 
-        // Auto-persist country_scope to settings if currently unset or AUTO
+        // Auto-persist country_scope to settings if unset/AUTO or if switching to a different person's resume
+        const isDifferentPerson = Boolean(pt && pt.type === 'different_person');
         try {
           const sRes = await fetch('/api/settings');
           if (sRes.ok) {
             const sData = await sRes.json();
-            if (!sData.country_scope || sData.country_scope === 'AUTO') {
+            if (isDifferentPerson || !sData.country_scope || sData.country_scope === 'AUTO') {
               sData.country_scope = detectedCountry;
               await fetch('/api/settings', {
                 method: 'POST',
@@ -1197,7 +1201,7 @@ function updateProfileSaveIndicator(status) {
     el.className = 'text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 inline-flex text-[#D9A441] bg-[#D9A441]/10 border border-[#D9A441]/20';
     el.innerHTML = '<span class="inline-block w-1.5 h-1.5 rounded-full bg-[#D9A441] animate-pulse"></span> Unsaved changes...';
   } else if (status === 'saving') {
-    el.className = 'text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 inline-flex text-[#60A5FA] bg-[#60A5FA]/10 border border-[#60A5FA]/20';
+    el.className = 'text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 inline-flex text-[#D9A441] bg-[#D9A441]/10 border border-[#D9A441]/25';
     el.innerHTML = '<span class="inline-block animate-spin">⟳</span> Saving...';
   } else if (status === 'saved') {
     el.className = 'text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 inline-flex text-[#34D399] bg-[#34D399]/10 border border-[#34D399]/20 transition-opacity duration-1000';
@@ -1231,6 +1235,9 @@ async function executeProfileAutoSave() {
     const data = await res.json();
     if (data.success) {
       updateProfileSaveIndicator('saved');
+      if (typeof window.refreshReadinessNow === 'function') {
+        window.refreshReadinessNow();
+      }
     } else {
       updateProfileSaveIndicator('dirty');
     }

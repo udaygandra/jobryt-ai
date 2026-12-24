@@ -1,8 +1,6 @@
-# Stage 1: Build native/production dependencies only (compilers never enter runtime image)
+# Stage 1: Install pure-JS production dependencies (fast on both x86_64 and ARM64 1-OCPU VMs)
 FROM node:22-alpine AS builder
 WORKDIR /app
-
-RUN apk add --no-cache python3 make g++
 
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force

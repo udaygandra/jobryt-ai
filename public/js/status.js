@@ -179,17 +179,21 @@ function hydrateFromCachedStatus() {
 
 async function loadStatus() {
   try {
-    const res = await fetch('/api/status');
+    const res = await fetch('/api/status', { cache: 'no-store' });
     const data = await res.json();
     applyStatusData(data);
     try {
       localStorage.setItem('jobryt_cached_status', JSON.stringify(data));
     } catch (_) {}
+    return data;
   } catch (e) {
     console.error('loadStatus error:', e);
+    return null;
   }
 }
 
+window.loadStatus = loadStatus;
+window.refreshReadinessNow = loadStatus;
 window.applyStatusData = applyStatusData;
 window.hydrateFromCachedStatus = hydrateFromCachedStatus;
 window.reconcilePendingCountWithFeedDom = reconcilePendingCountWithFeedDom;

@@ -2204,7 +2204,9 @@ async function fetchCanadaJobBank() {
                                   }
                                   if (watchlist.length > 0) {
                                     const { fetchTargetCompanyWatchlist } = require('./ats-watchlist-fetcher');
-                                    tasks.push({
+                                    const watchlistFreshnessHours = freshnessHours === 0 ? 0 : Math.max(Number(freshnessHours) || 72, 336);
+                                    // Prioritize user-followed Direct Employer ATS Watchlist FIRST so aggregator maxJobsCap never starves it
+                                    tasks.unshift({
                                       board: 'Direct Employer ATS Watchlist',
                                       run: async () => {
                                         try {
@@ -2213,7 +2215,7 @@ async function fetchCanadaJobBank() {
                                             locations: sweepLocs,
                                             countryScope: scopeKey,
                                             workType: candidateWorkType || 'Open to All',
-                                            freshnessHours: freshnessHours || 72,
+                                            freshnessHours: watchlistFreshnessHours,
                                             timeoutMs: 8000,
                                             concurrency: 5
                                           });

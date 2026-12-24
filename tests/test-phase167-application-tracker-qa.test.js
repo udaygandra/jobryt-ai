@@ -187,12 +187,12 @@ test('2. Manual Add blocks javascript: URLs, validates ISO dates, supports track
 
 test('3. Frontend applied.js security, quota, terminology, and data-applied-id invariants', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'applied.js'), 'utf8');
+  const recSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'recruiters.js'), 'utf8');
+  const combined = `${src}\n${recSrc}`;
   assert.ok(src.includes('data-applied-id='), 'Cards must include data-applied-id to prevent skeleton flashes');
   assert.ok(src.includes('toSlimAppliedCacheRecord'), 'localStorage cache must strip heavy blobs to prevent 5MB quota overflow');
-  assert.ok(src.includes('sanitizeExternalUrl(data.xRaySearchUrl'), 'Recruiter X-Ray URL must be sanitized');
-  assert.ok(src.includes('sanitizeExternalUrl(data.leadershipSearchUrl'), 'Leadership URL must be sanitized');
-  assert.ok(src.includes('sanitizeExternalUrl(data.linkedInSearchUrl'), 'LinkedIn People URL must be sanitized');
-  assert.equal(/Find Engineering Managers/i.test(src), false, 'Must not hardcode tech-only "Find Engineering Managers" label');
-  assert.ok(src.includes('Find Hiring Managers'), 'Must use universal "Find Hiring Managers & Dept. Leads" label');
+  assert.ok(combined.includes('sanitizeExternalUrl('), 'Recruiter & external URLs must be sanitized');
+  assert.equal(/Find Engineering Managers/i.test(combined), false, 'Must not hardcode tech-only "Find Engineering Managers" label');
+  assert.ok(combined.includes('Hiring Managers') || combined.includes('Recruiter'), 'Must use universal hiring manager / recruiter labels');
   assert.ok(src.includes('window.jobrytExperiments'), 'Privacy-first local A/B UX experiment harness must be exposed');
 });

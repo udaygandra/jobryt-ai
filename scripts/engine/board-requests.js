@@ -128,6 +128,16 @@ function buildNormalizedBoardRequest(boardId, prefs = {}) {
     }
   }
 
+  // 3b. Native Newest-First Sort Directives (First-Applicant Ultra-Fresh Mode)
+  const wantNewestSort = !Number.isFinite(freshHours) || freshHours <= 0 || freshHours <= 72;
+  if (wantNewestSort && proto.sort_newest_params && typeof proto.sort_newest_params === 'object') {
+    for (const [k, v] of Object.entries(proto.sort_newest_params)) {
+      if (v !== undefined && v !== null && v !== '') {
+        queryParams[k] = v;
+      }
+    }
+  }
+
   // 4. Dynamic Fallback Location (derived from candidate location or country name, NEVER hardcoded cities!)
   let fallbackLocation = String(prefs.loc || prefs.cityQuery || '').trim();
   if (!fallbackLocation || fallbackLocation.toLowerCase() === 'remote') {
@@ -214,6 +224,9 @@ function freshnessToLinkedIn(hours) {
   const h = Number(hours);
   if (!Number.isFinite(h) || h <= 0) return '';
   if (h <= 1) return 'r3600';
+  if (h <= 2) return 'r7200';
+  if (h <= 6) return 'r21600';
+  if (h <= 12) return 'r43200';
   if (h <= 24) return 'r86400';
   if (h <= 72) return 'r259200';
   if (h <= 168) return 'r604800';
@@ -320,12 +333,21 @@ function buildLinkedIn(ctx, { pages = 3, pageSize = 10 } = {}) {
   const country = LINKEDIN_COUNTRY_NAMES[ctx.scope] || 'Canada';
   const hasCity = city && city.toLowerCase() !== 'remote';
 
+  const normalizedLinkedIn = buildNormalizedBoardRequest('linkedin', {
+    countryScope: ctx.scope,
+    workType: ctx.workType,
+    radiusKm: radius,
+    freshnessHours: ctx.freshnessHours,
+    loc: city || country
+  });
+  const sortParams = normalizedLinkedIn.queryParams.sortBy ? { sortBy: normalizedLinkedIn.queryParams.sortBy } : {};
+
   const variants = [];
   const local = (wt, mode) => ({
     mode,
-    params: { keywords: ctx.role, location: city, f_WT: wt, f_TPR: tpr, distance: radius > 0 ? snapLinkedInDistance(radius) : undefined },
+    params: { keywords: ctx.role, location: city, f_WT: wt, f_TPR: tpr, ...sortParams, distance: radius > 0 ? snapLinkedInDistance(radius) : undefined },
   });
-  const remote = () => ({ mode: 'remote', params: { keywords: ctx.role, location: country, f_WT: '2', f_TPR: tpr } });
+  const remote = () => ({ mode: 'remote', params: { keywords: ctx.role, location: country, f_WT: '2', f_TPR: tpr, ...sortParams } });
 
   if (modes.any) {
     if (hasCity) variants.push(local(undefined, 'any-local'));
@@ -385,7 +407,13 @@ function buildUSAJobs(ctx) {
   const radius = clampRadiusKm(ctx.radiusKm);
   const days = freshnessDays(ctx.freshnessHours);
   const nationwide = /remote|anywhere|united states|usa|all states/i.test(ctx.loc || '');
-  const params = { Keyword: coreTitle(ctx.role), ResultsPerPage: 25, DatePosted: days || undefined };
+  const params = {
+    Keyword: coreTitle(ctx.role),
+    ResultsPerPage: 25,
+    SortField: 'DatePosted',
+    SortDirection: 'Descending',
+    DatePosted: days || undefined
+  };
   if (remoteOnly) {
     params.RemoteIndicator = 'True';
   } else if (!nationwide && ctx.loc) {

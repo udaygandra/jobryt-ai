@@ -92,7 +92,7 @@ function createSimulatedDomHarness() {
       },
       querySelectorAll(sel) {
         if (sel === '[data-job-id]') {
-          const matches = [...this.innerHTML.matchAll(/class="app-card[^"]*"[^>]*\bdata-job-id="([^"]*)"/g)];
+          const matches = [...this.innerHTML.matchAll(/class="(?:app-card|jr-row)[^"]*"[^>]*\bdata-job-id="([^"]*)"/g)];
           return matches.map(m => ({
             getAttribute(k) { return k === 'data-job-id' ? m[1] : null; }
           }));
@@ -274,8 +274,8 @@ function verifyFrontend({ quiet = false } = {}) {
   assert(listEl.innerHTML.includes('ICU Registered Nurse'), 'Healthcare card with quote/backslash ID must render');
   assert(listEl.innerHTML.includes('Structural Civil Engineer'), 'Engineering card with malformed breakdown must render');
   assert(listEl.innerHTML.includes('Supply Chain Operations Lead'), 'Operations card with Unicode ID must render');
-  assert(listEl.innerHTML.includes('Full JD'), 'Full JD confidence badge must render');
-  assert(listEl.innerHTML.includes('Preview only — provisional'), 'Provisional preview badge must render');
+  assert(listEl.innerHTML.includes('data-source-badge="1"'), 'Job board provenance badge must render on compact rows');
+  assert(listEl.innerHTML.includes('jr-row'), 'Split-view compact job row class must render');
   assert(!listEl.innerHTML.includes("onclick=\"deleteOpportunity('"), 'Inline single-quoted ID interpolation must not exist on delete button');
 
   const renderedCount = listEl.querySelectorAll('[data-job-id]').length;

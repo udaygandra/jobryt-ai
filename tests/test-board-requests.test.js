@@ -62,7 +62,8 @@ describe('board-requests pure unit tests', () => {
       freshnessHours: 72
     };
     const reqs = buildAdzuna(ctx, { appId: 'id1', appKey: 'key1', countryCode: 'ca', pages: 2 });
-    assert.strictEqual(reqs.length, 2);
+    // Hybrid & Remote lattice emits 2 local hybrid pages + 2 nationwide remote pages = 4
+    assert.strictEqual(reqs.length, 4);
     assert.strictEqual(reqs[0].url.includes('what=Data%20Analyst'), true);
     assert.strictEqual(reqs[0].url.includes('where=Toronto'), true);
     assert.strictEqual(reqs[0].url.includes('distance=25'), true);

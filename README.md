@@ -1,57 +1,72 @@
-# Jobryt AI Agent — Autonomous Multi-Board Job Discovery & ATS Application Bot
+# Jobryt AI — Autonomous Multi-Board Job Discovery, Tailoring & Application Studio (v2.0)
 
-> **An autonomous, local, BYOK (Bring-Your-Own-Key) AI job application engine.**  
-> Continuously searches 8 job feeds, eliminates duplicates, evaluates duty-based match scores with Gemini AI, pushes interactive approval cards to Telegram, and upon clicking **[Apply]**, generates tailored zero-fabrication cover letters and executive ATS PDF resumes delivered directly to your chat.
-
----
-
-## ⚡ Quick Start: Get Running in 3 Minutes
-
-### Option A: The 2 min Interactive Setup Wizard (Recommended)
-
-Run this single command in your terminal. It will guide you step-by-step, **auto-generate your security encryption keys**, and write your `.env` configuration file automatically:
-
-```bash
-git clone https://github.com/udaygandra/jobryt-ai-agent.git
-cd jobryt-ai-agent
-npm install
-node setup.js   # or: npm run setup
-npm start       # Launches n8n engine, Telegram bot & automated sync
-```
+> **A standalone, privacy-first, BYOK (Bring-Your-Own-Key) AI job search & resume tailoring engine.**  
+> 100% native Node.js 22 + SQLite (zero n8n, zero Telegram, zero third-party databases). Searches **21+ global job boards** and **Direct Employer ATS boards** (Workday, Greenhouse, Lever, Ashby, SmartRecruiters) across **20+ countries** and all professions, scores matches with Gemini / OpenAI / Claude, generates zero-fabrication ATS-tailored PDF/DOCX resumes & cover letters, and tracks applications + recruiter outreach in one workspace.
 
 ---
 
-### Option B: Manual Setup Guide (How to Get Your Keys in 2 Minutes)
+## Quick Start — Local Docker (Under 2 Minutes)
 
-If you prefer to configure `.env` manually, copy the template and fill in the keys:
 ```bash
+git clone https://github.com/udaygandra/jobryt-ai.git
+cd jobryt-ai
 cp .env.example .env
+docker compose up -d --build
 ```
 
-Here is exactly how to get each key—even if you've never used an API before:
+Open **`http://localhost:3000`** in your browser:
+1. Upload your resume (`.pdf` or `.docx`) in **Profile**
+2. Add a free Google Gemini API key (`aistudio.google.com/app/apikey`) in **Settings → AI Connection**
+3. Confirm your roles, country & city in **Settings → Job & Location** and click **Run Scan**
 
-#### 1. Telegram Bot Token (Takes 30 seconds)
-1. Open the **Telegram** app on your phone or desktop.
-2. In the top search bar, search for: **`@BotFather`** *(official bot with a blue verification checkmark)*.
-3. Tap **Start**, then send the message: **`/newbot`**
-4. Follow the prompt to give your bot a name (e.g., `MyJobBot`) and a username ending in `bot` (e.g., `MyJobHunter_bot`).
-5. BotFather will reply with an API token looking like this: `123456789:ABCdefGh_...`
-6. Copy and paste it into `TELEGRAM_BOT_TOKEN`.
+> **Localhost Security:** `docker-compose.yml` binds strictly to `127.0.0.1:3000` with `cap_drop: ALL`, `no-new-privileges`, and non-root `USER node`.
 
-#### 2. 👤 Telegram Chat ID (Takes 10 seconds)
-1. In Telegram, search for: **`@userinfobot`**
-2. Tap **Start** (or send `hi`).
-3. The bot will instantly reply with your account details. Look for the number next to **Id** (e.g. `123456789`).
-4. Copy and paste that number into `TELEGRAM_CHAT_ID`.  
-   *(This ensures only YOU can control the bot, receive alerts, and receive resumes!)*
+---
 
-#### 3. 🧠 Google Gemini API Key (Default: $0 Cost)
+## Cloud Deployment — Oracle Cloud Free Tier (`VM.Standard.A1.Flex`: ARM64, 1 OCPU, 2 GB RAM, 50 GB Block Storage)
+
+Jobryt AI is natively compatible with **ARM64 (`aarch64`)** and pre-tuned for a **2 GB RAM / 1 OCPU / 50 GB block volume** VM:
+- **2 GB RAM budget:** V8 heap capped at `640 MB`, container `mem_limit: 900m`, `UV_THREADPOOL_SIZE=2`, `cpus: 0.90`, plus automatic `2 GB` swapfile safety net.
+- **50 GB disk-backed SQLite:** `SQLITE_JOURNAL_MODE=WAL`, `SQLITE_TEMP_STORE=FILE`, `SQLITE_CACHE_KB=-16000` (16 MB cap), `SQLITE_MMAP_BYTES=67108864` (64 MB fast reads).
+- **Cloud Access Gate:** Automatically generates a strong random `APP_ACCESS_KEY` (HTTP Basic Auth) so your personal resume, API keys, and tracker are never exposed publicly.
+
+### 1-Command Oracle VM Setup
+
+```bash
+git clone https://github.com/udaygandra/jobryt-ai.git
+cd jobryt-ai
+
+# Option A: HTTP / Cloudflare Tunnel / SSH Port Forward
+bash scripts/deploy/oracle-vm-setup.sh
+
+# Option B: Automatic Let's Encrypt HTTPS with your own domain (Caddy)
+# First set APP_DOMAIN=jobs.yourdomain.com in .env.prod after copying .env.prod.example
+bash scripts/deploy/oracle-vm-setup.sh --https
+```
+
+Verify health:
+```bash
+curl -fsS http://127.0.0.1:3000/api/health
+```
+
+---
+
+## Option B: Run Locally Without Docker (Node.js >= 22.13)
+
+```bash
+git clone https://github.com/udaygandra/jobryt-ai.git
+cd jobryt-ai
+npm install
+cp .env.example .env
+npm start
+```
+
+### Getting a Free Google Gemini API Key ($0 Cost)
 * **$0 Free Mode (Default):** Gemini is default for **100% $0 cost** via Google AI Studio's free tier API keys.
-* **Pay-As-You-Go Mode:** If you prefer paid models, set `LLM_PROVIDER=openai` (GPT-4o) or `LLM_PROVIDER=claude` (Claude) in `.env`.
-1. Open in your browser: **[aistudio.google.com/app/apikey](https://aistudio.google.com/app/apikey)**
-2. Sign in with any free Google / Gmail account.
-3. Click the blue button: **"Create API key"** (in a new project).
-4. Copy the key (starts with `AIzaSy...`) and paste it into `GEMINI_API_KEY`.
+* **Pay-As-You-Go Mode:** You can also use OpenAI, Claude, Groq, DeepSeek, or OpenRouter in **Settings → AI Connection**.
+1. Open **[aistudio.google.com/app/apikey](https://aistudio.google.com/app/apikey)**
+2. Sign in with any Google account and click **"Create API key"**.
+3. Paste the key in **Settings → AI Connection** (or `GEMINI_API_KEY` in `.env`).
 
 #### 4. 🔒 n8n Encryption Key (Auto-Generated)
 * If you ran `npm run setup`, this 32-character key is **generated automatically** for you!

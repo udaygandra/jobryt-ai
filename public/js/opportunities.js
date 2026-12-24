@@ -640,45 +640,581 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
         }
       }
 
+      // ── Phase 207: Shared SVG Match Ring (used identically across Find Jobs & Applications) ──
+      function renderMatchRingSvg(rawScore, { sizeClass = 'jr-ring-sm', label = '' } = {}) {
+        const numeric = Number(rawScore);
+        const score = Number.isFinite(numeric) ? Math.max(0, Math.min(100, Math.round(numeric))) : 0;
+        const band = score >= 85 ? 'high' : (score >= 70 ? 'mid' : 'low');
+        const ariaLabel = label || `${score} percent match`;
+        return `
+          <span class="jr-ring ${sizeClass}" data-band="${band}" style="--p:${score}" role="img" aria-label="${_safeEscape(ariaLabel)}">
+            <svg viewBox="0 0 44 44" aria-hidden="true">
+              <circle class="jr-ring-track" cx="22" cy="22" r="18"></circle>
+              <circle class="jr-ring-fill" cx="22" cy="22" r="18"></circle>
+            </svg>
+            <span class="jr-ring-value">${score}</span>
+          </span>
+        `;
+      }
+      window.renderMatchRingSvg = renderMatchRingSvg;
+
+      function formatRelativeAge(isoStr) {
+        if (!isoStr) return '';
+        const ms = Date.now() - new Date(isoStr).getTime();
+        if (!Number.isFinite(ms) || ms < 0) return '';
+        const hrs = Math.floor(ms / 3600000);
+        if (hrs < 1) return 'Just now';
+        if (hrs < 24) return `${hrs}h`;
+        const days = Math.floor(hrs / 24);
+        if (days < 30) return `${days}d`;
+        return `${Math.floor(days / 30)}mo`;
+      }
+
+      window._selectedPendingJobId = null;
+      window._oppSelectionToken = 0;
+      let _detailStickyObserver = null;
+
+      function getRequestedJobIdFromHash() {
+        const m = String(window.location.hash || '').match(/^#find-jobs\/job\/([^/?#]+)/i);
+        return m ? decodeURIComponent(m[1]) : null;
+      }
+
       function bindPendingFeedDelegatedEvents(container) {
         if (!container || container._oppDelegatedBound || typeof container.addEventListener !== 'function') return;
         container._oppDelegatedBound = true;
 
         container.addEventListener('click', (evt) => {
-          const target = evt && evt.target && typeof evt.target.closest === 'function'
+          const actionTarget = evt && evt.target && typeof evt.target.closest === 'function'
             ? evt.target.closest('[data-opp-action]')
             : null;
-          if (!target) return;
-          const action = target.getAttribute('data-opp-action');
-          const jobId = target.getAttribute('data-job-id') || '';
-          if (action === 'toggle-jd' && jobId) {
-            toggleJobDescription(jobId);
-          } else if (action === 'load-full-jd' && jobId) {
-            loadFullDescriptionAndRescore(jobId, target);
-          } else if (action === 'delete-job' && jobId) {
-            deleteOpportunity(jobId);
-          } else if (action === 'apply-job' && jobId) {
-            applyToJob(jobId);
-          } else if (action === 'retry-load-pending') {
-            loadPendingJobs(false);
-          } else if (action === 'reset-opp-filters') {
-            resetOppFilters();
-          } else if (action === 'toggle-more-skills' && jobId) {
-            toggleCardExpandedSkills(jobId, target);
+          if (actionTarget) {
+            evt.stopPropagation();
+            const action = actionTarget.getAttribute('data-opp-action');
+            const jobId = actionTarget.getAttribute('data-job-id') || '';
+            if (action === 'toggle-jd' && jobId) {
+              toggleJobDescription(jobId);
+            } else if (action === 'load-full-jd' && jobId) {
+              loadFullDescriptionAndRescore(jobId, actionTarget);
+            } else if (action === 'delete-job' && jobId) {
+              dismissPendingJobAndAdvance(jobId);
+            } else if (action === 'apply-job' && jobId) {
+              applyToJob(jobId);
+            } else if (action === 'retry-load-pending') {
+              loadPendingJobs(false);
+            } else if (action === 'reset-opp-filters') {
+              resetOppFilters();
+            } else if (action === 'toggle-more-skills' && jobId) {
+              toggleCardExpandedSkills(jobId, actionTarget);
+            }
+            return;
+          }
+
+          const rowEl = evt && evt.target && typeof evt.target.closest === 'function'
+            ? evt.target.closest('[data-job-row="1"]')
+            : null;
+          if (rowEl) {
+            const jobId = rowEl.getAttribute('data-job-id') || '';
+            if (jobId) {
+              selectPendingJob(jobId, { openSheet: window.innerWidth < 1280, updateHash: true });
+            }
           }
         });
 
-        container.addEventListener('mouseover', (evt) => {
-          const target = evt && evt.target && typeof evt.target.closest === 'function'
-            ? evt.target.closest('[data-opp-prefetch-jd="1"]')
-            : null;
-          if (!target) return;
-          const jobId = target.getAttribute('data-job-id') || '';
-          if (jobId) {
-            hydrateJobDescription(jobId, { priority: false });
-          }
-        });
+        const detailPane = document.getElementById('pending-job-detail-pane');
+        if (detailPane && !detailPane._oppDetailBound) {
+          detailPane._oppDetailBound = true;
+          detailPane.addEventListener('click', (evt) => {
+            const actionTarget = evt && evt.target && typeof evt.target.closest === 'function'
+              ? evt.target.closest('[data-opp-action]')
+              : null;
+            if (!actionTarget) return;
+            const action = actionTarget.getAttribute('data-opp-action');
+            const jobId = actionTarget.getAttribute('data-job-id') || '';
+            if (action === 'close-detail-sheet') {
+              closePendingDetailSheet();
+            } else if (action === 'apply-job' && jobId) {
+              applyToJob(jobId);
+            } else if (action === 'delete-job' && jobId) {
+              dismissPendingJobAndAdvance(jobId);
+            } else if (action === 'load-full-jd' && jobId) {
+              loadFullDescriptionAndRescore(jobId, actionTarget);
+            } else if (action === 'toggle-more-skills' && jobId) {
+              toggleCardExpandedSkills(jobId, actionTarget);
+            } else if (action === 'draft-known-contact') {
+              const company = actionTarget.getAttribute('data-company') || '';
+              const title = actionTarget.getAttribute('data-title') || '';
+              const contactName = actionTarget.getAttribute('data-contact-name') || '';
+              if (typeof window.openOutreachForJob === 'function') {
+                window.openOutreachForJob({ company, title, contactName });
+              } else if (typeof switchTab === 'function') {
+                switchTab('recruiters');
+              }
+            }
+          });
+        }
+
+        if (!window._oppKeyboardTriageBound) {
+          window._oppKeyboardTriageBound = true;
+          document.addEventListener('keydown', (e) => {
+            const feedView = document.getElementById('view-feed');
+            if (!feedView || feedView.classList.contains('hidden')) return;
+            const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
+            if (e.metaKey || e.ctrlKey || e.altKey) return;
+            const openModal = document.querySelector('.jr-modal-overlay:not(.hidden), .jr-app-drawer-backdrop[data-open="true"]');
+            if (openModal) return;
+
+            const list = Array.isArray(window._allPendingJobs) ? window._allPendingJobs : [];
+            if (e.key === '/') {
+              const searchInput = document.getElementById('opp-search-input');
+              if (searchInput) {
+                e.preventDefault();
+                searchInput.focus();
+              }
+              return;
+            }
+            if (e.key === 'Escape') {
+              closePendingDetailSheet();
+              return;
+            }
+            if (!list.length) return;
+            const curIdx = list.findIndex(j => String(j.id ?? j.job_id) === String(window._selectedPendingJobId));
+
+            if (e.key === 'j' || e.key === 'J' || e.key === 'ArrowDown') {
+              e.preventDefault();
+              const nextIdx = curIdx < 0 ? 0 : Math.min(list.length - 1, curIdx + 1);
+              const nextJob = list[nextIdx];
+              if (nextJob) selectPendingJob(String(nextJob.id ?? nextJob.job_id), { openSheet: false, updateHash: true, scrollIntoView: true });
+            } else if (e.key === 'k' || e.key === 'K' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              const prevIdx = curIdx <= 0 ? 0 : curIdx - 1;
+              const prevJob = list[prevIdx];
+              if (prevJob) selectPendingJob(String(prevJob.id ?? prevJob.job_id), { openSheet: false, updateHash: true, scrollIntoView: true });
+            } else if (e.key === 'Enter' && curIdx >= 0) {
+              const activeJob = list[curIdx];
+              if (activeJob) {
+                e.preventDefault();
+                applyToJob(String(activeJob.id ?? activeJob.job_id));
+              }
+            } else if ((e.key === 'x' || e.key === 'X') && curIdx >= 0) {
+              const activeJob = list[curIdx];
+              if (activeJob) {
+                e.preventDefault();
+                dismissPendingJobAndAdvance(String(activeJob.id ?? activeJob.job_id));
+              }
+            } else if ((e.key === 'o' || e.key === 'O') && curIdx >= 0) {
+              const activeJob = list[curIdx];
+              const url = activeJob && (activeJob.job_url || activeJob.redirect_url || activeJob.apply_url || activeJob.url);
+              const safeUrl = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(url) : '';
+              if (safeUrl) {
+                e.preventDefault();
+                window.open(safeUrl, '_blank', 'noopener,noreferrer');
+              }
+            }
+          });
+
+          window.addEventListener('resize', () => {
+            const pane = document.getElementById('pending-job-detail-pane');
+            const bd = document.getElementById('jr-mobile-detail-backdrop');
+            if (!pane) return;
+            if (window.innerWidth >= 1280 && pane.getAttribute('data-sheet-open') === 'true') {
+              pane.setAttribute('data-sheet-open', 'false');
+              if (bd) bd.setAttribute('data-open', 'false');
+            }
+          });
+
+          // Support phone/browser Back button closing the mobile detail sheet cleanly
+          window.addEventListener('popstate', () => {
+            const pane = document.getElementById('pending-job-detail-pane');
+            if (pane && pane.getAttribute('data-sheet-open') === 'true' && window.innerWidth < 1280) {
+              closePendingDetailSheet({ fromPopState: true });
+            }
+          });
+        }
       }
+
+      function closePendingDetailSheet({ fromPopState = false } = {}) {
+        const pane = document.getElementById('pending-job-detail-pane');
+        const bd = document.getElementById('jr-mobile-detail-backdrop');
+        const wasOpen = pane && pane.getAttribute('data-sheet-open') === 'true';
+        if (pane) pane.setAttribute('data-sheet-open', 'false');
+        if (bd) bd.setAttribute('data-open', 'false');
+        if (wasOpen && !fromPopState && window._mobileSheetPushedHistory) {
+          window._mobileSheetPushedHistory = false;
+          try { history.back(); } catch (_) {}
+        } else {
+          window._mobileSheetPushedHistory = false;
+        }
+      }
+      window.closePendingDetailSheet = closePendingDetailSheet;
+
+      function cleanDisplayJobTitle(rawTitle) {
+        let t = String(rawTitle || 'Opportunity').replace(/\s+/g, ' ').trim();
+        t = t.replace(/^(?:copy\s+of\s+)+/i, '').trim();
+        return t || 'Opportunity';
+      }
+
+      function resolveDisplaySource(jobOrRaw) {
+        const rawSource = (jobOrRaw && typeof jobOrRaw === 'object')
+          ? String(jobOrRaw.ats_provider || jobOrRaw.source || jobOrRaw.job_board || '')
+          : String(jobOrRaw || '');
+        const url = (jobOrRaw && typeof jobOrRaw === 'object')
+          ? String(jobOrRaw.job_url || jobOrRaw.redirect_url || jobOrRaw.apply_url || '').toLowerCase()
+          : '';
+        if (url) {
+          if (url.includes('myworkdayjobs.com') || url.includes('workday.com')) return 'Workday';
+          if (url.includes('greenhouse.io')) return 'Greenhouse';
+          if (url.includes('lever.co')) return 'Lever';
+          if (url.includes('ashbyhq.com')) return 'Ashby';
+          if (url.includes('smartrecruiters.com')) return 'SmartRecruiters';
+          if (url.includes('linkedin.com')) return 'LinkedIn';
+          if (url.includes('indeed.')) return 'Indeed';
+        }
+        const s = (rawSource || 'Direct').trim();
+        const key = s.toLowerCase().replace(/[\s-]+/g, '_');
+        const map = {
+          linkedin_jobs: 'LinkedIn',
+          linkedin: 'LinkedIn',
+          ats_watchlist: 'Company ATS',
+          workday: 'Workday',
+          ats_workday: 'Workday',
+          greenhouse: 'Greenhouse',
+          ats_greenhouse: 'Greenhouse',
+          lever: 'Lever',
+          ats_lever: 'Lever',
+          ashby: 'Ashby',
+          ats_ashby: 'Ashby',
+          smartrecruiters: 'SmartRecruiters',
+          jobicy: 'Jobicy',
+          adzuna: 'Adzuna',
+          remotive: 'Remotive',
+          remoteok: 'RemoteOK',
+          arbeitnow: 'Arbeitnow',
+          themuse: 'The Muse',
+          manual: 'Manual',
+          direct: 'Direct'
+        };
+        if (map[key]) return map[key];
+        return s.replace(/_/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase());
+      }
+      window.resolveDisplaySource = resolveDisplaySource;
+
+      function formatSourceBadge(rawSource) {
+        return resolveDisplaySource(rawSource);
+      }
+
+      function renderFactorMetersHtml(bd) {
+        if (!bd || typeof bd !== 'object') return '';
+        const rows = [
+          { label: 'Skills', val: Number(bd.skills_fit_score ?? bd.skill_alignment ?? bd.skills ?? 0) },
+          { label: 'Seniority', val: Number(bd.seniority_fit_score ?? bd.experience_fit ?? bd.seniority ?? 0) },
+          { label: 'Role', val: Number(bd.function_fit_score ?? bd.title_match ?? bd.role ?? 0) },
+          { label: 'Location', val: Number(bd.location_fit_score ?? bd.location_fit ?? bd.location ?? 0) }
+        ].filter(r => Number.isFinite(r.val) && r.val > 0);
+        if (!rows.length) return '';
+        return `
+          <div class="jr-meters-inline">
+            ${rows.map((r, i) => {
+              const pct = Math.max(0, Math.min(100, Math.round(r.val)));
+              return `
+                <div class="jr-meter-mini">
+                  <div class="jr-meter-mini-head">
+                    <span>${_safeEscape(r.label)}</span>
+                    <strong>${pct}%</strong>
+                  </div>
+                  <div class="jr-meter-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${_safeEscape(r.label)} ${pct}%">
+                    <div class="jr-meter-fill" data-high="${pct >= 85 ? 'true' : 'false'}" style="--m:${pct}%; --d:${i * 35}ms"></div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      function renderJobDetailPane(job, { isHydrating = false } = {}) {
+        const pane = document.getElementById('pending-job-detail-pane');
+        if (!pane) return;
+        if (_detailStickyObserver) {
+          try { _detailStickyObserver.disconnect(); } catch (_) {}
+          _detailStickyObserver = null;
+        }
+        if (!job) {
+          pane.innerHTML = `
+            <div class="p-8 text-center space-y-2 text-xs text-[#9AA0A6]">
+              <p class="font-semibold text-[#E8E6E1]">No match selected</p>
+              <p>Choose a role from the list to inspect the full description, skill alignment, and tailor your resume.</p>
+            </div>
+          `;
+          return;
+        }
+
+        const rawId = job.id ?? job.job_id;
+        const jobIdStr = String(rawId);
+        const safeId = _safeEscape(jobIdStr);
+        const numericScore = Number(job.score ?? job.match_score ?? job.overall_score);
+        const score = Number.isFinite(numericScore) && numericScore >= 0 ? Math.round(numericScore) : 75;
+        const titleStr = cleanDisplayJobTitle(job.title);
+        const companyStr = String(job.company || 'Employer');
+        const location = String(job.location || 'Remote / Hybrid');
+        const sourceStr = resolveDisplaySource(job);
+        const ageLabel = formatRelativeAge(job.created_at || job.scanned_at || job.date_posted);
+        const jobUrl = String(job.job_url || job.redirect_url || job.apply_url || job.url || '');
+        const safeExtUrl = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(jobUrl) : '';
+        const rawDesc = String(job.description || job.snippet || job.details || job.summary || '');
+        const jdFullHtml = formatFullJobDescription(rawDesc);
+        const isPartialJd = (job.jd_completeness === 'preview') || (!job.jd_completeness && isPartialJobDescription(rawDesc));
+        const bd = (job.breakdown && typeof job.breakdown === 'object' && !Array.isArray(job.breakdown)) ? job.breakdown : null;
+        const footerSummaryText = String(job.why_this_fits || job.reasoning || '').replace(/\s+/g, ' ').trim();
+        const isTailoringThisJob = Boolean(window._tailoringJobIds && window._tailoringJobIds.has(jobIdStr));
+        const knownContacts = Array.isArray(job.known_contacts) ? job.known_contacts : [];
+
+        let skillStackHtml = '';
+        try { skillStackHtml = renderCardRequiredStackHtml(job); } catch (_) {}
+
+        pane.innerHTML = `
+          <div class="jr-detail-sheet-back flex-col items-stretch">
+            <div class="jr-sheet-grabber" aria-hidden="true"></div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-[#E8E6E1] truncate">${_safeEscape(companyStr)} · ${_safeEscape(sourceStr)}</span>
+              <button type="button" data-opp-action="close-detail-sheet" aria-label="Close job details" class="jr-btn-ghost h-7 min-h-0 px-2 text-xs">
+                <span>Close ✕</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="jr-detail-sticky-bar" class="jr-detail-sticky-bar" data-visible="false">
+            <div class="min-w-0 flex items-center gap-2.5">
+              ${renderMatchRingSvg(score, { sizeClass: 'jr-ring-xs' })}
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-[#E8E6E1] truncate">${_safeEscape(titleStr)}</div>
+                <div class="text-[11px] text-[#9AA0A6] truncate">${_safeEscape(companyStr)}</div>
+              </div>
+            </div>
+            <button type="button" data-opp-action="apply-job" data-job-id="${safeId}" class="jr-btn-primary shrink-0">
+              <span>Apply &amp; Tailor PDF</span>
+            </button>
+          </div>
+
+          <div class="jr-detail-inner" data-detail-job-id="${safeId}">
+            <!-- Editorial Header: Title & Meta Left | Precision Match Ring Right -->
+            <div id="jr-detail-header-sentinel" class="flex flex-col gap-3.5 pb-4 border-b border-[#2B3036]">
+              <div class="flex items-start justify-between gap-4 min-w-0">
+                <div class="min-w-0 flex-1">
+                  <h2 id="jr-detail-title" class="font-bold text-[#E8E6E1] tracking-tight leading-snug break-words" style="font-size: var(--jr-fs-title);">
+                    ${_safeEscape(titleStr)}
+                  </h2>
+                  <div class="flex items-center gap-1.5 flex-wrap text-xs mt-1 text-[#9AA0A6]">
+                    <span class="font-semibold text-[#E8E6E1]">${_safeEscape(companyStr)}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>${_safeEscape(location)}</span>
+                    ${ageLabel ? `<span aria-hidden="true">·</span><span>${_safeEscape(ageLabel)}</span>` : ''}
+                    <span aria-hidden="true">·</span>
+                    <span class="px-1.5 py-0.5 text-[11px] font-medium bg-[#242830] text-[#9AA0A6] rounded">${_safeEscape(sourceStr)}</span>
+                  </div>
+                </div>
+                <div class="flex flex-col items-center shrink-0">
+                  ${renderMatchRingSvg(score, { sizeClass: 'jr-ring-detail', label: `${score} percent match` })}
+                  <span class="text-[10px] font-mono text-[#9AA0A6] mt-1">match</span>
+                </div>
+              </div>
+
+              <!-- Strict 3-Tier Action Row: 1 Solid Primary | 1 Neutral Secondary | 1 Quiet Ghost -->
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" data-opp-action="apply-job" data-job-id="${safeId}" id="btn-apply-${safeId}" class="btn-listing-action jr-btn-primary" ${isTailoringThisJob ? 'disabled' : ''}>
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                  <span>${isTailoringThisJob ? 'Tailoring...' : 'Apply & Tailor PDF'}</span>
+                </button>
+                ${safeExtUrl ? `
+                  <a href="${_safeEscape(safeExtUrl)}" target="_blank" rel="noopener noreferrer" class="jr-btn-secondary">
+                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                    <span>View Posting</span>
+                  </a>
+                ` : ''}
+                <button type="button" data-opp-action="delete-job" data-job-id="${safeId}" id="btn-delete-${safeId}" aria-label="Dismiss ${_safeEscape(titleStr)}" class="jr-btn-ghost jr-btn-ghost-danger" title="Dismiss (X)">
+                  <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                  <span>Dismiss</span>
+                </button>
+                <span class="ml-auto text-[11px] font-mono text-[#9AA0A6] hidden xl:inline opacity-75">J/K · Enter · X</span>
+              </div>
+            </div>
+
+            <!-- Above-the-Fold Intelligence Strip (ALWAYS visible on every laptop >=1280px) -->
+            ${(bd || skillStackHtml || knownContacts.length > 0) ? `
+              <div class="jr-intel-strip">
+                ${renderFactorMetersHtml(bd)}
+                ${skillStackHtml ? `<div class="js-card-required-stack pt-1">${skillStackHtml}</div>` : ''}
+                ${knownContacts.length > 0 ? `
+                  <div class="pt-2 border-t border-[#2B3036]/50 flex items-center justify-between gap-2 flex-wrap text-xs">
+                    <span class="text-[#9AA0A6]">Known at <strong class="text-[#E8E6E1]">${_safeEscape(companyStr)}</strong>: ${knownContacts.slice(0, 2).map(kc => `<strong class="text-[#E8E6E1]">${_safeEscape(kc.contact_name || 'Contact')}</strong>`).join(', ')}</span>
+                    <button type="button" data-opp-action="draft-known-contact" data-company="${_safeEscape(companyStr)}" data-title="${_safeEscape(titleStr)}" data-contact-name="${_safeEscape(knownContacts[0].contact_name || '')}" class="jr-btn-secondary h-7 min-h-0 px-2.5 text-[11px]">
+                      Draft Referral
+                    </button>
+                  </div>
+                ` : ''}
+              </div>
+            ` : ''}
+
+            ${footerSummaryText ? `
+              <p class="text-xs text-[#9AA0A6] leading-relaxed border-l-2 border-[#D9A441] pl-3">
+                ${_safeEscape(footerSummaryText)}
+              </p>
+            ` : ''}
+
+            ${isPartialJd ? buildPartialJdNoticeHtml(job) : ''}
+
+            <!-- Editorial Full Job Description -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-mono uppercase tracking-wider text-[#9AA0A6]">Job Description</span>
+                ${isHydrating ? '<span class="text-[11px] font-mono text-[#D9A441]">Loading full posting…</span>' : ''}
+              </div>
+              <div id="jd-full-${safeId}" class="jr-detail-jd-prose space-y-2.5">
+                ${isHydrating && !rawDesc
+                  ? '<div class="space-y-2"><div class="h-3.5 w-3/4 skeleton-box"></div><div class="h-3.5 w-full skeleton-box"></div><div class="h-3.5 w-5/6 skeleton-box"></div></div>'
+                  : (jdFullHtml || '<p class="text-[#9AA0A6]">No description text available from source board. Use View Posting or Load full description.</p>')}
+              </div>
+            </div>
+          </div>
+
+          <!-- Mobile Sticky Thumb-Zone Action Bar (<1280px) -->
+          <div class="jr-mobile-thumb-dock">
+            <button type="button" data-opp-action="apply-job" data-job-id="${safeId}" class="jr-btn-primary flex-1">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+              <span>${isTailoringThisJob ? 'Tailoring...' : 'Apply & Tailor PDF'}</span>
+            </button>
+            ${safeExtUrl ? `
+              <a href="${_safeEscape(safeExtUrl)}" target="_blank" rel="noopener noreferrer" class="jr-btn-secondary px-3">
+                <span>Posting ↗</span>
+              </a>
+            ` : ''}
+            <button type="button" data-opp-action="delete-job" data-job-id="${safeId}" aria-label="Dismiss job" class="jr-btn-ghost jr-btn-ghost-danger px-2.5">✕</button>
+          </div>
+        `;
+
+        const sentinel = document.getElementById('jr-detail-header-sentinel');
+        const stickyBar = document.getElementById('jr-detail-sticky-bar');
+        if (sentinel && stickyBar && typeof IntersectionObserver !== 'undefined') {
+          _detailStickyObserver = new IntersectionObserver((entries) => {
+            const entry = entries[0];
+            if (entry) {
+              stickyBar.setAttribute('data-visible', entry.isIntersecting ? 'false' : 'true');
+            }
+          }, { root: pane, threshold: 0 });
+          _detailStickyObserver.observe(sentinel);
+        }
+      }
+
+      async function selectPendingJob(jobId, { openSheet = false, updateHash = true, scrollIntoView = false } = {}) {
+        const list = Array.isArray(window._allPendingJobs) ? window._allPendingJobs : [];
+        const targetId = String(jobId || '');
+        const job = list.find(j => String(j.id ?? j.job_id) === targetId);
+        if (!job) return;
+
+        const token = ++window._oppSelectionToken;
+        window._selectedPendingJobId = targetId;
+
+        const listEl = document.getElementById('pending-jobs-list');
+        if (listEl) {
+          listEl.setAttribute('aria-activedescendant', `job-card-${targetId}`);
+          listEl.querySelectorAll('[data-job-row="1"]').forEach(el => {
+            const isSel = el.getAttribute('data-job-id') === targetId;
+            el.setAttribute('aria-selected', isSel ? 'true' : 'false');
+            if (isSel && scrollIntoView && typeof el.scrollIntoView === 'function') {
+              el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
+          });
+        }
+
+        try { sessionStorage.setItem('jobryt_selected_pending_job', targetId); } catch (_) {}
+        if (updateHash && typeof history !== 'undefined' && typeof history.replaceState === 'function') {
+          const nextHash = `#find-jobs/job/${encodeURIComponent(targetId)}`;
+          if (window.location.hash !== nextHash) {
+            try { history.replaceState(null, '', nextHash); } catch (_) {}
+          }
+        }
+
+        const rawDesc = String(job.description || job.snippet || '');
+        const needsHydrate = !rawDesc || isPartialJobDescription(rawDesc);
+        renderJobDetailPane(job, { isHydrating: needsHydrate });
+
+        const pane = document.getElementById('pending-job-detail-pane');
+        const bd = document.getElementById('jr-mobile-detail-backdrop');
+        if (pane) {
+          pane.scrollTop = 0;
+          if (openSheet && window.innerWidth < 1280) {
+            const wasClosed = pane.getAttribute('data-sheet-open') !== 'true';
+            pane.setAttribute('data-sheet-open', 'true');
+            if (bd) bd.setAttribute('data-open', 'true');
+            if (wasClosed && typeof history !== 'undefined' && typeof history.pushState === 'function') {
+              try {
+                history.pushState({ jrMobileSheet: targetId }, '', `#find-jobs/job/${encodeURIComponent(targetId)}`);
+                window._mobileSheetPushedHistory = true;
+              } catch (_) {}
+            }
+          }
+        }
+
+        if (needsHydrate && typeof hydrateJobDescription === 'function') {
+          try {
+            await hydrateJobDescription(targetId, { priority: true });
+            if (token === window._oppSelectionToken && String(window._selectedPendingJobId) === targetId) {
+              const refreshed = (window._allPendingJobs || []).find(j => String(j.id ?? j.job_id) === targetId) || job;
+              renderJobDetailPane(refreshed, { isHydrating: false });
+            }
+          } catch (_) {}
+        }
+        const idx = list.findIndex(j => String(j.id ?? j.job_id) === targetId);
+        if (idx >= 0 && typeof hydrateJobDescription === 'function') {
+          for (let k = 1; k <= 2; k++) {
+            const nextJ = list[idx + k];
+            if (nextJ && (nextJ.id || nextJ.job_id)) {
+              hydrateJobDescription(String(nextJ.id ?? nextJ.job_id), { priority: false });
+            }
+          }
+        }
+      }
+      window.selectPendingJob = selectPendingJob;
+
+      async function dismissPendingJobAndAdvance(jobId) {
+        const targetId = String(jobId || '');
+        if (!targetId) return;
+        const list = Array.isArray(window._allPendingJobs) ? window._allPendingJobs : [];
+        const curIdx = list.findIndex(j => String(j.id ?? j.job_id) === targetId);
+        const nextCandidate = list[curIdx + 1] || list[curIdx - 1] || null;
+        const rowEl = document.getElementById(`job-card-${targetId}`);
+        if (rowEl) rowEl.classList.add('jr-row-collapsing');
+
+        try {
+          const res = await fetch(`/api/jobs/pending/${encodeURIComponent(targetId)}`, { method: 'DELETE' });
+          const data = await res.json();
+          if (data && data.success) {
+            setTimeout(() => {
+              removeJobFromLocalCache(targetId);
+              if (window._allPendingJobs) {
+                window._allPendingJobs = window._allPendingJobs.filter(j => String(j.id ?? j.job_id) !== targetId);
+              }
+              if (rowEl) rowEl.remove();
+              if (nextCandidate) {
+                selectPendingJob(String(nextCandidate.id ?? nextCandidate.job_id), { openSheet: false, updateHash: true });
+              } else {
+                window._selectedPendingJobId = null;
+                closePendingDetailSheet();
+                renderJobDetailPane(null);
+              }
+              if (typeof loadStatus === 'function') loadStatus();
+            }, 180);
+            showToast("Job dismissed — it won't appear in future scans", 'info');
+          } else {
+            if (rowEl) rowEl.classList.remove('jr-row-collapsing');
+            showToast('Could not dismiss: ' + (data?.error || 'Unknown error'), 'error');
+          }
+        } catch (err) {
+          if (rowEl) rowEl.classList.remove('jr-row-collapsing');
+          showToast('Network error dismissing job', 'error');
+        }
+      }
+      window.dismissPendingJobAndAdvance = dismissPendingJobAndAdvance;
 
       function renderSinglePendingJobCard(job, existingIdSet = new Set()) {
         if (!job || typeof job !== 'object') return '';
@@ -687,196 +1223,86 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
         const jobIdStr = String(rawId);
         const safeId = _safeEscape(jobIdStr);
 
-        const isNewlyAdded = existingIdSet.size > 0 && !existingIdSet.has(jobIdStr);
-        const animClass = isNewlyAdded ? ' job-card-stream-in' : '';
         const numericScore = Number(job.score ?? job.match_score ?? job.overall_score);
         const score = Number.isFinite(numericScore) && numericScore >= 0 ? Math.round(numericScore) : 75;
-        const isHighMatch = score >= 85;
-        const isStrongMatch = score >= 75;
-        const scoreBadgeClass = isHighMatch
-          ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/25'
-          : (isStrongMatch ? 'text-[#5FA8A0] bg-[#5FA8A0]/10 border-[#5FA8A0]/25' : 'text-[#D9A441] bg-[#D9A441]/10 border-[#D9A441]/25');
-        const scoreDotClass = isHighMatch ? 'bg-emerald-400' : (isStrongMatch ? 'bg-[#5FA8A0]' : 'bg-[#D9A441]');
-        const scoreTierLabel = isHighMatch ? 'Top Match (85%+)' : (isStrongMatch ? 'Strong Match (75-84%)' : 'Qualified Match');
-        const jobUrl = String(job.job_url || job.redirect_url || job.apply_url || job.url || '');
-
         const companyStr = String(job.company || 'Employer');
-        const titleStr = String(job.title || 'Opportunity');
         const companyInitial = (companyStr.trim().charAt(0) || 'J').toUpperCase();
+        const titleStr = cleanDisplayJobTitle(job.title);
         const location = String(job.location || 'Remote / Hybrid');
-        const contractType = String(job.contract_type || '');
-        const sourceStr = String(job.source || 'Direct');
-
-        const rawDesc = String(job.description || job.snippet || job.details || job.summary || '');
-        const jdSummary = formatJobDescriptionSummary(rawDesc);
-        const jdFullHtml = formatFullJobDescription(rawDesc);
-        const isPartialJd = (job.jd_completeness === 'preview') || (!job.jd_completeness && isPartialJobDescription(rawDesc));
-        const scoreConfidence = String(job.score_confidence || (isPartialJd ? 'low' : 'high'));
-        const verdictBandLabel = String(job.verdict_band || scoreTierLabel);
-        const hasExpandableJd = Boolean((rawDesc && rawDesc.trim().length > 160) || isPartialJd || jobUrl);
-        const footerSummaryText = String(job.why_this_fits || job.reasoning || '').replace(/\s+/g, ' ').trim();
-        const bd = (job.breakdown && typeof job.breakdown === 'object' && !Array.isArray(job.breakdown)) ? job.breakdown : null;
-        const signalFlags = Array.isArray(job.posting_signals?.flags) ? job.posting_signals.flags.filter(f => f && typeof f === 'object') : [];
-        const safeExtUrl = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(jobUrl) : '';
+        const sourceBadge = resolveDisplaySource(job);
+        const ageLabel = formatRelativeAge(job.created_at || job.scanned_at || job.date_posted);
+        const isSelected = String(window._selectedPendingJobId) === jobIdStr;
+        const hasKnownContact = Array.isArray(job.known_contacts) && job.known_contacts.length > 0;
+        const earlyBadgeHtml = (() => {
+          const tsRaw = job.posted_at || job.date_posted || job.created_at || job.created || null;
+          if (!tsRaw) return '';
+          const ts = new Date(tsRaw).getTime();
+          if (!Number.isFinite(ts) || ts <= 0) return '';
+          const ageHrs = (Date.now() - ts) / 3600000;
+          if (ageHrs >= 0 && ageHrs <= 2) {
+            return `<span class="jr-early-badge jr-early-badge-hot" data-early-applicant="hot" title="Posted under 2 hours ago — apply early!">Early Applicant</span>`;
+          }
+          if (ageHrs > 2 && ageHrs <= 6) {
+            return `<span class="jr-early-badge jr-early-badge-fresh" data-early-applicant="fresh" title="Posted within the last 6 hours">Fresh</span>`;
+          }
+          return '';
+        })();
 
         return `
-    <div class="app-card app-card-hover${animClass} rounded-xl p-5 sm:p-6 transition-all border border-[#2B3036] hover:border-[#3D444D] bg-[#16191E] flex flex-col gap-4 group" id="job-card-${safeId}" data-job-id="${safeId}" data-score="${score}" data-fit-level="${_safeEscape(job.fit_level || '')}" data-title="${_safeEscape(titleStr)}" data-company="${_safeEscape(companyStr)}">
-      
-      <!-- 1. Header: Avatar + Title & Meta (Left) | Match Score Badge (Right / Stacks cleanly on mobile) -->
-      <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4">
-        <div class="flex items-start gap-3 sm:gap-3.5 min-w-0 flex-1">
-          <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-[#242830] to-[#1A1D23] border border-[#2B3036] text-[#D9A441] font-bold text-base flex items-center justify-center shrink-0 shadow-xs select-none">
-            ${_safeEscape(companyInitial)}
-          </div>
-
-          <div class="min-w-0 flex-1">
-            <h3 class="text-base sm:text-lg font-bold text-[#E8E6E1] group-hover:text-[#D9A441] transition-colors tracking-tight leading-snug break-words">
-              ${_safeEscape(titleStr)}
-            </h3>
-
-            <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap text-xs mt-1 text-[#9AA0A6]">
-              <span class="font-semibold text-[#E8E6E1]">${_safeEscape(companyStr)}</span>
-              ${Array.isArray(job.known_contacts) && job.known_contacts.length > 0 ? (() => {
-                const kc = job.known_contacts[0];
-                const extra = job.known_contacts.length > 1 ? ` +${job.known_contacts.length - 1}` : '';
-                return `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#D9A441]/15 text-[#D9A441] border border-[#D9A441]/30" title="You already have a saved contact at ${_safeEscape(companyStr)}">Known Contact: ${_safeEscape(kc.contact_name || 'Contact')}${extra}</span>`;
-              })() : ''}
-              <span class="text-[#3D444D]" aria-hidden="true">•</span>
-              
-              <span class="inline-flex items-center gap-1 text-[#CBD5E1]">
-                <svg class="w-3.5 h-3.5 text-[#9AA0A6] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                <span>${_safeEscape(location)}</span>
-              </span>
-
-              ${contractType ? `
-                <span class="text-[#3D444D]" aria-hidden="true">•</span>
-                <span class="px-2 py-0.5 text-[10px] font-medium rounded bg-[#242830] text-[#9AA0A6] border border-[#2B3036]">${_safeEscape(contractType)}</span>
-              ` : ''}
-
-              <span class="text-[#3D444D]" aria-hidden="true">•</span>
-              <span class="job-source-badge px-2 py-0.5 text-[10px] font-semibold bg-[#242830] text-[#D9A441] rounded border border-[#2B3036] uppercase tracking-wider font-mono">
-                ${_safeEscape(sourceStr)}
-              </span>
+          <div class="jr-row" role="option" tabindex="-1" aria-selected="${isSelected ? 'true' : 'false'}"
+            id="job-card-${safeId}" data-job-row="1" data-job-id="${safeId}" data-score="${score}"
+            data-title="${_safeEscape(titleStr)}" data-company="${_safeEscape(companyStr)}">
+            <span class="jr-company-monogram" aria-hidden="true">${_safeEscape(companyInitial)}</span>
+            <div class="jr-row-body">
+              <div class="jr-row-title">${_safeEscape(titleStr)}</div>
+              <div class="jr-row-meta jr-row-meta-nowrap">
+                <span class="font-medium text-[#E8E6E1] truncate max-w-[130px]">${_safeEscape(companyStr)}</span>
+                <span aria-hidden="true">·</span>
+                <span class="truncate min-w-0 flex-1">${_safeEscape(location)}</span>
+              </div>
+              <div class="jr-row-submeta">
+                <span class="jr-source-badge" data-source-badge="1">${_safeEscape(sourceBadge)}</span>
+                ${earlyBadgeHtml}
+                ${ageLabel ? `<span class="font-mono text-[10.5px] text-[#9AA0A6]">${_safeEscape(ageLabel)}</span>` : ''}
+                ${hasKnownContact ? `<span class="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-[#D9A441]/15 text-[#D9A441]">Contact</span>` : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${renderMatchRingSvg(score, { sizeClass: 'jr-ring-xs', label: `${score} percent match` })}
+              <button type="button" data-opp-action="delete-job" data-job-id="${safeId}"
+                class="jr-row-dismiss cursor-pointer" aria-label="Dismiss ${_safeEscape(titleStr)}" title="Dismiss (X)">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
             </div>
           </div>
-        </div>
-
-        <!-- Match Score Badge Gauge & Breakdown Pills -->
-        <div class="w-full sm:w-auto sm:shrink-0 flex flex-col items-start sm:items-end gap-1.5">
-          <div class="px-3 py-1 text-xs font-bold rounded-lg border ${scoreBadgeClass} font-mono tabular-nums flex items-center gap-1.5 shadow-xs" title="${_safeEscape(verdictBandLabel)} • Confidence: ${_safeEscape(scoreConfidence)}">
-            <span class="w-1.5 h-1.5 rounded-full ${scoreDotClass}"></span>
-            <span id="job-score-text-${safeId}">${score}% Match</span>
-          </div>
-          ${bd ? `
-            <div class="flex items-center gap-1.5 text-[10px] font-mono text-[#9AA0A6] flex-wrap justify-start sm:justify-end">
-              <span class="px-1.5 py-0.5 rounded bg-[#20242B] border border-[#2B3036]" title="Skills Match (45% Weight)">🎯 Skills: <strong class="text-[#CBD5E1]">${Number(bd.skills_fit_score) || 85}%</strong></span>
-              <span class="px-1.5 py-0.5 rounded bg-[#20242B] border border-[#2B3036]" title="Seniority Match (30% Weight)">⚡ Seniority: <strong class="text-[#CBD5E1]">${Number(bd.seniority_fit_score) || 80}%</strong></span>
-              <span class="px-1.5 py-0.5 rounded bg-[#20242B] border border-[#2B3036]" title="Role Function Fit (10% Weight)">💼 Role: <strong class="text-[#CBD5E1]">${bd.function_fit_score != null ? Number(bd.function_fit_score) : (Number(bd.seniority_fit_score) || 80)}%</strong></span>
-              <span class="px-1.5 py-0.5 rounded bg-[#20242B] border border-[#2B3036]" title="Location Fit & Hard Gate (15% Weight)">📍 Loc: <strong class="${bd.location_gate_passed === false ? 'text-red-400' : 'text-[#CBD5E1]'}">${Number(bd.location_fit_score) || 90}%</strong></span>
-            </div>
-          ` : ''}
-          ${(job.skills_unstated_default || (typeof job.notes_concerns === 'string' && job.notes_concerns.includes('90% default applied'))) ? `
-            <span class="text-[9px] text-[#D9A441] italic font-mono">⚡ 90% skills baseline (verbal screen)</span>
-          ` : ''}
-          ${signalFlags.length > 0 ? `
-            <div class="flex items-center gap-1 flex-wrap justify-start sm:justify-end">
-              ${signalFlags.slice(0, 2).map(fl => {
-          const cls = fl.severity === 'high'
-            ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-            : 'bg-amber-500/15 text-amber-300 border-amber-500/30';
-          return `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium border ${cls}" title="${_safeEscape(fl.detail || '')}">⚠ ${_safeEscape(fl.label || '')}</span>`;
-        }).join('')}
-            </div>
-          ` : ''}
-        </div>
-      </div>
-
-      <!-- 2. Unified Role Overview & Description Box (Expands In-Place) -->
-      <div id="jd-box-${safeId}" data-title="${_safeEscape(titleStr)}" data-company="${_safeEscape(companyStr)}" data-location="${_safeEscape(location)}" data-source="${_safeEscape(sourceStr)}" data-url="${_safeEscape(jobUrl)}" class="p-4 rounded-xl bg-[#111317] border border-[#2B3036] flex flex-col justify-between gap-2.5">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <span class="text-[#D9A441] font-semibold uppercase text-[10px] tracking-wider flex items-center gap-1.5">
-            <svg class="w-3.5 h-3.5 text-[#D9A441]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            <span>Role Overview & Description</span>
-          </span>
-          <div class="flex items-center gap-1.5 flex-wrap justify-end">
-            <span id="jd-full-badge-${safeId}" class="${isPartialJd ? 'hidden ' : ''}text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/25 font-mono" title="Scored against full job description">Full JD</span>
-            ${isPartialJd ? `
-              <span id="jd-partial-badge-${safeId}" class="text-[10px] px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/25 font-mono" title="Employer page could not be loaded; score is provisional">Preview only — provisional</span>
-              <button type="button" id="btn-load-full-jd-${safeId}" data-opp-action="load-full-jd" data-job-id="${safeId}" class="text-[10px] px-2 py-0.5 rounded bg-[#242830] hover:bg-[#2B3036] text-[#D9A441] border border-[#D9A441]/30 font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">Load full description</button>
-            ` : ''}
-          </div>
-        </div>
-
-        <div id="jd-preview-${safeId}">
-          <p class="text-xs text-[#CBD5E1] leading-relaxed line-clamp-3">
-            ${_safeEscape(jdSummary)}
-          </p>
-        </div>
-
-        <div id="jd-full-${safeId}" data-partial="${isPartialJd ? '1' : '0'}" data-jd-partial="${isPartialJd ? '1' : '0'}" data-jd-job-id="${safeId}" class="hidden max-h-[420px] overflow-y-auto pr-1 text-xs text-[#CBD5E1] leading-relaxed">
-          <div class="jd-full-content prose prose-invert max-w-none text-xs text-[#CBD5E1] leading-relaxed space-y-2">
-            ${jdFullHtml}
-          </div>
-          <div class="partial-jd-notice-slot"></div>
-        </div>
-
-        ${hasExpandableJd ? `
-          <div class="pt-0.5 flex items-center justify-between">
-            <button type="button" data-opp-action="toggle-jd" data-job-id="${safeId}" ${isPartialJd ? 'data-opp-prefetch-jd="1" onmouseenter="hydrateJobDescription(this.getAttribute(\'data-job-id\'), { priority: false })"' : ''} id="btn-toggle-jd-${safeId}" class="text-[11px] font-semibold text-[#D9A441] hover:text-[#F59E0B] inline-flex items-center gap-1.5 transition-colors cursor-pointer active:scale-95">
-              <span>Read full description</span>
-              <svg id="icon-toggle-jd-${safeId}" class="w-3.5 h-3.5 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-            </button>
-          </div>
-        ` : ''}
-      </div>
-
-      <!-- 3. Skill Stack Section -->
-      <div class="js-card-required-stack pt-1 flex items-center gap-2 flex-wrap">
-        ${renderCardRequiredStackHtml(job)}
-      </div>
-
-      <!-- 4. Action Bar -->
-      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-3 border-t border-[#2B3036]/60">
-        <div class="text-[11px] text-[#9AA0A6] flex items-center gap-1.5 min-w-0 flex-1" title="${_safeEscape(footerSummaryText || 'Ready to tailor ATS resume & cover letter')}">
-          <span class="w-1.5 h-1.5 rounded-full bg-[#D9A441] shrink-0"></span>
-          <span class="truncate">${_safeEscape(footerSummaryText || 'Ready to tailor ATS resume & cover letter')}</span>
-        </div>
-
-        <div class="flex items-center gap-2 w-full sm:w-auto shrink-0 flex-wrap justify-end">
-          <button type="button" id="btn-delete-${safeId}" data-opp-action="delete-job" data-job-id="${safeId}" title="Delete permanently" aria-label="Delete job permanently" class="py-2 px-3 rounded-md text-xs font-medium bg-[#242830] hover:bg-[#2B3036] text-[#9AA0A6] hover:text-[#E5786D] border border-[#2B3036] hover:border-[#E5786D]/30 transition-all active:scale-[0.98] cursor-pointer flex items-center gap-1.5">
-            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-          </button>
-
-          ${safeExtUrl ? `
-            <a href="${_safeEscape(safeExtUrl)}" target="_blank" rel="noopener noreferrer" class="btn-listing-action py-2 px-3.5 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 active:scale-[0.98]">
-              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-              <span>View Posting</span>
-            </a>
-          ` : ''}
-
-          ${(() => {
-            const isTailoringThisJob = Boolean(window._tailoringJobIds && window._tailoringJobIds.has(String(job.id)));
-            if (isTailoringThisJob) {
-              return `<button type="button" data-opp-action="apply-job" data-job-id="${safeId}" id="btn-apply-${safeId}" disabled class="py-2 px-4 rounded-md text-xs font-semibold bg-[#D9A441]/85 text-[#14161A] transition-all flex items-center justify-center gap-2 cursor-wait shadow-xs opacity-90">
-                <svg class="w-4 h-4 animate-spin shrink-0" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
-                <span>Tailoring...</span>
-              </button>`;
-            }
-            return `<button type="button" data-opp-action="apply-job" data-job-id="${safeId}" id="btn-apply-${safeId}" class="btn-listing-action py-2 px-4 rounded-md text-xs font-semibold flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer">
-              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-              <span>Apply & Tailor PDF</span>
-            </button>`;
-          })()}
-        </div>
-      </div>
-    </div>
-  `;
+        `;
       }
+
+      function clearPendingSelectionState() {
+        window._selectedPendingJobId = null;
+        window._oppSelectionToken = (window._oppSelectionToken || 0) + 1;
+        try { sessionStorage.removeItem('jobryt_selected_pending_job'); } catch (_) {}
+        if (_detailStickyObserver) {
+          try { _detailStickyObserver.disconnect(); } catch (_) {}
+          _detailStickyObserver = null;
+        }
+        try { closePendingDetailSheet(); } catch (_) {}
+        const pane = document.getElementById('pending-job-detail-pane');
+        if (pane) pane.innerHTML = '';
+        try {
+          if (typeof window !== 'undefined' && /^#find-jobs\/job\//i.test(window.location.hash || '')) {
+            history.replaceState(null, '', '#find-jobs');
+          }
+        } catch (_) {}
+      }
+      window.clearPendingSelectionState = clearPendingSelectionState;
 
       function renderPendingJobs(jobs, isFilterZero = false) {
         const container = document.getElementById('pending-jobs-list');
         if (!container) return;
         bindPendingFeedDelegatedEvents(container);
+        const splitWorkspace = document.getElementById('pending-split-workspace');
+        const paginationEl = document.getElementById('opp-pagination-container');
 
         try {
           const jobList = Array.isArray(jobs) ? jobs : [];
@@ -886,79 +1312,92 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
           }
 
           if (isFilterZero) {
+            clearPendingSelectionState();
+            if (splitWorkspace) splitWorkspace.setAttribute('data-empty', 'true');
+            if (paginationEl) paginationEl.classList.add('hidden');
             container.innerHTML = `
-        <div data-opp-empty-state="filter-zero" class="glass-card rounded-2xl p-8 sm:p-10 text-center max-w-xl mx-auto space-y-4 my-4 border border-[#2B3036] shadow-xl">
-          <div class="w-12 h-12 rounded-xl bg-[#242830] border border-[#2B3036] flex items-center justify-center mx-auto text-[#9AA0A6]">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
-            </svg>
+        <div data-opp-empty-state="filter-zero" class="jr-empty-studio">
+          <div class="jr-empty-studio-inner">
+            <div class="jr-empty-studio-icon" aria-hidden="true">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+              </svg>
+            </div>
+            <div>
+              <h3 class="jr-empty-studio-title">No opportunities match your current filter</h3>
+              <p class="jr-empty-studio-sub">Try clearing your search query, lowering the match score threshold, or switching workplace mode.</p>
+            </div>
+            <div class="jr-empty-studio-actions">
+              <button type="button" data-opp-action="reset-opp-filters" class="jr-btn-primary">
+                <span>Reset Filters</span>
+              </button>
+            </div>
           </div>
-          <div class="space-y-1">
-            <h3 class="text-base font-bold text-[#E8E6E1]">No opportunities match your current filter</h3>
-            <p class="text-xs text-[#9AA0A6]">Try adjusting your search query, score threshold, or workplace mode filter.</p>
-          </div>
-          <button type="button" data-opp-action="reset-opp-filters"
-            class="px-4 py-2 rounded-lg text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] active:scale-95 cursor-pointer">
-            Reset Filters
-          </button>
         </div>
       `;
             return;
           }
 
           if (jobList.length === 0) {
+            clearPendingSelectionState();
+            window._allPendingJobs = [];
+            if (splitWorkspace) splitWorkspace.setAttribute('data-empty', 'true');
+            if (paginationEl) paginationEl.classList.add('hidden');
+
             const activeTitles = (window.targetRolesList && window.targetRolesList.length)
               ? window.targetRolesList.slice(0, 4).join(', ')
               : 'Configured in Settings';
             const activeLocs = (window.targetLocationsList && window.targetLocationsList.length)
               ? window.targetLocationsList.slice(0, 3).join(', ')
               : 'Global / Remote';
+            const readiness = window.currentStatus?.readiness;
+            const needsSetup = Boolean(readiness && !readiness.isComplete);
 
             container.innerHTML = `
-        <div class="glass-card rounded-2xl p-6 sm:p-8 text-center max-w-xl mx-auto space-y-5 my-4 border border-[#2B3036]/80 shadow-xl transition-all">
-          <div class="space-y-1.5">
-            <h3 class="text-base sm:text-lg font-bold text-[#E8E6E1] tracking-tight">
-              No job matches yet
-            </h3>
-            <p class="text-xs sm:text-sm text-[#9AA0A6] max-w-md mx-auto leading-relaxed">
-              Click Run Scan to find roles matching your saved titles and location.
-            </p>
-          </div>
-
-          <!-- Saved Search Summary -->
-          <div class="p-3 rounded-xl bg-[#111317] border border-[#2B3036] flex flex-col sm:flex-row items-center justify-around gap-2.5 text-left text-xs">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="text-[#9AA0A6] font-mono">Roles:</span>
-              <span class="font-medium text-[#E8E6E1] truncate">${escapeHtml(activeTitles)}</span>
-            </div>
-            <div class="h-4 w-px bg-[#2B3036] hidden sm:block"></div>
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="text-[#9AA0A6] font-mono">Location:</span>
-              <span class="font-medium text-[#E8E6E1] truncate">${escapeHtml(activeLocs)}</span>
-            </div>
-          </div>
-
-          <!-- Action CTA Buttons -->
-          <div class="flex items-center justify-center gap-2.5 flex-wrap">
-            <button onclick="triggerPipelineScan()" id="btn-empty-scan"
-              class="px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] flex items-center gap-2 active:scale-95 shadow-md shadow-[#D9A441]/20 cursor-pointer">
-              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        <div data-opp-empty-state="empty-queue" class="jr-empty-studio">
+          <div class="jr-empty-studio-inner">
+            <div class="jr-empty-studio-icon" aria-hidden="true">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
-              <span>Run Scan</span>
-            </button>
-            <button onclick="openScanModal()"
-              class="px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] flex items-center gap-2 active:scale-95 cursor-pointer">
-              <span>Scan Logs</span>
-            </button>
-          </div>
-          <div class="text-[11px] text-[#9AA0A6] font-mono">
-            <span id="opp-empty-threshold-label">Minimum match: ${(window.activeScoreThreshold || 60)}%</span>
+            </div>
+            <div>
+              <h3 class="jr-empty-studio-title">No job matches yet</h3>
+              <p class="jr-empty-studio-sub">
+                ${needsSetup
+                  ? 'Finish your quick setup above, then run a scan to discover roles matched to your verified resume.'
+                  : 'Run a live scan to discover fresh roles matching your saved titles, work mode, and location.'}
+              </p>
+            </div>
+            <div class="jr-empty-studio-meta">
+              <span>Roles: <strong>${escapeHtml(activeTitles)}</strong></span>
+              <span class="jr-empty-studio-sep hidden sm:inline-block" aria-hidden="true"></span>
+              <span>Location: <strong>${escapeHtml(activeLocs)}</strong></span>
+            </div>
+            <div class="jr-empty-studio-actions">
+              <button type="button" onclick="triggerPipelineScan()" id="btn-empty-scan" class="jr-btn-primary">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <span>Run Scan</span>
+              </button>
+              <button type="button" onclick="if (typeof selectNavTab === 'function') selectNavTab('custom');" class="jr-btn-secondary">
+                <span>Tailor Any Job</span>
+              </button>
+              <button type="button" onclick="openScanModal()" class="jr-btn-ghost">
+                <span>Scan Logs</span>
+              </button>
+            </div>
+            <div class="jr-empty-studio-foot">
+              <span id="opp-empty-threshold-label">Minimum match: ${(window.activeScoreThreshold || 60)}%</span>
+            </div>
           </div>
         </div>
       `;
             return;
           }
+
+          if (splitWorkspace) splitWorkspace.removeAttribute('data-empty');
 
           // Zero-Flicker DOM Reconciliation:
           // Check if the DOM already contains the exact same list of job cards in the exact same order
@@ -1005,6 +1444,21 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
             }
           }
           container.innerHTML = renderedCards.join('');
+
+          const hashJobId = getRequestedJobIdFromHash();
+          let savedJobId = null;
+          try { savedJobId = sessionStorage.getItem('jobryt_selected_pending_job'); } catch (_) {}
+          const preferredId = hashJobId || window._selectedPendingJobId || savedJobId;
+          const matchedPreferred = preferredId && jobList.find(j => String(j.id ?? j.job_id) === String(preferredId));
+          const initialJob = matchedPreferred || jobList[0] || null;
+          if (initialJob) {
+            selectPendingJob(String(initialJob.id ?? initialJob.job_id), {
+              openSheet: Boolean(hashJobId && window.innerWidth < 1280),
+              updateHash: Boolean(hashJobId)
+            });
+          } else {
+            renderJobDetailPane(null);
+          }
 
           // Background prefetch partial JDs as cards scroll into viewport (max 2 concurrent)
           initJdViewportPrefetch();
@@ -1377,7 +1831,18 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
 
           // 2. Multi-Criterion Sorting
           filtered.sort((a, b) => {
-            if (sortBy === 'scanned_time' || sortBy === 'scanned_desc') {
+            if (sortBy === 'early_applicant') {
+              const nowMs = Date.now();
+              const ageA = (nowMs - (new Date(a.posted_at || a.date_posted || a.created_at || a.created || 0).getTime() || 0)) / 3600000;
+              const ageB = (nowMs - (new Date(b.posted_at || b.date_posted || b.created_at || b.created || 0).getTime() || 0)) / 3600000;
+              const freshA = (ageA >= 0 && ageA <= 6) ? 1 : 0;
+              const freshB = (ageB >= 0 && ageB <= 6) ? 1 : 0;
+              if (freshB !== freshA) return freshB - freshA;
+              const scoreA = Number(a.score ?? a.match_score ?? a.overall_score) || 0;
+              const scoreB = Number(b.score ?? b.match_score ?? b.overall_score) || 0;
+              if (scoreB !== scoreA) return scoreB - scoreA;
+              if (ageA !== ageB) return ageA - ageB;
+            } else if (sortBy === 'scanned_time' || sortBy === 'scanned_desc') {
               const timeA = new Date(a.scanned_at || a.scannedAt || a.created_at || a.created || 0).getTime() || 0;
               const timeB = new Date(b.scanned_at || b.scannedAt || b.created_at || b.created || 0).getTime() || 0;
               if (timeB !== timeA) return timeB - timeA;
@@ -1713,15 +2178,29 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
               isScanWatcherActive = false;
               clearActiveScanMarker();
 
-              // Final synchronization once completed or if transitioning from active watcher
-              if (data.status === 'completed' || wasActive) {
+              // Final synchronization & unified scan-completion alert dispatch (JobrytAlerts)
+              const alertOutcome = (typeof window.JobrytAlerts !== 'undefined')
+                ? window.JobrytAlerts.onScanStatus(data, { wasRunning: wasActive })
+                : { isNewCompletion: false, qualifiedCount: 0 };
+
+              if (alertOutcome.isNewCompletion) {
+                loadPendingJobs(true);
+                if (typeof loadStatus === 'function') loadStatus();
+                if (alertOutcome.qualifiedCount > 0 && typeof showToast === 'function') {
+                  showToast(`${alertOutcome.qualifiedCount} new match${alertOutcome.qualifiedCount === 1 ? '' : 'es'} just arrived!`);
+                }
+              } else if (data.status === 'completed' || wasActive) {
                 loadPendingJobs(true);
                 if (typeof loadStatus === 'function') loadStatus();
               }
 
-              // Lightweight idle heartbeat (15s, paused while tab hidden) to auto-attach to cron/multi-tab scans
-              if (typeof document === 'undefined' || !document.hidden) {
+              // Idle heartbeat: 15s when visible; 30s when hidden IF alerts are enabled (so scheduled scans alert in background tabs)
+              const isVisible = (typeof document === 'undefined' || !document.hidden);
+              const keepBackgroundHeartbeat = Boolean(typeof window.JobrytAlerts !== 'undefined' && window.JobrytAlerts.hasAnyEnabled());
+              if (isVisible) {
                 scheduleNextScanPoll(15000);
+              } else if (keepBackgroundHeartbeat) {
+                scheduleNextScanPoll(30000);
               } else if (scanPollTimer) {
                 clearTimeout(scanPollTimer);
                 scanPollTimer = null;
@@ -2279,6 +2758,10 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
         }
 
         async function applyToJob(jobId, skipLowFitWarning = false) {
+          // Seamless mobile handoff: auto-dismiss the bottom detail sheet so Tailoring / Package modal takes center stage immediately
+          if (typeof window !== 'undefined' && window.innerWidth < 1280 && typeof closePendingDetailSheet === 'function') {
+            closePendingDetailSheet({ fromPopState: true });
+          }
           if (!skipLowFitWarning) {
             let job = null;
             if (Array.isArray(window._allPendingJobs)) {
@@ -2475,12 +2958,14 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
             if (t === tabName) {
               if (panel) panel.classList.remove('hidden');
               if (btn) {
-                btn.className = 'flex-1 py-1.5 px-3 rounded text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-[#D9A441] text-[#14161A] shadow-xs cursor-pointer whitespace-nowrap';
+                btn.className = 'jr-pkg-tab-btn jr-pkg-tab-active';
+                btn.setAttribute('aria-selected', 'true');
               }
             } else {
               if (panel) panel.classList.add('hidden');
               if (btn) {
-                btn.className = 'flex-1 py-1.5 px-3 rounded text-xs font-medium flex items-center justify-center gap-1.5 transition-all text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer whitespace-nowrap';
+                btn.className = 'jr-pkg-tab-btn';
+                btn.setAttribute('aria-selected', 'false');
               }
             }
           });
@@ -3305,19 +3790,19 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
           return `
     <span class="text-[10px] text-[#9AA0A6] uppercase tracking-wider font-semibold shrink-0">Required Skills:</span>
     ${matchedSkills.map(s => `
-      <span class="px-2 py-0.5 text-[11px] font-mono rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1">
+      <span class="px-2 py-0.5 text-[11px] font-mono rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1 whitespace-nowrap">
         <svg class="w-3 h-3 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
         <span>${_safeEscape(s)}</span>
       </span>
     `).join('')}
     ${supportedSkills.map(s => `
-      <span class="px-2 py-0.5 text-[11px] font-mono rounded-md bg-[#D9A441]/10 text-[#D9A441] border border-[#D9A441]/25 inline-flex items-center gap-1" title="Evidenced in work experience">
+      <span class="px-2 py-0.5 text-[11px] font-mono rounded-md bg-[#D9A441]/10 text-[#D9A441] border border-[#D9A441]/25 inline-flex items-center gap-1 whitespace-nowrap" title="Evidenced in work experience">
         <span>ℹ</span>
         <span>${_safeEscape(s)}</span>
       </span>
     `).join('')}
     ${otherSkills.map(s => `
-      <span class="px-2 py-0.5 text-[11px] font-mono rounded-md bg-[#242830] text-[#CBD5E1] border border-[#2B3036]">
+      <span class="px-2 py-0.5 text-[11px] font-mono rounded-md bg-[#242830] text-[#CBD5E1] border border-[#2B3036] inline-flex items-center whitespace-nowrap">
         ${_safeEscape(s)}
       </span>
     `).join('')}
@@ -3325,8 +3810,8 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
       const low = s.toLowerCase();
       const isOptionalOnly = prefSet.has(low) && !reqSet.has(low);
       return isOptionalOnly
-        ? `<span class="px-2 py-0.5 text-[10px] font-mono rounded-md bg-slate-500/10 text-[#9AA0A6] border border-[#2B3036]" title="Listed as preferred / asset in job description">Asset: ${_safeEscape(s)}</span>`
-        : `<span class="px-2 py-0.5 text-[10px] font-mono rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/20">Needs: ${_safeEscape(s)}</span>`;
+        ? `<span class="px-2 py-0.5 text-[10px] font-mono rounded-md bg-slate-500/10 text-[#9AA0A6] border border-[#2B3036] inline-flex items-center whitespace-nowrap" title="Listed as preferred / asset in job description">Asset: ${_safeEscape(s)}</span>`
+        : `<span class="px-2 py-0.5 text-[10px] font-mono rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/20 inline-flex items-center whitespace-nowrap">Needs: ${_safeEscape(s)}</span>`;
     }).join('')}
     ${(hiddenCount > 0 || isExpanded) && jobIdStr ? `
       <button type="button" data-opp-action="toggle-more-skills" data-job-id="${_safeEscape(jobIdStr)}" class="px-2 py-0.5 text-[10px] font-mono rounded-md bg-[#242830] hover:bg-[#2B3036] text-[#D9A441] border border-[#D9A441]/30 transition-colors cursor-pointer">
@@ -4045,16 +4530,16 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
                   ? '<span class="px-1.5 py-0.2 rounded text-[9px] bg-slate-500/20 text-slate-300 border border-slate-500/30 font-sans shrink-0">Bonus</span>'
                   : '';
                 return `
-        <li class="flex items-center justify-between gap-2 p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-amber-200">
-          <div class="flex items-center gap-2.5 min-w-0">
+        <li class="jr-gap-row">
+          <div class="flex items-center gap-2 min-w-0">
             <input type="checkbox" id="gap-chk-${idx}" data-skill="${escapeHtml(itemLabel)}" data-job-id="${escapeHtml(jobId)}" onchange="if(this.checked){ confirmModalSkill(this); }"
-              class="rounded border-amber-500/40 text-amber-500 focus:ring-amber-400 cursor-pointer h-4 w-4 bg-[#14161A] shrink-0" />
-            <label for="gap-chk-${idx}" class="text-xs truncate cursor-pointer font-medium">${escapeHtml(itemLabel)}</label>
+              class="jr-gap-checkbox cursor-pointer h-3.5 w-3.5 shrink-0" />
+            <label for="gap-chk-${idx}" class="jr-gap-label truncate cursor-pointer">${escapeHtml(itemLabel)}</label>
             ${bonusPill}
           </div>
           <button type="button" data-skill="${escapeHtml(itemLabel)}" data-job-id="${escapeHtml(jobId)}" onclick="confirmModalSkill(this)"
-            class="px-2 py-0.5 rounded text-[10px] bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 font-semibold cursor-pointer transition-colors shrink-0 whitespace-nowrap">
-            + Confirm &amp; Add
+            class="jr-gap-add-btn shrink-0 whitespace-nowrap">
+            + Add
           </button>
         </li>
       `;

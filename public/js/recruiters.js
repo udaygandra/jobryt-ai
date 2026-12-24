@@ -18,8 +18,9 @@ function switchRecruiterSubTab(tab) {
     if (panel) panel.classList.toggle('hidden', t !== active);
     if (btn) {
       btn.className = t === active
-        ? 'px-3 py-1.5 rounded-md text-xs font-semibold bg-[#D9A441] text-[#14161A] cursor-pointer whitespace-nowrap flex items-center gap-1.5'
-        : 'px-3 py-1.5 rounded-md text-xs font-medium text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer whitespace-nowrap flex items-center gap-1.5';
+        ? 'jr-seg-tab active jr-pkg-tab-active'
+        : 'jr-seg-tab';
+      btn.setAttribute('aria-selected', t === active ? 'true' : 'false');
     }
   });
 }
@@ -70,37 +71,56 @@ window.loadRecruitersHub = loadRecruitersHub;
 function renderAppliedQuickPicks() {
   const wrap = document.getElementById('rec-quick-picks');
   if (!wrap) return;
-  let jobs = [];
+  let appliedJobs = [];
   if (typeof appliedJobsCache !== 'undefined') {
     if (appliedJobsCache instanceof Map) {
-      jobs = Array.from(appliedJobsCache.values());
+      appliedJobs = Array.from(appliedJobsCache.values());
     } else if (Array.isArray(appliedJobsCache)) {
-      jobs = appliedJobsCache;
+      appliedJobs = appliedJobsCache;
     }
   }
+  const pendingJobs = Array.isArray(window.allLoadedPendingJobs) && window.allLoadedPendingJobs.length
+    ? window.allLoadedPendingJobs
+    : (Array.isArray(window._allPendingJobs) ? window._allPendingJobs : []);
+
   const seen = new Set();
   const unique = [];
-  for (const j of jobs) {
+  for (const j of appliedJobs) {
     const key = `${(j.company || '').toLowerCase()}::${(j.title || '').toLowerCase()}`;
     if (!j.company || seen.has(key)) continue;
     seen.add(key);
-    unique.push(j);
+    unique.push({ ...j, _pickKind: 'applied' });
+    if (unique.length >= 5) break;
+  }
+  for (const j of pendingJobs) {
     if (unique.length >= 8) break;
+    const key = `${(j.company || '').toLowerCase()}::${(j.title || '').toLowerCase()}`;
+    if (!j.company || seen.has(key)) continue;
+    seen.add(key);
+    unique.push({ ...j, _pickKind: 'match' });
   }
   if (unique.length === 0) {
-    wrap.innerHTML = '<span class="text-[11px] text-[#9AA0A6]">Apply to or save jobs to see 1-click company shortcuts here.</span>';
+    wrap.innerHTML = '<span class="text-[11px] text-[#9AA0A6]">Run a job scan or save an application to see 1-click company referral shortcuts here.</span>';
     return;
   }
-  wrap.innerHTML = unique.map(j => `
-    <button type="button"
-      data-rec-company="${escapeHtml(j.company || '')}"
-      data-rec-role="${escapeHtml(j.title || '')}"
-      data-rec-city="${escapeHtml(j.location || '')}"
-      onclick="openRecruitersFromDataset(this)"
-      class="px-2.5 py-1 rounded-full text-[11px] bg-[#1C1F24] hover:bg-[#242830] text-[#E8E6E1] border border-[#2B3036] hover:border-[#D9A441]/50 cursor-pointer transition-colors">
-      ${escapeHtml(j.company)} <span class="text-[#9AA0A6]">· ${escapeHtml((j.title || '').slice(0, 26))}</span>
-    </button>
-  `).join('');
+  wrap.innerHTML = unique.map(j => {
+    const scoreVal = Number(j.score ?? j.match_score ?? 0);
+    const pill = j._pickKind === 'applied'
+      ? '<span class="text-[10px] font-mono text-[#5FA8A0]">Applied</span>'
+      : (scoreVal > 0 ? `<span class="text-[10px] font-mono text-[#D9A441]">${Math.round(scoreVal)}%</span>` : '');
+    return `
+      <button type="button"
+        data-rec-company="${escapeHtml(j.company || '')}"
+        data-rec-role="${escapeHtml(j.title || '')}"
+        data-rec-city="${escapeHtml(j.location || '')}"
+        onclick="openRecruitersFromDataset(this)"
+        class="px-2.5 py-1 rounded-full text-[11px] bg-[var(--jr-subtle)] hover:bg-[var(--jr-surface)] text-[var(--jr-ink)] border border-[var(--jr-hairline)] hover:border-[var(--jr-brand)] cursor-pointer transition-colors inline-flex items-center gap-1.5">
+        <span class="font-medium">${escapeHtml(j.company)}</span>
+        <span class="text-[var(--jr-ink-muted)]">· ${escapeHtml((j.title || '').slice(0, 24))}</span>
+        ${pill}
+      </button>
+    `;
+  }).join('');
 }
 window.renderAppliedQuickPicks = renderAppliedQuickPicks;
 

@@ -1178,6 +1178,9 @@ async function loadSettings(preloadedSettings = null) {
     const cfgScope = document.getElementById('cfg-scope');
     const cfgWorktype = document.getElementById('cfg-worktype');
     if (cfgWorktype) cfgWorktype.value = currentSettings.work_type || 'Open to All';
+    if (currentSettings.notifications && typeof syncNotificationCheckboxes === 'function') {
+      syncNotificationCheckboxes(currentSettings.notifications);
+    }
 
     if (!preloadedSettings) {
       try {
@@ -1196,20 +1199,34 @@ async function loadSettings(preloadedSettings = null) {
 
     setupTagInputListeners();
 
-    // 1. Target Roles: Populate directly from search settings first!
+    // 1. Target Roles: Populate directly from search settings first (case-insensitive dedupe)
+    const _dedupeList = (arr, cap) => {
+      const seen = new Set();
+      const out = [];
+      for (const item of (Array.isArray(arr) ? arr : [])) {
+        const clean = String(item || '').trim();
+        if (!clean) continue;
+        const key = clean.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(clean);
+        if (out.length >= cap) break;
+      }
+      return out;
+    };
     if (Array.isArray(currentSettings.target_titles) && currentSettings.target_titles.length > 0) {
-      window.targetRolesList = [...currentSettings.target_titles];
+      window.targetRolesList = _dedupeList(currentSettings.target_titles, 10);
     } else if (Array.isArray(currentSettings.target_roles) && currentSettings.target_roles.length > 0) {
-      window.targetRolesList = [...currentSettings.target_roles];
+      window.targetRolesList = _dedupeList(currentSettings.target_roles, 10);
     } else {
       window.targetRolesList = [];
     }
 
-    // 2. Target Locations: Populate directly from search settings first!
+    // 2. Target Locations: Populate directly from search settings first (case-insensitive dedupe)
     if (Array.isArray(currentSettings.locations) && currentSettings.locations.length > 0) {
-      window.targetLocationsList = [...currentSettings.locations];
+      window.targetLocationsList = _dedupeList(currentSettings.locations, 5);
     } else if (Array.isArray(currentSettings.target_locations) && currentSettings.target_locations.length > 0) {
-      window.targetLocationsList = [...currentSettings.target_locations];
+      window.targetLocationsList = _dedupeList(currentSettings.target_locations, 5);
     } else {
       window.targetLocationsList = [];
     }
@@ -1357,7 +1374,7 @@ function updateSettingsSaveIndicator(status) {
     el.className = 'text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 inline-flex text-[#D9A441] bg-[#D9A441]/10 border border-[#D9A441]/20';
     el.innerHTML = '<span class="inline-block w-1.5 h-1.5 rounded-full bg-[#D9A441] animate-pulse"></span> Unsaved changes';
   } else if (status === 'saving') {
-    el.className = 'text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 inline-flex text-[#60A5FA] bg-[#60A5FA]/10 border border-[#60A5FA]/20';
+    el.className = 'text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 inline-flex text-[#D9A441] bg-[#D9A441]/10 border border-[#D9A441]/25';
     el.innerHTML = '<span class="inline-block animate-spin">⟳</span> Saving...';
   } else if (status === 'saved') {
     el.className = 'text-[11px] font-mono px-2 py-0.5 rounded items-center gap-1.5 inline-flex text-[#34D399] bg-[#34D399]/10 border border-[#34D399]/20 transition-opacity duration-1000';
@@ -1418,6 +1435,9 @@ async function executeSettingsAutoSave() {
     if (data.success && data.settings) {
       currentSettings = data.settings;
       updateSettingsSaveIndicator('saved');
+      if (typeof window.refreshReadinessNow === 'function') {
+        window.refreshReadinessNow();
+      }
     } else {
       updateSettingsSaveIndicator('dirty');
     }
@@ -1908,6 +1928,13 @@ function updateSettingsTabBadges() {
   }
 
   const connected = hasConnectedAiKey();
+  const navSettingsDot = document.getElementById('tab-tg-status-dot');
+  if (navSettingsDot) {
+    navSettingsDot.className = connected
+      ? 'w-1.5 h-1.5 rounded-full bg-emerald-400'
+      : 'w-1.5 h-1.5 rounded-full bg-amber-400';
+    navSettingsDot.title = connected ? 'AI engine connected' : 'Setup needed: connect AI key';
+  }
   const aiBadge = document.getElementById('tab-badge-ai');
   if (aiBadge) {
     aiBadge.classList.toggle('is-warn', !connected);
@@ -2000,41 +2027,47 @@ window.closeSettingsResetModal = closeSettingsResetModal;
 
 // ── Autonomous Background Scanner & Multi-Time Daily Scheduler ──────────────
 const SCHEDULER_PRESETS = {
+  FIRST_APPLICANT: {
+    cron: '*/30 8-19 * * 1-5',
+    times: [],
+    label: 'First Applicant (Every 30 min, 8 AM–7 PM Mon–Fri)',
+    desc: 'Scanning every 30 min during weekday hiring hours (8 AM – 7 PM)'
+  },
   DAILY: {
     cron: '30 8 * * *',
     times: ['08:30'],
-    label: '1x Daily Morning (8:30 AM)',
-    desc: '⏰ Scanning: 1x daily morning sweep at 8:30 AM local'
+    label: 'Daily Digest (8:30 AM)',
+    desc: 'Scanning once daily at 8:30 AM local'
   },
   TWICE: {
     cron: '30 8,17 * * *',
     times: ['08:30', '17:30'],
     label: '2x Morning & Evening (8:30 AM & 5:30 PM)',
-    desc: '⏰ Scanning: 2x daily at 8:30 AM & 5:30 PM'
+    desc: 'Scanning 2x daily at 8:30 AM & 5:30 PM'
   },
   '3X': {
     cron: '30 8,13,17 * * *',
     times: ['08:30', '13:00', '17:30'],
-    label: '3x Workday Pulse (8:30 AM, 1 PM, 5:30 PM)',
-    desc: '⏰ Scanning: 3x daily during active recruiter posting hours'
+    label: 'Balanced (8:30 AM, 1:00 PM, 5:30 PM)',
+    desc: 'Scanning 3x daily during active recruiter posting hours'
   },
   '5X': {
     cron: '30 8,11,14,17,20 * * *',
     times: ['08:30', '11:30', '14:30', '17:30', '20:30'],
-    label: '5x Peak Coverage (Every 3-4 Hours)',
-    desc: '⏰ Scanning: 5x peak daily sweeps across 24h clock'
+    label: '5x Peak Coverage',
+    desc: 'Scanning 5x daily across the day'
   },
   '4H': {
     cron: '0 */4 * * *',
-    times: ['00:00', '04:00', '08:00', '12:00', '16:00'],
+    times: [],
     label: 'Every 4 Hours',
-    desc: '⏰ Scanning: Active search mode, every 4 hours'
+    desc: 'Scanning every 4 hours (0 */4 * * *)'
   },
   CUSTOM: {
     cron: '30 8 * * *',
     times: ['08:30'],
     label: 'Custom Daily Schedule',
-    desc: '⏰ Scanning: Custom daily schedule'
+    desc: 'Scanning on custom daily schedule'
   }
 };
 
@@ -2176,34 +2209,57 @@ function updateCronFromCustomTimes() {
 
 function highlightActivePresetCard(preset) {
   document.querySelectorAll('.sched-preset-card').forEach(card => {
-    card.classList.remove('border-[#D9A441]', 'ring-1', 'ring-[#D9A441]/30');
+    card.classList.remove('border-[#D9A441]', 'ring-1', 'ring-[#D9A441]/30', 'jr-cadence-active');
     card.classList.add('border-[#2B3036]');
+    card.setAttribute('aria-pressed', 'false');
   });
   if (preset) {
     const activeCard = document.getElementById(`sched-card-${preset}`);
     if (activeCard) {
       activeCard.classList.remove('border-[#2B3036]');
-      activeCard.classList.add('border-[#D9A441]', 'ring-1', 'ring-[#D9A441]/30');
+      activeCard.classList.add('border-[#D9A441]', 'ring-1', 'ring-[#D9A441]/30', 'jr-cadence-active');
+      activeCard.setAttribute('aria-pressed', 'true');
     }
   }
 }
 
+let _schedAutoSaveTimer = null;
+let _schedUserRevision = 0;
+function triggerSchedulerAutoSave(delay = 700, { force = false } = {}) {
+  if (!force && window._isLoadingSettings) return;
+  clearTimeout(_schedAutoSaveTimer);
+  _schedAutoSaveTimer = setTimeout(() => {
+    if (typeof saveSchedulerSettings === 'function') saveSchedulerSettings();
+  }, delay);
+}
+window.triggerSchedulerAutoSave = triggerSchedulerAutoSave;
+
 function selectSchedulerPreset(preset) {
+  _schedUserRevision++;
   const cfg = SCHEDULER_PRESETS[preset] || SCHEDULER_PRESETS.DAILY;
   const hiddenPreset = document.getElementById('sched-preset-select');
   if (hiddenPreset) hiddenPreset.value = preset;
+  const cronInput = document.getElementById('sched-cron-input');
 
-  if (cfg.times) {
+  if (preset === '4H' || preset === 'FIRST_APPLICANT') {
+    currentCustomTimes = [];
+    if (cronInput) cronInput.value = cfg.cron;
+  } else if (cfg.times && cfg.times.length > 0) {
     currentCustomTimes = [...cfg.times];
   }
 
   highlightActivePresetCard(preset);
-  renderScheduleTimeSlots(currentCustomTimes);
+  if (currentCustomTimes.length > 0) {
+    renderScheduleTimeSlots(currentCustomTimes);
+  } else if (cronInput) {
+    cronInput.value = cfg.cron;
+  }
   markSchedulerDirty();
+  triggerSchedulerAutoSave(250, { force: true });
 }
 window.selectSchedulerPreset = selectSchedulerPreset;
 
-function onSchedulerToggleChange() {
+function onSchedulerToggleChange(userInitiated = false) {
   const toggle = document.getElementById('sched-enabled');
   const track = document.getElementById('sched-toggle-track');
   const thumb = document.getElementById('sched-toggle-thumb');
@@ -2214,7 +2270,7 @@ function onSchedulerToggleChange() {
   if (!toggle) return;
 
   const isEnabled = toggle.checked;
-  if (label) label.innerText = isEnabled ? 'Automatic Search Active' : 'Automatic Search Paused';
+  if (label) label.innerText = isEnabled ? 'On' : 'Paused';
 
   if (track && thumb) {
     if (isEnabled) {
@@ -2231,33 +2287,22 @@ function onSchedulerToggleChange() {
   }
 
   if (badge) {
-    if (isEnabled) {
-      badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25';
-      badge.innerHTML = '● Active';
-    } else {
-      badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-slate-500/10 text-slate-400 border border-slate-500/25';
-      badge.innerHTML = '○ Paused';
-    }
+    badge.innerHTML = isEnabled ? 'Active' : 'Paused';
   }
 
   if (configPanel) {
-    if (isEnabled) {
-      configPanel.classList.remove('hidden');
-    } else {
-      configPanel.classList.add('hidden');
-    }
+    configPanel.classList.toggle('hidden', !isEnabled);
   }
   if (disabledNotice) {
-    if (isEnabled) {
-      disabledNotice.classList.add('hidden');
-    } else {
-      disabledNotice.classList.remove('hidden');
-    }
+    disabledNotice.classList.toggle('hidden', isEnabled);
+  }
+  if (userInitiated) {
+    triggerSchedulerAutoSave(200, { force: true });
   }
 }
 window.onSchedulerToggleChange = onSchedulerToggleChange;
 
-function onSchedulerTimezoneChange(tz) {
+function onSchedulerTimezoneChange(tz, userInitiated = false) {
   const helper = document.getElementById('sched-tz-helper');
   if (helper) {
     if (tz === 'AUTO') {
@@ -2266,13 +2311,18 @@ function onSchedulerTimezoneChange(tz) {
       helper.innerText = `Synchronized to ${tz}`;
     }
   }
+  if (userInitiated) {
+    triggerSchedulerAutoSave(250, { force: true });
+  }
 }
 window.onSchedulerTimezoneChange = onSchedulerTimezoneChange;
 
 async function loadSchedulerSettings() {
+  const startRev = _schedUserRevision;
   try {
     const res = await fetch('/api/scheduler');
     const data = await res.json();
+    if (_schedUserRevision !== startRev) return;
     currentSchedulerData = data;
 
     const toggle = document.getElementById('sched-enabled');
@@ -2299,9 +2349,14 @@ async function loadSchedulerSettings() {
       }
     }
 
-    if (tzSelect && data.timezone) {
-      tzSelect.value = data.timezone;
-      onSchedulerTimezoneChange(data.timezone);
+    if (tzSelect) {
+      const tzVal = data.timezone === 'AUTO' ? 'AUTO' : (data.timezoneExplicit ? data.timezone : 'AUTO');
+      tzSelect.value = tzVal;
+      onSchedulerTimezoneChange(tzVal);
+      if (tzVal === 'AUTO' && data.effectiveTimezone) {
+        const helper = document.getElementById('sched-tz-helper');
+        if (helper) helper.innerText = `Auto-detected: ${data.effectiveTimezone}`;
+      }
     }
 
     if (cronInput && data.schedule) {
@@ -2310,14 +2365,18 @@ async function loadSchedulerSettings() {
 
     if (Array.isArray(data.custom_times) && data.custom_times.length > 0) {
       currentCustomTimes = [...data.custom_times];
-    } else if (data.preset && SCHEDULER_PRESETS[data.preset]?.times) {
+    } else if (data.preset && SCHEDULER_PRESETS[data.preset]?.times && SCHEDULER_PRESETS[data.preset].times.length > 0) {
       currentCustomTimes = [...SCHEDULER_PRESETS[data.preset].times];
     } else {
       currentCustomTimes = ['08:30'];
     }
 
     let activePreset = data.preset || 'DAILY';
-    if (data.schedule === '30 8,17 * * *' || data.schedule === '0 9,17 * * *') {
+    if (data.schedule === '*/30 8-19 * * 1-5') {
+      activePreset = 'FIRST_APPLICANT';
+    } else if (data.schedule === '0 */4 * * *') {
+      activePreset = '4H';
+    } else if (data.schedule === '30 8,17 * * *' || data.schedule === '0 9,17 * * *') {
       activePreset = 'TWICE';
     } else if (data.schedule === '30 8,13,17 * * *' || data.schedule === '0 8,13,18 * * *') {
       activePreset = '3X';
@@ -2326,11 +2385,50 @@ async function loadSchedulerSettings() {
     } else if (data.schedule === '30 8 * * *' || data.schedule === '0 9 * * *') {
       activePreset = 'DAILY';
     }
+    const hiddenPreset = document.getElementById('sched-preset-select');
+    if (hiddenPreset) hiddenPreset.value = activePreset;
     highlightActivePresetCard(activePreset);
     renderScheduleTimeSlots(currentCustomTimes);
 
+    // Update compact timezone pill in header
+    const tzPill = document.getElementById('sched-tz-pill');
+    if (tzPill && data.effectiveTimezone) {
+      tzPill.textContent = data.timezoneExplicit ? data.effectiveTimezone : `${data.effectiveTimezone} · Auto`;
+    }
+
     // Apply visibility state & toggle pill styling
-    onSchedulerToggleChange();
+    onSchedulerToggleChange(false);
+
+    // Sync opt-in Scan Alerts UI
+    if (typeof loadNotificationSettings === 'function') {
+      loadNotificationSettings();
+    }
+
+    // Update live scheduler telemetry strip (Armed / Next Run / Last Run)
+    const armedPill = document.getElementById('sched-armed-pill');
+    const nextRunEl = document.getElementById('sched-next-run-label');
+    const lastSummaryEl = document.getElementById('sched-last-run-summary');
+    if (armedPill) {
+      if (data.enabled && (data.armedJobsCount || 0) > 0) {
+        armedPill.textContent = `● Armed (${data.armedJobsCount} job${data.armedJobsCount === 1 ? '' : 's'})`;
+        armedPill.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[#5FA8A0]/15 text-[#5FA8A0] border border-[#5FA8A0]/30';
+      } else {
+        armedPill.textContent = '○ Paused';
+        armedPill.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[var(--jr-subtle)] text-[var(--jr-ink-muted)] border border-[var(--jr-hairline)]';
+      }
+    }
+    if (nextRunEl) {
+      nextRunEl.textContent = data.nextRunLocal || (data.enabled ? `Scheduled (${data.effectiveTimezone || 'UTC'})` : 'Paused');
+    }
+    if (lastSummaryEl) {
+      if (data.lastRun) {
+        const d = new Date(data.lastRun);
+        const statusTxt = data.lastRunStatus === 'success' ? `${data.lastRunQualifiedCount || 0} matches` : (data.lastRunStatus || 'done');
+        lastSummaryEl.textContent = `${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (${statusTxt})`;
+      } else {
+        lastSummaryEl.textContent = 'Not run yet';
+      }
+    }
 
     if (lastRunLabel) {
       if (data.lastRun) {
@@ -2366,11 +2464,15 @@ async function saveSchedulerSettings() {
   const presetKey = presetSelect ? presetSelect.value : 'DAILY';
   const presetInfo = SCHEDULER_PRESETS[presetKey] || SCHEDULER_PRESETS.DAILY;
 
+  const description = (presetKey !== 'CUSTOM' && presetInfo?.label)
+    ? presetInfo.label
+    : (humanSummary ? humanSummary.innerText.replace(/^⏰\s*Scanning:\s*/, '') : presetInfo.label);
+
   const payload = {
     enabled: toggle ? toggle.checked : true,
     preset: presetKey,
     schedule: cronInput ? cronInput.value.trim() : presetInfo.cron,
-    description: humanSummary ? humanSummary.innerText.replace('⏰ Scanning: ', '') : presetInfo.label,
+    description,
     timezone: tzSelect ? tzSelect.value : 'AUTO',
     custom_times: currentCustomTimes
   };
@@ -2445,6 +2547,159 @@ async function triggerBackgroundScanNow() {
   }
 }
 
+// ── Phase 218: Scan Alerts Settings UI (Delegates to window.JobrytAlerts) ──
+function updateBrowserNotifStatusPill() {
+  const pill = document.getElementById('notif-browser-status');
+  if (!pill) return;
+  if (typeof Notification === 'undefined') {
+    pill.textContent = 'Unsupported';
+    return;
+  }
+  if (Notification.permission === 'granted') {
+    pill.textContent = 'Allowed';
+    pill.className = 'text-[10px] font-mono text-[#5FA8A0]';
+  } else if (Notification.permission === 'denied') {
+    pill.textContent = 'Blocked in browser';
+    pill.className = 'text-[10px] font-mono text-rose-400';
+  } else {
+    pill.textContent = '';
+  }
+}
+
+function syncNotificationCheckboxes(prefs) {
+  const p = (typeof window.JobrytAlerts !== 'undefined')
+    ? window.JobrytAlerts.setPrefs(prefs)
+    : {
+        sound_enabled: Boolean(prefs?.sound_enabled),
+        browser_push_enabled: Boolean(prefs?.browser_push_enabled),
+        only_if_matches: prefs?.only_if_matches !== undefined ? Boolean(prefs.only_if_matches) : true
+      };
+  const sEl = document.getElementById('notif-sound-enabled');
+  const bEl = document.getElementById('notif-browser-enabled');
+  const mEl = document.getElementById('notif-only-matches');
+  if (sEl) sEl.checked = p.sound_enabled;
+  if (bEl) bEl.checked = p.browser_push_enabled;
+  if (mEl) mEl.checked = p.only_if_matches;
+  updateBrowserNotifStatusPill();
+}
+
+async function loadNotificationSettings() {
+  if (typeof window.JobrytAlerts !== 'undefined') {
+    syncNotificationCheckboxes(window.JobrytAlerts.getPrefs());
+  }
+  try {
+    const res = await fetch('/api/settings');
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && data.notifications) {
+      syncNotificationCheckboxes(data.notifications);
+    }
+  } catch (_) {}
+}
+window.loadNotificationSettings = loadNotificationSettings;
+
+async function saveNotificationSettings() {
+  const sEl = document.getElementById('notif-sound-enabled');
+  const bEl = document.getElementById('notif-browser-enabled');
+  const mEl = document.getElementById('notif-only-matches');
+  const notifications = (typeof window.JobrytAlerts !== 'undefined')
+    ? window.JobrytAlerts.setPrefs({
+        sound_enabled: Boolean(sEl && sEl.checked),
+        browser_push_enabled: Boolean(bEl && bEl.checked),
+        only_if_matches: mEl ? Boolean(mEl.checked) : true
+      })
+    : {
+        sound_enabled: Boolean(sEl && sEl.checked),
+        browser_push_enabled: Boolean(bEl && bEl.checked),
+        only_if_matches: mEl ? Boolean(mEl.checked) : true
+      };
+  try {
+    await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ notifications })
+    });
+  } catch (_) {}
+}
+window.saveNotificationSettings = saveNotificationSettings;
+
+async function onNotifSoundToggle(enabled) {
+  if (enabled && typeof window.playScanCompleteSound === 'function') {
+    window.playScanCompleteSound(1);
+  }
+  await saveNotificationSettings();
+  showToast(enabled ? 'Scan sound chime enabled' : 'Scan sound chime muted');
+}
+window.onNotifSoundToggle = onNotifSoundToggle;
+
+async function onNotifBrowserToggle(enabled) {
+  const bEl = document.getElementById('notif-browser-enabled');
+  if (enabled) {
+    if (typeof Notification === 'undefined') {
+      if (bEl) bEl.checked = false;
+      showToast('Browser notifications are not supported in this browser.', 'warning');
+      updateBrowserNotifStatusPill();
+      return;
+    }
+    if (Notification.permission === 'default') {
+      try {
+        const perm = await Notification.requestPermission();
+        updateBrowserNotifStatusPill();
+        if (perm !== 'granted') {
+          if (bEl) bEl.checked = false;
+          showToast('Browser notification permission was not granted.', 'warning');
+          await saveNotificationSettings();
+          return;
+        }
+      } catch (_) {
+        if (bEl) bEl.checked = false;
+        return;
+      }
+    } else if (Notification.permission === 'denied') {
+      if (bEl) bEl.checked = false;
+      updateBrowserNotifStatusPill();
+      showToast('Notifications are blocked in your browser site settings.', 'warning');
+      await saveNotificationSettings();
+      return;
+    }
+  }
+  updateBrowserNotifStatusPill();
+  await saveNotificationSettings();
+  showToast(enabled ? 'Browser scan notifications enabled' : 'Browser scan notifications disabled');
+}
+window.onNotifBrowserToggle = onNotifBrowserToggle;
+
+function testScanAlertSound() {
+  if (typeof window.playScanCompleteSound === 'function') {
+    window.playScanCompleteSound(3);
+  }
+  showToast('Played test scan chime');
+}
+window.testScanAlertSound = testScanAlertSound;
+
+async function testBrowserScanAlert() {
+  if (typeof Notification === 'undefined') {
+    showToast('Browser notifications are not supported here.', 'warning');
+    return;
+  }
+  if (Notification.permission === 'default') {
+    await Notification.requestPermission();
+    updateBrowserNotifStatusPill();
+  }
+  if (Notification.permission !== 'granted') {
+    showToast('Allow browser notifications first to preview an alert.', 'warning');
+    return;
+  }
+  if (typeof window.showBrowserScanNotification === 'function') {
+    await window.showBrowserScanNotification({
+      qualifiedCount: 3,
+      totalFetched: 42,
+      topRole: 'Sample Fresh Role'
+    });
+  }
+}
+window.testBrowserScanAlert = testBrowserScanAlert;
+
 // ── Maintenance & Reset Handlers ──────────────────────────────────────────
 async function executeSettingsReset(action) {
   if (action === 'clear_queue' || action === 'clear_and_rescan') {
@@ -2508,6 +2763,12 @@ async function executeSettingsReset(action) {
     const data = await res.json();
     if (data.success) {
       showToast(`✅ ${data.message}`);
+      if (action === 'fresh_start' || action === 'reset_resume_and_opportunities' || action === 'clear_queue' || action === 'clear_and_rescan') {
+        if (typeof window.clearPendingSelectionState === 'function') window.clearPendingSelectionState();
+        if (typeof window.closeAppliedDetailDrawer === 'function') window.closeAppliedDetailDrawer();
+        window.allLoadedPendingJobs = [];
+        window._allPendingJobs = [];
+      }
       if (action === 'fresh_start' || action === 'reset_resume_and_opportunities') {
         window.targetRolesList = [];
         window.targetLocationsList = [];
@@ -2526,10 +2787,11 @@ async function executeSettingsReset(action) {
         if (typeof loadProfileData === 'function') await loadProfileData();
         if (typeof showFreshStartBanner === 'function' && action === 'fresh_start') showFreshStartBanner();
         if (action === 'fresh_start' && typeof loadAppliedJobs === 'function') await loadAppliedJobs();
+        if (action === 'fresh_start' && typeof loadGeminiKeyPool === 'function') await loadGeminiKeyPool();
       }
       if (typeof loadSettings === 'function') await loadSettings();
       if (typeof loadStatus === 'function') await loadStatus();
-      if (typeof loadPendingJobs === 'function') loadPendingJobs();
+      if (typeof loadPendingJobs === 'function') await loadPendingJobs(true);
       if (action === 'clear_and_rescan') {
         setTimeout(() => {
           if (typeof loadPendingJobs === 'function') loadPendingJobs();
@@ -2639,6 +2901,12 @@ async function loadGeminiKeyPool(preloadedAiKeys = null) {
 
     if (typeof updateSettingsTabBadges === 'function') {
       updateSettingsTabBadges();
+    }
+
+    // Defensive sync: if active pool state disagrees with global readiness banner, refresh status immediately
+    const bannerAiReady = Boolean(window.currentStatus?.readiness?.aiConnected);
+    if (Boolean(activeKeys.length > 0) !== bannerAiReady && typeof window.refreshReadinessNow === 'function') {
+      window.refreshReadinessNow();
     }
 
     if (!tbody) return;
@@ -2755,6 +3023,7 @@ async function verifyAndSaveLlmKey() {
       if (keyInput) keyInput.value = '';
       if (emailInput) emailInput.value = '';
       await loadGeminiKeyPool();
+      if (typeof window.refreshReadinessNow === 'function') await window.refreshReadinessNow();
     } else {
       if (feedback) {
         feedback.className = 'text-xs p-2.5 rounded-md border font-medium bg-rose-500/10 border-rose-500/30 text-rose-400 block';
@@ -2784,6 +3053,7 @@ async function deleteGeminiKey(keyId) {
     if (data.success) {
       showToast('Key removed from pool.');
       await loadGeminiKeyPool();
+      if (typeof window.refreshReadinessNow === 'function') await window.refreshReadinessNow();
     } else {
       showToast(data.error || 'Failed to delete key', 'error');
     }
@@ -2803,6 +3073,7 @@ async function toggleGeminiKey(keyId, isActive) {
     const data = await safeParseApiResponse(res);
     if (data.success) {
       await loadGeminiKeyPool();
+      if (typeof window.refreshReadinessNow === 'function') await window.refreshReadinessNow();
     }
   } catch (err) {
     showToast(`Error: ${err.message}`, 'error');
@@ -2868,6 +3139,7 @@ async function saveEditedGeminiKey() {
       showToast('Gemini account updated successfully!');
       closeEditGeminiKeyModal();
       await loadGeminiKeyPool();
+      if (typeof window.refreshReadinessNow === 'function') await window.refreshReadinessNow();
     } else {
       if (feedback) {
         feedback.className = 'text-xs p-2.5 rounded-md border font-medium bg-rose-500/10 border-rose-500/30 text-rose-400 block';

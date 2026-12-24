@@ -475,6 +475,100 @@ router.get('/applied', (req, res) => {
   }
 });
 
+// GET /api/jobs/applied/:id/events — Paginated activity timeline for an application
+router.get('/applied/:id/events', (req, res) => {
+  try {
+    const jobId = String(req.params.id || '').trim();
+    if (!jobId) return res.status(400).json({ error: 'Application ID is required.' });
+    const limit = Math.max(1, Math.min(200, parseInt(req.query.limit, 10) || 50));
+    const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
+    const events = typeof jobsDb.getApplicationEvents === 'function'
+      ? jobsDb.getApplicationEvents(jobId, { limit, offset })
+      : [];
+    return res.json({ success: true, count: events.length, events });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/jobs/applied/:id/soft-delete — Soft-delete with 5s Undo support
+router.post('/applied/:id/soft-delete', (req, res) => {
+  try {
+    const jobId = String(req.params.id || '').trim();
+    if (!jobId) return res.status(400).json({ error: 'Application ID is required.' });
+    const lockCheck = checkAppliedJobProfileLock(jobId);
+    if (lockCheck) {
+      return res.status(409).json({ success: false, profileMismatch: true, error: lockCheck.error });
+    }
+    const ok = typeof jobsDb.softDeleteAppliedJob === 'function'
+      ? jobsDb.softDeleteAppliedJob(jobId)
+      : jobsDb.deleteAppliedJob(jobId);
+    if (!ok) return res.status(404).json({ error: `Application not found: ${jobId}` });
+    return res.json({ success: true, id: jobId, softDeleted: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/jobs/applied/:id/restore — Undo a soft-deleted application
+router.post('/applied/:id/restore', (req, res) => {
+  try {
+    const jobId = String(req.params.id || '').trim();
+    if (!jobId) return res.status(400).json({ error: 'Application ID is required.' });
+    const ok = typeof jobsDb.restoreAppliedJob === 'function'
+      ? jobsDb.restoreAppliedJob(jobId)
+      : false;
+    if (!ok) return res.status(404).json({ error: `Application not found: ${jobId}` });
+    return res.json({ success: true, id: jobId, restored: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+const BulkAppliedActionSchema = z.object({
+  ids: z.array(z.string().min(1).max(200)).min(1).max(200),
+  action: z.enum(['stage', 'soft_delete', 'restore']),
+  status: z.string().max(40).optional()
+});
+
+// POST /api/jobs/applied/bulk — Bulk stage change, soft-delete, or restore (Table view)
+router.post('/applied/bulk', (req, res) => {
+  try {
+    const parsed = BulkAppliedActionSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues?.[0]?.message || 'Invalid bulk request' });
+    }
+    const { ids, action, status } = parsed.data;
+    let canonicalStatus = null;
+    if (action === 'stage') {
+      canonicalStatus = jobsDb.normalizeApplicationStatus(status || '');
+      if (!canonicalStatus) {
+        return res.status(400).json({ error: `Invalid status. Allowed: ${jobsDb.VALID_APPLICATION_STATUSES.join(', ')}` });
+      }
+    }
+    const updated = [];
+    const skipped = [];
+    for (const id of ids) {
+      if (action !== 'restore') {
+        const lockCheck = checkAppliedJobProfileLock(id);
+        if (lockCheck) {
+          skipped.push({ id, reason: 'profile_locked' });
+          continue;
+        }
+      }
+      let ok = false;
+      if (action === 'stage') ok = jobsDb.updateJobStatus(id, canonicalStatus);
+      else if (action === 'soft_delete') ok = jobsDb.softDeleteAppliedJob(id);
+      else if (action === 'restore') ok = jobsDb.restoreAppliedJob(id);
+      if (ok) updated.push(id);
+      else skipped.push({ id, reason: 'not_found' });
+    }
+    return res.json({ success: true, action, updated, skipped });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 // GET /api/jobs/applied/:id/package — Exact saved package replay (no unnecessary AI calls)
 router.get('/applied/:id/package', (req, res) => {
   try {
@@ -1601,15 +1695,20 @@ router.post('/reject', (req, res) => {
   }
 });
 
-// PATCH /api/jobs/:id/status — LinkedIn/Indeed Style Application Lifecycle Tracker
-// Statuses: 'Tailored', 'Applied', 'Interviewing', 'Offer', 'Rejected', 'Archived'
+// PATCH /api/jobs/:id/status — Application Lifecycle Tracker (with server-side profile-lock & Zod guard)
+const StatusPatchSchema = z.object({
+  status: z.string().min(1).max(40),
+  notes: z.string().max(4000).nullable().optional()
+});
+
 router.patch('/:id/status', (req, res) => {
   try {
     const jobId = req.params.id;
-    const { status, notes } = req.body || {};
-    if (!status) {
+    const parsed = StatusPatchSchema.safeParse(req.body || {});
+    if (!parsed.success) {
       return res.status(400).json({ error: `Status is required (${jobsDb.VALID_APPLICATION_STATUSES.join(', ')})` });
     }
+    const { status, notes } = parsed.data;
     const canonicalStatus = jobsDb.normalizeApplicationStatus(status);
     if (!canonicalStatus) {
       return res.status(400).json({ error: `Invalid status "${String(status).slice(0, 40)}". Allowed: ${jobsDb.VALID_APPLICATION_STATUSES.join(', ')}` });
@@ -1627,17 +1726,20 @@ router.patch('/:id/status', (req, res) => {
 });
 
 // PATCH /api/jobs/:id/tracking — Update follow-up date, interview date, and notes
+const TrackingPatchSchema = z.object({
+  follow_up_date: z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'follow_up_date must be YYYY-MM-DD'), z.literal(''), z.null()]).optional(),
+  interview_date: z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'interview_date must be YYYY-MM-DD'), z.literal(''), z.null()]).optional(),
+  notes: z.string().max(4000).optional()
+});
+
 router.patch('/:id/tracking', (req, res) => {
   try {
     const jobId = req.params.id;
-    const { follow_up_date, interview_date, notes } = req.body || {};
-    const isoDateRe = /^\d{4}-\d{2}-\d{2}$/;
-    if (follow_up_date && !isoDateRe.test(String(follow_up_date).trim())) {
-      return res.status(400).json({ error: 'follow_up_date must be YYYY-MM-DD' });
+    const parsed = TrackingPatchSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues?.[0]?.message || 'Invalid tracking payload' });
     }
-    if (interview_date && !isoDateRe.test(String(interview_date).trim())) {
-      return res.status(400).json({ error: 'interview_date must be YYYY-MM-DD' });
-    }
+    const { follow_up_date, interview_date, notes } = parsed.data;
     const success = jobsDb.updateJobTracking(jobId, {
       follow_up_date: follow_up_date === '' ? null : follow_up_date,
       interview_date: interview_date === '' ? null : interview_date,

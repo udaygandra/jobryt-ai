@@ -105,8 +105,13 @@ const DEFAULT_SETTINGS = Object.freeze({
   work_type: 'Open to All',      // Remote, Hybrid, Onsite, or all
   commute_radius_km: 50,         // Commute radius in kilometers (0-100, default 50)
   country_scope: 'AUTO',         // CA, US, US_CA, GLOBAL, or AUTO-detect
-  timezone: getSystemTimezone(), // Candidate timezone for scheduling (dynamically detected)
+  timezone: 'AUTO',              // Auto-resolved from candidate city/country (never trapped on Docker UTC)
   target_companies: [],          // Optional Direct Employer ATS Watchlist (max 25)
+  notifications: {
+    sound_enabled: false,        // Opt-in gentle Web Audio chime on scan complete
+    browser_push_enabled: false, // Opt-in native OS / PWA browser notification on scan complete
+    only_if_matches: true        // Only notify when >= 1 new match is found
+  },
   boards_enabled: {
     linkedin: true,
     indeed: true,
@@ -132,10 +137,11 @@ const DEFAULT_SETTINGS = Object.freeze({
 // ── Schedule Presets ────────────────────────────────────────────────────────
 // Pre-defined cron schedules users can pick from settings UI and Telegram buttons.
 const SCHEDULE_PRESETS = Object.freeze({
-  'DAILY':    { cron: '30 8 * * *',              desc: 'Daily Morning Sweep (8:30 AM)', times: ['08:30'] },
+  'FIRST_APPLICANT': { cron: '*/30 8-19 * * 1-5', desc: 'First Applicant (Every 30 min, 8 AM–7 PM Mon–Fri)', times: [] },
+  'DAILY':    { cron: '30 8 * * *',              desc: 'Daily Digest (8:30 AM)', times: ['08:30'] },
   'TWICE':    { cron: '30 8,17 * * *',           desc: 'Morning & Evening (8:30 AM & 5:30 PM)', times: ['08:30', '17:30'] },
-  '3X':       { cron: '30 8,13,17 * * *',        desc: 'Workday Pulse (3x - 8:30 AM, 1 PM, 5:30 PM)', times: ['08:30', '13:00', '17:30'] },
-  '4H':       { cron: '0 */4 * * *',             desc: 'Every 4 Hours', times: ['00:00', '04:00', '08:00', '12:00', '16:00'] },
+  '3X':       { cron: '30 8,13,17 * * *',        desc: 'Balanced (8:30 AM, 1:00 PM, 5:30 PM)', times: ['08:30', '13:00', '17:30'] },
+  '4H':       { cron: '0 */4 * * *',             desc: 'Every 4 Hours', times: [] },
   '5X':       { cron: '30 8,11,14,17,20 * * *', desc: '5 times daily (8:30 AM, 11:30 AM, 2:30 PM, 5:30 PM, 8:30 PM)', times: ['08:30', '11:30', '14:30', '17:30', '20:30'] },
   'CUSTOM':   { cron: '30 8 * * *',              desc: 'Custom Daily Schedule', times: ['08:30'] },
   'HOURLY':   { cron: '0 * * * *',               desc: 'Every hour' },
@@ -217,6 +223,13 @@ function sanitizeSettings(raw, masterProfile = null) {
   } else if (!sanitized.custom_times || !Array.isArray(sanitized.custom_times)) {
     sanitized.custom_times = ['08:30'];
   }
+
+  const rawNotif = (raw.notifications && typeof raw.notifications === 'object') ? raw.notifications : {};
+  sanitized.notifications = {
+    sound_enabled: Boolean(rawNotif.sound_enabled),
+    browser_push_enabled: Boolean(rawNotif.browser_push_enabled),
+    only_if_matches: rawNotif.only_if_matches !== undefined ? Boolean(rawNotif.only_if_matches) : true
+  };
 
   return sanitized;
 }

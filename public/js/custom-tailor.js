@@ -208,56 +208,59 @@ async function evaluateCustomJob() {
       const missingSkills = (job.missing_skills || []).slice(0, 8);
       const sub = job.sub_scores || {};
 
+      const ringHtml = typeof window.renderMatchRingSvg === 'function'
+        ? window.renderMatchRingSvg(score, { sizeClass: 'jr-ring-detail', label: `${score} percent match` })
+        : `<div class="px-2.5 py-1 text-xs font-bold rounded-lg border ${scoreColor} font-mono tabular-nums">${score}% Match</div>`;
+
       window._lastEvaluatedCustomJob = job;
-      resBox.className = 'app-card rounded-xl p-5 border border-[#2B3036] bg-[#16191E] text-left flex flex-col gap-4';
+      resBox.className = 'jr-pkg-card rounded-xl p-5 text-left flex flex-col gap-4';
       resBox.innerHTML = `
         <div class="flex items-start justify-between gap-3">
           <div class="flex items-start gap-3 min-w-0 flex-1">
-            <div class="w-10 h-10 rounded-lg bg-[#242830] border border-[#2B3036] text-[#D9A441] font-bold text-sm flex items-center justify-center shrink-0 select-none">
-              ${escapeHtml(companyInitial)}
-            </div>
+            <span class="jr-company-monogram" aria-hidden="true">${escapeHtml(companyInitial)}</span>
             <div class="min-w-0 flex-1">
               <h3 class="text-base font-bold text-[#E8E6E1] tracking-tight leading-snug">${escapeHtml(job.title)}</h3>
               <div class="flex items-center gap-1.5 flex-wrap text-xs mt-0.5 text-[#9AA0A6]">
                 <span class="font-semibold text-[#E8E6E1]">${escapeHtml(job.company)}</span>
-                <span>•</span>
+                <span>·</span>
                 <span>${escapeHtml(job.location || 'Remote / Hybrid')}</span>
+                ${(sub.skills || sub.role) ? `<span>·</span><span class="font-mono text-[11px]">Skills ${sub.skills ?? '-'}% · Role ${sub.role ?? '-'}%</span>` : ''}
               </div>
             </div>
           </div>
-          <div class="shrink-0 flex flex-col items-end gap-1">
-            <div class="px-2.5 py-1 text-xs font-bold rounded-lg border ${scoreColor} font-mono tabular-nums">${score}% Match</div>
-            ${(sub.skills || sub.role) ? `<span class="text-[10px] font-mono text-[#9AA0A6]">Skills ${sub.skills ?? '-'}% · Role ${sub.role ?? '-'}%</span>` : ''}
+          <div class="shrink-0 flex flex-col items-center gap-0.5">
+            ${ringHtml}
+            <span class="text-[10px] font-mono text-[#9AA0A6]">match</span>
           </div>
         </div>
 
-        <!-- Clean 3-Tab Result Switcher (Eliminates vertical scroll wall) -->
-        <div class="flex items-center gap-1 p-1 rounded-lg bg-[#111317] border border-[#2B3036]">
-          <button type="button" id="cust-res-btn-match" onclick="switchCustomResultTab('match')"
-            class="flex-1 py-1.5 px-2.5 rounded text-xs font-semibold bg-[#D9A441] text-[#14161A] cursor-pointer">Match &amp; Skills</button>
-          <button type="button" id="cust-res-btn-prep" onclick="switchCustomResultTab('prep')"
-            class="flex-1 py-1.5 px-2.5 rounded text-xs font-medium text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer">Q&amp;A &amp; STAR</button>
-          <button type="button" id="cust-res-btn-referrals" onclick="switchCustomResultTab('referrals')"
-            class="flex-1 py-1.5 px-2.5 rounded text-xs font-medium text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer">Referrals</button>
+        <!-- Clean 3-Tab Hairline Underline Switcher -->
+        <div id="cust-res-tabs-nav" class="jr-pkg-tab-bar !my-0" role="tablist">
+          <button type="button" id="cust-res-btn-match" onclick="switchCustomResultTab('match')" role="tab" aria-selected="true"
+            class="jr-pkg-tab-btn jr-pkg-tab-active">Match &amp; Skills</button>
+          <button type="button" id="cust-res-btn-prep" onclick="switchCustomResultTab('prep')" role="tab" aria-selected="false"
+            class="jr-pkg-tab-btn">Q&amp;A &amp; STAR</button>
+          <button type="button" id="cust-res-btn-referrals" onclick="switchCustomResultTab('referrals')" role="tab" aria-selected="false"
+            class="jr-pkg-tab-btn">Referrals</button>
         </div>
 
         <!-- TAB 1: Match & Skills -->
         <div id="cust-res-tab-match" class="space-y-3">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-            <div class="p-3 rounded-lg bg-emerald-500/5 border border-emerald-500/20 text-xs">
-              <div class="mb-1 text-emerald-400 font-bold uppercase text-[10px] tracking-wider">Why You Fit</div>
-              <p class="text-[#CBD5E1] leading-relaxed">${escapeHtml(job.why_this_fits || 'Verified skills and experience map strongly to requirements.')}</p>
+            <div class="p-3 rounded-lg bg-[var(--jr-surface)] border border-[var(--jr-hairline)] text-xs">
+              <div class="mb-1 text-[#5FA8A0] font-bold uppercase text-[10px] tracking-wider">Why You Fit</div>
+              <p class="text-[#E8E6E1] leading-relaxed">${escapeHtml(job.why_this_fits || 'Verified skills and experience map strongly to requirements.')}</p>
             </div>
-            <div class="p-3 rounded-lg bg-amber-500/5 border border-amber-500/20 text-xs">
-              <div class="mb-1 text-amber-400 font-bold uppercase text-[10px] tracking-wider">Gaps to Address</div>
-              <p class="text-[#CBD5E1] leading-relaxed">${escapeHtml(job.why_not_fit_gaps || 'Review secondary requirements before submitting.')}</p>
+            <div class="p-3 rounded-lg bg-[var(--jr-surface)] border border-[var(--jr-hairline)] text-xs">
+              <div class="mb-1 text-[#D9A441] font-bold uppercase text-[10px] tracking-wider">Gaps to Address</div>
+              <p class="text-[#E8E6E1] leading-relaxed">${escapeHtml(job.why_not_fit_gaps || 'Review secondary requirements before submitting.')}</p>
             </div>
           </div>
 
           ${(matchedSkills.length || missingSkills.length) ? `
             <div class="flex items-center gap-1.5 flex-wrap">
-              ${matchedSkills.map(s => `<span class="px-2 py-0.5 text-[11px] font-mono rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">${escapeHtml(s)}</span>`).join('')}
-              ${missingSkills.map(s => `<span class="px-2 py-0.5 text-[11px] font-mono rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/20">Needs: ${escapeHtml(s)}</span>`).join('')}
+              ${matchedSkills.map(s => `<span class="px-2 py-0.5 text-[11px] font-mono rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 inline-flex items-center whitespace-nowrap">${escapeHtml(s)}</span>`).join('')}
+              ${missingSkills.map(s => `<span class="px-2 py-0.5 text-[11px] font-mono rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/20 inline-flex items-center whitespace-nowrap">Needs: ${escapeHtml(s)}</span>`).join('')}
             </div>
           ` : ''}
 
@@ -292,11 +295,11 @@ async function evaluateCustomJob() {
             <input type="text" id="cust-prep-question" placeholder="Paste any employer application question..."
               class="flex-1 px-3 py-1.5 rounded-md bg-[#111317] border border-[#2B3036] focus:border-[#5FA8A0] text-xs text-[#E8E6E1] placeholder:text-[#5F6B76] outline-none">
             <button type="button" onclick="askCustomScreeningQuestion()" id="btn-custom-qa"
-              class="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#5FA8A0] hover:bg-[#4E948C] text-[#14161A] cursor-pointer shrink-0">
+              class="jr-btn-secondary h-[32px] min-h-0 px-3 text-xs shrink-0">
               Draft
             </button>
           </div>
-          <div id="cust-prep-output" class="hidden text-xs text-[#CBD5E1] space-y-2"></div>
+          <div id="cust-prep-output" class="hidden text-xs text-[#E8E6E1] space-y-2"></div>
         </div>
 
         <!-- TAB 3: Referrals & Outreach (Lazy-Mounted Unified Widget) -->
@@ -305,13 +308,13 @@ async function evaluateCustomJob() {
         </div>
 
         <!-- Clean 2-Button Primary Footer -->
-        <div class="pt-3 border-t border-[#2B3036]/60 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div class="pt-3 border-t border-[var(--jr-hairline)] grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <button type="button" onclick="applyToCustomEvaluated(window._lastEvaluatedCustomJob)"
-            class="py-2.5 px-4 rounded-md text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] cursor-pointer active:scale-[0.98]">
+            class="jr-btn-primary w-full py-2.5 text-xs">
             Tailor Resume &amp; PDF
           </button>
           <button type="button" onclick="saveCustomJobToTracker(window._lastEvaluatedCustomJob)"
-            class="py-2.5 px-4 rounded-md text-xs font-semibold bg-[#242830] hover:bg-[#2B3036] text-[#E8E6E1] border border-[#2B3036] cursor-pointer">
+            class="jr-btn-secondary w-full py-2.5 text-xs">
             Save to My Applications
           </button>
         </div>
@@ -344,8 +347,9 @@ function switchCustomResultTab(tab) {
     if (panel) panel.classList.toggle('hidden', t !== active);
     if (btn) {
       btn.className = t === active
-        ? 'flex-1 py-1.5 px-2.5 rounded text-xs font-semibold bg-[#D9A441] text-[#14161A] cursor-pointer'
-        : 'flex-1 py-1.5 px-2.5 rounded text-xs font-medium text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer';
+        ? 'jr-pkg-tab-btn jr-pkg-tab-active'
+        : 'jr-pkg-tab-btn';
+      btn.setAttribute('aria-selected', t === active ? 'true' : 'false');
     }
   });
   if (active === 'referrals' && window._lastEvaluatedCustomJob && window._lastEvaluatedCustomJob.company) {

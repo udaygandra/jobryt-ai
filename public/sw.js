@@ -1,27 +1,9 @@
 const CACHE_NAME = 'jobryt-pwa-__ASSET_BUILD_HASH__';
 const SHELL_ASSETS = [
-  '/',
-  '/index.html',
   '/favicon.svg',
   '/manifest.webmanifest',
   '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/css/tailwind.generated.css',
-  '/css/style.css',
-  '/css/theme.css',
-  '/css/components.css',
-  '/js/utils.js',
-  '/js/navigation.js',
-  '/js/status.js',
-  '/js/profile.js',
-  '/js/settings.js',
-  '/js/opportunities.js',
-  '/js/applied.js',
-  '/js/custom-tailor.js',
-  '/js/recruiters.js',
-  '/js/guide.js',
-  '/js/tour.js',
-  '/js/app.js'
+  '/icons/icon-512.png'
 ];
 
 const OFFLINE_CACHEABLE_API_PREFIXES = [
@@ -104,7 +86,7 @@ self.addEventListener('fetch', (event) => {
 
   if (isCodeOrShell) {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-store' })
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
@@ -129,6 +111,28 @@ self.addEventListener('fetch', (event) => {
       }).catch(() => cached);
 
       return cached || networkFetch;
+    })
+  );
+});
+
+// Phase 217: Focus Jobryt and jump to #find-jobs when user taps a scan completion notification
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification && event.notification.data && event.notification.data.url) || '/#find-jobs';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) {
+          client.focus();
+          if ('navigate' in client) {
+            client.navigate(targetUrl).catch(() => {});
+          }
+          return;
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
     })
   );
 });

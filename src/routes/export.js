@@ -93,6 +93,18 @@ router.get('/xlsx', (req, res) => {
     const ws2 = XLSX.utils.json_to_sheet(contactRows.length ? contactRows : [{ 'Message': 'No outreach contacts recorded yet' }]);
     XLSX.utils.book_append_sheet(wb, ws2, 'Outreach & Referrals');
 
+    const allEvents = typeof jobsDb.getAllApplicationEvents === 'function' ? jobsDb.getAllApplicationEvents(1000) : [];
+    const eventRows = allEvents.map(ev => ({
+      'Timestamp': neutralizeSpreadsheetCell(ev.created_at || ''),
+      'Application ID': neutralizeSpreadsheetCell(ev.applied_job_id || ''),
+      'Job Title': neutralizeSpreadsheetCell(ev.job_title || ''),
+      'Company': neutralizeSpreadsheetCell(ev.company || ''),
+      'Event Type': neutralizeSpreadsheetCell(ev.type || ''),
+      'Details': neutralizeSpreadsheetCell(ev.payload ? JSON.stringify(ev.payload) : '')
+    }));
+    const ws3 = XLSX.utils.json_to_sheet(eventRows.length ? eventRows : [{ 'Message': 'No application activity recorded yet' }]);
+    XLSX.utils.book_append_sheet(wb, ws3, 'Activity');
+
     const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="Applied_Jobs_${new Date().toISOString().slice(0, 10)}.xlsx"`);

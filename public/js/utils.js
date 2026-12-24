@@ -28,10 +28,83 @@ function applyTheme(theme) {
   }
 }
 
+let _themeTransitionTimer = null;
+let _themeVeilTimer = null;
+
+function triggerThemeVeil() {
+  try {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+  } catch (_) { }
+  let veil = document.getElementById('jr-theme-veil');
+  if (veil) veil.remove();
+  veil = document.createElement('div');
+  veil.id = 'jr-theme-veil';
+  veil.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(veil);
+  if (_themeVeilTimer) clearTimeout(_themeVeilTimer);
+  _themeVeilTimer = setTimeout(() => {
+    const el = document.getElementById('jr-theme-veil');
+    if (el) el.remove();
+    _themeVeilTimer = null;
+  }, 880);
+}
+
+function animateThemeToggleIcon() {
+  const toggleBtn = document.getElementById('theme-toggle');
+  if (!toggleBtn) return;
+  toggleBtn.classList.remove('jr-theme-icon-animating');
+  // Force reflow so rapid re-toggles replay the icon animation cleanly
+  void toggleBtn.offsetWidth;
+  toggleBtn.classList.add('jr-theme-icon-animating');
+  setTimeout(() => toggleBtn.classList.remove('jr-theme-icon-animating'), 560);
+}
+
 function toggleTheme() {
   const current = document.documentElement.getAttribute('data-theme') || 'dark';
   const next = current === 'dark' ? 'light' : 'dark';
-  applyTheme(next);
+  const prefersReduced = Boolean(
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+
+  const commit = () => {
+    applyTheme(next);
+    animateThemeToggleIcon();
+  };
+
+  if (prefersReduced) {
+    commit();
+    showToast(next === 'light' ? 'Switched to Light theme' : 'Switched to Dark theme');
+    return;
+  }
+
+  triggerThemeVeil();
+
+  if (typeof document.startViewTransition === 'function') {
+    try {
+      document.startViewTransition(() => {
+        commit();
+      });
+    } catch (_) {
+      document.documentElement.classList.add('jr-theme-transitioning');
+      commit();
+      if (_themeTransitionTimer) clearTimeout(_themeTransitionTimer);
+      _themeTransitionTimer = setTimeout(() => {
+        document.documentElement.classList.remove('jr-theme-transitioning');
+        _themeTransitionTimer = null;
+      }, 860);
+    }
+  } else {
+    document.documentElement.classList.add('jr-theme-transitioning');
+    commit();
+    if (_themeTransitionTimer) clearTimeout(_themeTransitionTimer);
+    _themeTransitionTimer = setTimeout(() => {
+      document.documentElement.classList.remove('jr-theme-transitioning');
+      _themeTransitionTimer = null;
+    }, 860);
+  }
+
   showToast(next === 'light' ? 'Switched to Light theme' : 'Switched to Dark theme');
 }
 
@@ -42,6 +115,278 @@ function initTheme() {
   } catch (_) { }
   applyTheme(saved);
 }
+
+// ── Phase 218: Unified Scan Alert Controller (Single Source of Truth) ──────
+const JobrytAlerts = (() => {
+  const PREFS_STORAGE_KEY = 'jobryt_notification_prefs';
+  const LAST_ALERTED_SCAN_KEY = 'jobryt_last_alerted_scan_id';
+  const DEFAULT_PREFS = Object.freeze({
+    sound_enabled: false,
+    browser_push_enabled: false,
+    only_if_matches: true
+  });
+
+  let _audioCtx = null;
+  let _audioUnlockBound = false;
+  let _memoryLastAlertedId = null;
+
+  function normalizePrefs(raw) {
+    const obj = (raw && typeof raw === 'object') ? raw : {};
+    return {
+      sound_enabled: Boolean(obj.sound_enabled),
+      browser_push_enabled: Boolean(obj.browser_push_enabled),
+      only_if_matches: obj.only_if_matches !== undefined ? Boolean(obj.only_if_matches) : true
+    };
+  }
+
+  function readBootNotifications() {
+    try {
+      const el = document.getElementById('jobryt-boot-data');
+      if (!el || !el.textContent) return null;
+      const boot = JSON.parse(el.textContent);
+      if (boot && boot.settings && boot.settings.notifications && typeof boot.settings.notifications === 'object') {
+        return normalizePrefs(boot.settings.notifications);
+      }
+    } catch (_) { }
+    return null;
+  }
+
+  function readStoredPrefs() {
+    try {
+      const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+      if (raw) return normalizePrefs(JSON.parse(raw));
+    } catch (_) { }
+    return null;
+  }
+
+  // Hydrate synchronously on boot: server-rendered #jobryt-boot-data wins over localStorage
+  let _prefs = readBootNotifications() || readStoredPrefs() || { ...DEFAULT_PREFS };
+  try {
+    localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(_prefs));
+  } catch (_) { }
+
+  function getPrefs() {
+    return { ..._prefs };
+  }
+
+  function setPrefs(next) {
+    _prefs = normalizePrefs(next);
+    try {
+      localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(_prefs));
+    } catch (_) { }
+    return getPrefs();
+  }
+
+  function hasAnyEnabled() {
+    return Boolean(_prefs.sound_enabled || _prefs.browser_push_enabled);
+  }
+
+  function getLastAlertedScanId() {
+    try {
+      const stored = localStorage.getItem(LAST_ALERTED_SCAN_KEY);
+      if (stored) return stored;
+    } catch (_) { }
+    return _memoryLastAlertedId;
+  }
+
+  function setLastAlertedScanId(scanId) {
+    const val = String(scanId || '').trim();
+    _memoryLastAlertedId = val || null;
+    try {
+      if (val) localStorage.setItem(LAST_ALERTED_SCAN_KEY, val);
+      else localStorage.removeItem(LAST_ALERTED_SCAN_KEY);
+    } catch (_) { }
+  }
+
+  function ensureAudioContext() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!_audioCtx) _audioCtx = new AudioCtx();
+    return _audioCtx;
+  }
+
+  function bindAudioUnlockOnce() {
+    if (_audioUnlockBound || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    _audioUnlockBound = true;
+    const unlock = () => {
+      try {
+        const ctx = ensureAudioContext();
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => { });
+        }
+      } catch (_) { }
+    };
+    window.addEventListener('pointerdown', unlock, { once: true, passive: true });
+    window.addEventListener('keydown', unlock, { once: true, passive: true });
+  }
+  bindAudioUnlockOnce();
+
+  async function playSound(qualifiedCount = 1) {
+    try {
+      const ctx = ensureAudioContext();
+      if (!ctx) return false;
+      if (ctx.state === 'suspended') {
+        await ctx.resume().catch(() => { });
+      }
+
+      // Route through a soft DynamicsCompressor limiter so the chime is punchy & audible with zero clipping
+      const master = ctx.createDynamicsCompressor
+        ? ctx.createDynamicsCompressor()
+        : ctx.createGain();
+      if (master.threshold) {
+        master.threshold.setValueAtTime(-10, ctx.currentTime);
+        master.knee.setValueAtTime(12, ctx.currentTime);
+        master.ratio.setValueAtTime(6, ctx.currentTime);
+        master.attack.setValueAtTime(0.003, ctx.currentTime);
+        master.release.setValueAtTime(0.15, ctx.currentTime);
+      }
+      master.connect(ctx.destination);
+
+      const now = ctx.currentTime;
+      const notes = qualifiedCount > 0 ? [523.25, 659.25, 783.99] : [440.0, 523.25]; // C5-E5-G5 or A4-C5
+      notes.forEach((freq, idx) => {
+        const startAt = now + idx * 0.13;
+
+        // Primary body tone (warm triangle/sine blend for strong perceived loudness)
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, startAt);
+        gain.gain.setValueAtTime(0.0001, startAt);
+        gain.gain.linearRampToValueAtTime(0.65, startAt + 0.015);
+        gain.gain.setValueAtTime(0.55, startAt + 0.095);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.52);
+        osc.connect(gain);
+        gain.connect(master);
+        osc.start(startAt);
+        osc.stop(startAt + 0.54);
+
+        // Bright 2x harmonic bell overtone in the 1-2 kHz ear-sensitivity sweet spot
+        const overtone = ctx.createOscillator();
+        const overGain = ctx.createGain();
+        overtone.type = 'sine';
+        overtone.frequency.setValueAtTime(freq * 2, startAt);
+        overGain.gain.setValueAtTime(0.0001, startAt);
+        overGain.gain.linearRampToValueAtTime(0.24, startAt + 0.012);
+        overGain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.32);
+        overtone.connect(overGain);
+        overGain.connect(master);
+        overtone.start(startAt);
+        overtone.stop(startAt + 0.34);
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function showNotification({ qualifiedCount = 0, totalFetched = 0, topRole = '' } = {}) {
+    try {
+      if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
+      const title = qualifiedCount > 0
+        ? `Jobryt AI: ${qualifiedCount} new match${qualifiedCount === 1 ? '' : 'es'} ready`
+        : 'Jobryt AI: Job scan complete';
+      const body = qualifiedCount > 0
+        ? (topRole ? `Top match: ${topRole}. Click to review & apply early.` : `Found ${qualifiedCount} matching roles from ${totalFetched} scanned listings.`)
+        : `Scanned ${totalFetched} listings — no new matches above your threshold.`;
+      const options = {
+        body,
+        icon: '/icons/icon-192.png',
+        badge: '/icons/icon-192.png',
+        tag: 'jobryt-scan-complete',
+        renotify: true,
+        data: { url: '/#find-jobs' }
+      };
+      if (navigator.serviceWorker && typeof navigator.serviceWorker.getRegistration === 'function') {
+        try {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg && reg.active && typeof reg.showNotification === 'function') {
+            await reg.showNotification(title, options);
+            return true;
+          }
+        } catch (_) {
+          // Fall through cleanly to native window.Notification
+        }
+      }
+      const n = new Notification(title, options);
+      n.onclick = () => {
+        try {
+          window.focus();
+          window.location.hash = '#find-jobs';
+        } catch (_) { }
+        n.close();
+      };
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function extractCompletedScanId(data) {
+    if (!data || data.status !== 'completed') return '';
+    return String(data.scanId || data.state?.scanId || data.completedAt || data.lastScanTimestamp || '').trim();
+  }
+
+  /**
+   * Canonical scan-completion state machine.
+   * - Never swallows a scan we observed running (`wasRunning === true`).
+   * - Seeds historical scanId silently ONLY on first-ever idle boot (`!wasRunning && !storedId`).
+   * - Deduplicates across page reloads and multiple open tabs via localStorage.
+   */
+  function onScanStatus(data, { wasRunning = false } = {}) {
+    const scanId = extractCompletedScanId(data);
+    if (!scanId) return { isNewCompletion: false, alerted: false, qualifiedCount: 0 };
+
+    const lastAlertedId = getLastAlertedScanId();
+
+    // First-ever idle boot: record historical scan silently so reloads don't replay old alerts
+    if (!wasRunning && !lastAlertedId) {
+      setLastAlertedScanId(scanId);
+      return { isNewCompletion: false, alerted: false, qualifiedCount: 0 };
+    }
+
+    // Already alerted for this exact scanId (e.g., another tab or prior poll tick)
+    if (scanId === lastAlertedId) {
+      return { isNewCompletion: false, alerted: false, qualifiedCount: 0 };
+    }
+
+    // Genuine newly completed scan (manual, Run Now, or scheduled cron)
+    setLastAlertedScanId(scanId);
+    const qualifiedCount = Number(data.stats?.qualifiedCount || 0);
+    const totalFetched = Number(data.stats?.totalFetched || 0);
+    const prefs = getPrefs();
+    const shouldDispatch = !prefs.only_if_matches || qualifiedCount > 0;
+    let alerted = false;
+
+    if (shouldDispatch) {
+      if (prefs.sound_enabled) {
+        playSound(qualifiedCount);
+        alerted = true;
+      }
+      if (prefs.browser_push_enabled) {
+        showNotification({ qualifiedCount, totalFetched });
+        alerted = true;
+      }
+    }
+
+    return { isNewCompletion: true, alerted, qualifiedCount, totalFetched };
+  }
+
+  return {
+    getPrefs,
+    setPrefs,
+    hasAnyEnabled,
+    getLastAlertedScanId,
+    setLastAlertedScanId,
+    playSound,
+    showNotification,
+    onScanStatus
+  };
+})();
+
+window.JobrytAlerts = JobrytAlerts;
+window.playScanCompleteSound = (count) => JobrytAlerts.playSound(count);
+window.showBrowserScanNotification = (summary) => JobrytAlerts.showNotification(summary);
 
 function showToast(message, type = 'success') {
   const container = document.getElementById('toast-container');
@@ -103,7 +448,7 @@ function sanitizeExternalUrl(rawUrl) {
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
       return parsed.href;
     }
-  } catch (_) {}
+  } catch (_) { }
   return '';
 }
 
@@ -126,7 +471,7 @@ async function copyTextSafe(text) {
       await navigator.clipboard.writeText(val);
       return true;
     }
-  } catch (_) {}
+  } catch (_) { }
   try {
     const ta = document.createElement('textarea');
     ta.value = val;
@@ -263,7 +608,7 @@ function validateFormFields(rules) {
   if (firstInvalidEl && typeof firstInvalidEl.scrollIntoView === 'function') {
     firstInvalidEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
     if (typeof firstInvalidEl.focus === 'function') {
-      try { firstInvalidEl.focus(); } catch (_) {}
+      try { firstInvalidEl.focus(); } catch (_) { }
     }
   }
 
@@ -320,7 +665,7 @@ class ObservableStore {
           localStorage.removeItem('jobryt_cached_pending_jobs');
         }
       }
-    } catch (_) {}
+    } catch (_) { }
 
     // Notify subscribers
     for (const listener of this._listeners) {
@@ -333,7 +678,7 @@ class ObservableStore {
   }
 
   subscribe(listener) {
-    if (typeof listener !== 'function') return () => {};
+    if (typeof listener !== 'function') return () => { };
     this._listeners.add(listener);
     return () => this._listeners.delete(listener);
   }
@@ -349,7 +694,7 @@ if (typeof window !== 'undefined') {
       get() { return JobrytStore.getState(); },
       configurable: true
     });
-  } catch (_) {}
+  } catch (_) { }
 }
 
 // ── Global Resilient API Fetch Helper (Phase 184) ───────────────────────────
@@ -359,7 +704,7 @@ const _activeApiFetchControllers = new Map();
 
 async function apiFetch(url, fetchOpts = {}, { timeoutMs = 22000, retries = 1, cancelKey = null } = {}) {
   if (cancelKey && _activeApiFetchControllers.has(cancelKey)) {
-    try { _activeApiFetchControllers.get(cancelKey).abort(new Error('Superseded by newer request')); } catch (_) {}
+    try { _activeApiFetchControllers.get(cancelKey).abort(new Error('Superseded by newer request')); } catch (_) { }
     _activeApiFetchControllers.delete(cancelKey);
   }
 
@@ -372,7 +717,7 @@ async function apiFetch(url, fetchOpts = {}, { timeoutMs = 22000, retries = 1, c
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
-      try { controller.abort(new Error('Client timeout')); } catch (_) {}
+      try { controller.abort(new Error('Client timeout')); } catch (_) { }
     }, timeoutMs);
 
     try {

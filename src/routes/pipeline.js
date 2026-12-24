@@ -1234,6 +1234,7 @@ router.get('/status', (req, res) => {
       };
       return res.json({
         success: true,
+        scanId: activeScanState.scanId || null,
         isRunning: true,
         status: activeScanState.status,
         currentStep: activeScanState.step,
@@ -1258,6 +1259,7 @@ router.get('/status', (req, res) => {
     };
     return res.json({
       success: true,
+      scanId: fallback.scanId || fallback.completedAt || null,
       isRunning: false,
       status: fallback.status || 'idle',
       currentStep: fallback.step || 'idle',

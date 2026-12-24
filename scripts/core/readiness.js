@@ -148,11 +148,12 @@ function computeAppReadiness(profile = {}, settings = {}, env = process.env) {
   } catch (_) {}
 
   const compatibleEnabledBoards = enabledBoardIds.filter(id => countrySupportedIds.size === 0 || countrySupportedIds.has(id));
-  // If boards_enabled is empty object (fresh default before settings saved), treat as needing board check only if explicitly all disabled
+  const hasTargetCompanies = Array.isArray(sett.target_companies) && sett.target_companies.length > 0;
+  // Allow scanning if >=1 compatible job board is enabled OR user added >=1 Target Company ATS Watchlist board
   const hasExplicitBoardsConfig = Object.keys(boardsMap).length > 0;
-  const hasActiveCompatibleBoards = hasExplicitBoardsConfig
-    ? compatibleEnabledBoards.length > 0
-    : true;
+  const hasActiveCompatibleBoards = hasTargetCompanies
+    ? true
+    : (hasExplicitBoardsConfig ? compatibleEnabledBoards.length > 0 : true);
 
   const missingForScan = [];
   if (!hasTargetRoles) {

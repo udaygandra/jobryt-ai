@@ -41,6 +41,11 @@ yarn-error.log*
 Thumbs.db
 /tools/
 
+# Playwright & test runtime artifacts
+test-results/
+playwright-report/
+blob-report/
+
 # IDE, agent, and scratch worktrees
 .kilo/
 scratch/

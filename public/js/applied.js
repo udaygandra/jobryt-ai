@@ -8,9 +8,9 @@ let currentAppliedFilter = 'all';
 let allRawAppliedJobs = [];
 window.appliedScoreFilter = 'all';
 window.appliedBoardFilter = 'all';
-window.appliedSortBy = 'relevance';
+window.appliedSortBy = 'date_desc';
 window.appliedCurrentPage = 1;
-window.appliedPageSize = 10;
+window.appliedPageSize = 50;
 const appliedJobsCache = new Map();
 
 // Privacy-first local A/B UX experiment harness (zero external trackers)
@@ -328,10 +328,17 @@ function applyAppliedFiltersAndSort(syncBoards = true) {
 
   // 1. Filter
   let filtered = allRawAppliedJobs.filter(app => {
-    // Stage Filter
+    // Stage Filter (supports 'active', 'saved', 'applied', 'interviewing', 'offer', 'closed')
     if (currentAppliedFilter && currentAppliedFilter !== 'all') {
+      const f = currentAppliedFilter.toLowerCase();
       const s = (app.status || 'applied').toLowerCase();
-      if (s !== currentAppliedFilter.toLowerCase() && !s.startsWith(currentAppliedFilter.toLowerCase())) {
+      if (f === 'active') {
+        if (!s.startsWith('interview') && !s.startsWith('offer') && !isFollowUpDue(app)) return false;
+      } else if (f === 'saved' || f === 'tailored') {
+        if (s !== 'saved' && !s.startsWith('tailor') && s !== 'draft') return false;
+      } else if (f === 'closed' || f === 'rejected') {
+        if (!s.startsWith('ghost') && !s.startsWith('reject') && !s.startsWith('archiv')) return false;
+      } else if (s !== f && !s.startsWith(f)) {
         return false;
       }
     }
@@ -420,23 +427,65 @@ function applyAppliedFiltersAndSort(syncBoards = true) {
     }
   }
 
+  renderAppliedTodayStrip(allRawAppliedJobs);
+  renderAppliedPipelineBar(allRawAppliedJobs);
   renderAppliedPagination(totalItems, window.appliedCurrentPage, totalPages, startIndex, endIndex);
 
-  if (totalItems === 0) {
+  if (allRawAppliedJobs.length === 0) {
     container.innerHTML = `
-      <div class="text-center py-16 text-slate-400 glass-card rounded-2xl border border-white/[0.07]">
-        <svg class="w-12 h-12 mx-auto text-slate-600 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-        <p class="font-semibold text-slate-300">No applications match your current filters</p>
-        <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">Try resetting search, selecting "All Stages", or choosing a different job board.</p>
-        <button onclick="resetAppliedFilters()" class="mt-3.5 px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#D9A441] hover:bg-[#C59132] text-[#14161A] active:scale-95 cursor-pointer">
-          Reset Filters
-        </button>
+      <div data-applied-empty-state="empty-tracker" class="jr-empty-studio">
+        <div class="jr-empty-studio-inner">
+          <div class="jr-empty-studio-icon" aria-hidden="true">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+          </div>
+          <div>
+            <h3 class="jr-empty-studio-title">No tracked applications yet</h3>
+            <p class="jr-empty-studio-sub">Tailor a resume from Find Jobs, import any job URL, or log an external application to track every stage and recruiter outreach in one place.</p>
+          </div>
+          <div class="jr-empty-studio-actions">
+            <button type="button" onclick="if (typeof selectNavTab === 'function') selectNavTab('feed');" class="jr-btn-primary">
+              <span>Find Jobs</span>
+            </button>
+            <button type="button" onclick="if (typeof openManualAppliedModal === 'function') openManualAppliedModal();" class="jr-btn-secondary">
+              <span>+ Log External Job</span>
+            </button>
+            <button type="button" onclick="if (typeof selectNavTab === 'function') selectNavTab('custom');" class="jr-btn-ghost">
+              <span>Tailor Any Job</span>
+            </button>
+          </div>
+        </div>
       </div>
     `;
     return;
   }
 
-  renderAppliedCards(pageSlice, container);
+  if (totalItems === 0) {
+    container.innerHTML = `
+      <div data-applied-empty-state="filter-zero" class="jr-empty-studio">
+        <div class="jr-empty-studio-inner">
+          <div class="jr-empty-studio-icon" aria-hidden="true">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+            </svg>
+          </div>
+          <div>
+            <h3 class="jr-empty-studio-title">No applications match your current filters</h3>
+            <p class="jr-empty-studio-sub">Try clearing your search query, selecting "All" stages, or choosing a different job board.</p>
+          </div>
+          <div class="jr-empty-studio-actions">
+            <button type="button" onclick="resetAppliedFilters()" class="jr-btn-primary">
+              <span>Reset Filters</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  renderAppliedTrackerView(filtered, pageSlice, container);
 }
 
 function resetAppliedFilters() {
@@ -865,7 +914,12 @@ window.deleteApplicationRecord = deleteApplicationRecord;
 
 function openManualAppliedModal() {
   const modal = document.getElementById('manual-applied-modal');
-  if (modal) modal.classList.remove('hidden');
+  if (modal) {
+    if (modal.parentElement !== document.body) {
+      document.body.appendChild(modal);
+    }
+    modal.classList.remove('hidden');
+  }
 }
 function closeManualAppliedModal() {
   const modal = document.getElementById('manual-applied-modal');
@@ -1214,5 +1268,926 @@ async function autoFillManualAppFromUrl() {
   }
 }
 window.autoFillManualAppFromUrl = autoFillManualAppFromUrl;
+
+// ============================================================================
+// Phase 207: Reimagined Action-Driven Applications Tracker
+// Today Strip + Pipeline Bar + Board/Table Toggle + Application Drawer + Undo
+// ============================================================================
+
+const APPLIED_VIEW_KEY = 'jobryt_applied_view_mode';
+window.appliedViewMode = (function () {
+  try {
+    const saved = localStorage.getItem(APPLIED_VIEW_KEY);
+    if (saved === 'board' || saved === 'list') return saved;
+    if (saved === 'table') return 'list';
+  } catch (_) {}
+  return 'list';
+})();
+window._appliedBulkSelectedIds = new Set();
+window._activeDrawerAppId = null;
+window._activeDrawerTab = 'overview';
+window._keyboardLiftedAppId = null;
+window._kanbanColLimits = { Saved: 25, Applied: 25, Interviewing: 25, Offer: 25, Closed: 25 };
+
+function setAppliedViewMode(mode) {
+  const normalized = mode === 'table' ? 'list' : mode;
+  if (normalized !== 'board' && normalized !== 'list') return;
+  window.appliedViewMode = normalized;
+  try { localStorage.setItem(APPLIED_VIEW_KEY, normalized); } catch (_) {}
+  document.querySelectorAll('[data-applied-view]').forEach(btn => {
+    const active = btn.getAttribute('data-applied-view') === normalized;
+    btn.className = active
+      ? 'px-2.5 py-1 rounded text-xs font-semibold bg-[#D9A441] text-[#14161A] cursor-pointer'
+      : 'px-2.5 py-1 rounded text-xs font-medium text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer';
+  });
+  applyAppliedFiltersAndSort(false);
+}
+window.setAppliedViewMode = setAppliedViewMode;
+
+function loadMoreKanbanColumn(colKey) {
+  window._kanbanColLimits[colKey] = (Number(window._kanbanColLimits[colKey]) || 25) + 25;
+  applyAppliedFiltersAndSort(false);
+}
+window.loadMoreKanbanColumn = loadMoreKanbanColumn;
+
+function normalizeBoardBucket(statusRaw) {
+  const s = String(statusRaw || 'Applied').toLowerCase();
+  if (s === 'saved' || s.startsWith('tailor') || s === 'draft') return 'Saved';
+  if (s.startsWith('interview')) return 'Interviewing';
+  if (s.startsWith('offer')) return 'Offer';
+  if (s.startsWith('ghost') || s.startsWith('reject') || s.startsWith('archiv')) return 'Closed';
+  return 'Applied';
+}
+
+function getDaysSince(isoStr) {
+  if (!isoStr) return 0;
+  const ms = Date.now() - new Date(isoStr).getTime();
+  return Number.isFinite(ms) && ms >= 0 ? Math.floor(ms / 86400000) : 0;
+}
+
+function renderAppliedTodayStrip(jobs) {
+  const el = document.getElementById('applied-today-strip');
+  if (!el) return;
+  const list = Array.isArray(jobs) ? jobs : [];
+  if (list.length === 0) {
+    el.innerHTML = '';
+    return;
+  }
+
+  const nowMs = Date.now();
+  const followUps = list.filter(app => {
+    const st = String(app.status || 'Applied').toLowerCase();
+    if (st === 'rejected' || st === 'archived' || st === 'ghosted' || st === 'offer') return false;
+    const hasContacts = Array.isArray(app.linked_contacts) && app.linked_contacts.length > 0;
+    return isFollowUpDue(app) && !hasContacts;
+  });
+  const upcomingInterviews = list.filter(app => {
+    const st = String(app.status || '').toLowerCase();
+    if (!st.startsWith('interview') || !app.interview_date) return false;
+    const diffDays = (new Date(app.interview_date).getTime() - nowMs) / 86400000;
+    return Number.isFinite(diffDays) && diffDays >= -1 && diffDays <= 7;
+  });
+  const goingStale = list.filter(app => {
+    const st = String(app.status || 'Applied').toLowerCase();
+    if (st !== 'applied') return false;
+    return getDaysSince(app.stage_updated_at || app.applied_at) >= 21;
+  });
+
+  const cards = [];
+  if (followUps.length > 0) {
+    const first = followUps[0];
+    cards.push(`
+      <button type="button" onclick="openApplicationDrawer('${escapeAttrId(first.id)}', 'people')" class="jr-today-card text-left">
+        <div class="min-w-0">
+          <div class="text-[11px] font-mono uppercase tracking-wider text-[#D9A441]">Follow-ups due</div>
+          <div class="text-xs font-semibold text-[#E8E6E1] mt-0.5 truncate">${followUps.length} role${followUps.length > 1 ? 's' : ''} ready for outreach</div>
+        </div>
+        <span class="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-[#D9A441]/15 text-[#D9A441] shrink-0">${followUps.length}</span>
+      </button>
+    `);
+  }
+  if (upcomingInterviews.length > 0) {
+    const first = upcomingInterviews[0];
+    cards.push(`
+      <button type="button" onclick="openApplicationDrawer('${escapeAttrId(first.id)}', 'gaps')" class="jr-today-card text-left">
+        <div class="min-w-0">
+          <div class="text-[11px] font-mono uppercase tracking-wider text-[#5FA8A0]">Upcoming interviews</div>
+          <div class="text-xs font-semibold text-[#E8E6E1] mt-0.5 truncate">${escapeHtml(first.company)} • ${escapeHtml(String(first.interview_date).slice(0, 10))}</div>
+        </div>
+        <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-[#5FA8A0]/15 text-[#5FA8A0] shrink-0">Prep STAR</span>
+      </button>
+    `);
+  }
+  if (goingStale.length > 0) {
+    const first = goingStale[0];
+    cards.push(`
+      <button type="button" onclick="openApplicationDrawer('${escapeAttrId(first.id)}', 'overview')" class="jr-today-card text-left">
+        <div class="min-w-0">
+          <div class="text-[11px] font-mono uppercase tracking-wider text-[#9AA0A6]">Going stale (21d+)</div>
+          <div class="text-xs font-semibold text-[#E8E6E1] mt-0.5 truncate">${goingStale.length} role${goingStale.length > 1 ? 's' : ''} with no reply yet</div>
+        </div>
+        <span class="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-[#242830] text-[#E8E6E1] shrink-0">${goingStale.length}</span>
+      </button>
+    `);
+  }
+
+  if (cards.length === 0) {
+    el.innerHTML = '';
+  } else {
+    el.innerHTML = `<div class="jr-today-strip">${cards.join('')}</div>`;
+  }
+}
+
+function renderAppliedPipelineBar(jobs) {
+  const el = document.getElementById('applied-pipeline-bar');
+  const ratioEl = document.getElementById('applied-ratio-bar');
+  if (!el) return;
+  const list = Array.isArray(jobs) ? jobs : [];
+  const counts = { all: list.length, Active: 0, Saved: 0, Applied: 0, Interviewing: 0, Offer: 0, Closed: 0 };
+  for (const j of list) {
+    const b = normalizeBoardBucket(j.status);
+    counts[b] = (counts[b] || 0) + 1;
+    const st = String(j.status || '').toLowerCase();
+    if (st.startsWith('interview') || st.startsWith('offer') || isFollowUpDue(j)) {
+      counts.Active++;
+    }
+  }
+  const activeFilter = String(currentAppliedFilter || 'all').toLowerCase();
+  const segments = [
+    { key: 'all', label: 'All', count: counts.all },
+    { key: 'active', label: '★ Active', count: counts.Active },
+    { key: 'saved', label: 'Saved', count: counts.Saved },
+    { key: 'applied', label: 'Applied', count: counts.Applied },
+    { key: 'interviewing', label: 'Interviewing', count: counts.Interviewing },
+    { key: 'offer', label: 'Offer', count: counts.Offer },
+    { key: 'closed', label: 'Closed', count: counts.Closed }
+  ];
+  el.innerHTML = segments.map(seg => {
+    const isPressed = activeFilter === seg.key || (seg.key === 'saved' && activeFilter === 'tailored') || (seg.key === 'closed' && activeFilter === 'rejected');
+    return `
+      <button type="button" onclick="filterAppliedJobs('${seg.key}')" aria-pressed="${isPressed ? 'true' : 'false'}" class="jr-stage-tab">
+        <span>${seg.label}</span>
+        <span class="jr-stage-tab-count">${seg.count}</span>
+      </button>
+    `;
+  }).join('');
+
+  if (ratioEl) {
+    const total = Math.max(1, list.length);
+    const pct = (n) => `${((n / total) * 100).toFixed(2)}%`;
+    ratioEl.innerHTML = `
+      <span style="width:${pct(counts.Offer)}; background:#10B981;"></span>
+      <span style="width:${pct(counts.Interviewing)}; background:var(--jr-positive);"></span>
+      <span style="width:${pct(counts.Applied)}; background:var(--jr-brand);"></span>
+      <span style="width:${pct(counts.Saved)}; background:var(--jr-ink-muted); opacity:0.55;"></span>
+      <span style="width:${pct(counts.Closed)}; background:var(--jr-hairline);"></span>
+    `;
+  }
+}
+
+function renderAppliedTrackerView(allFiltered, pageSlice, container) {
+  const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 1024;
+  const pagEl = document.getElementById('applied-pagination-container');
+  document.querySelectorAll('[data-applied-view]').forEach(btn => {
+    const active = btn.getAttribute('data-applied-view') === window.appliedViewMode;
+    btn.className = active
+      ? 'px-2.5 py-1 rounded text-xs font-semibold bg-[#D9A441] text-[#14161A] cursor-pointer'
+      : 'px-2.5 py-1 rounded text-xs font-medium text-[#9AA0A6] hover:text-[#E8E6E1] cursor-pointer';
+  });
+
+  if (isDesktop && window.appliedViewMode === 'board') {
+    if (pagEl) pagEl.classList.add('hidden');
+    renderAppliedKanbanBoard(allFiltered, container);
+    return;
+  }
+
+  if (pagEl && allFiltered.length > 0) pagEl.classList.remove('hidden');
+  renderAppliedGroupedList(allFiltered, pageSlice, container);
+}
+
+function getStageTone(statusRaw) {
+  const s = String(statusRaw || 'Applied').toLowerCase();
+  if (s.startsWith('offer')) return 'offer';
+  if (s.startsWith('interview')) return 'interview';
+  if (s === 'applied') return 'applied';
+  if (s.startsWith('ghost') || s.startsWith('reject') || s.startsWith('archiv')) return 'closed';
+  return 'saved';
+}
+
+function renderSingleAppliedListRow(app) {
+  const ringFn = typeof window.renderMatchRingSvg === 'function'
+    ? window.renderMatchRingSvg
+    : (s) => `<span class="font-mono text-xs">${Number(s) || 0}%</span>`;
+  const sourceFn = typeof window.resolveDisplaySource === 'function'
+    ? window.resolveDisplaySource
+    : (j) => String(j?.source || 'Direct');
+  const safeId = escapeAttrId(app.id);
+  const checked = window._appliedBulkSelectedIds.has(String(app.id));
+  const days = getDaysSince(app.stage_updated_at || app.applied_at);
+  const initial = (String(app.company || 'E').trim().charAt(0) || 'E').toUpperCase();
+  const sourceBadge = sourceFn(app);
+  const currentStage = app.status || 'Applied';
+  const stageTone = getStageTone(currentStage);
+
+  return `
+    <div id="applied-card-${safeId}" data-applied-id="${safeId}" data-applied-row="1" class="jr-app-list-row">
+      <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleAppliedBulkItem('${safeId}', this.checked)" aria-label="Select ${escapeHtml(app.title)}" class="shrink-0 cursor-pointer">
+      <span class="jr-company-monogram hidden sm:inline-flex" aria-hidden="true">${escapeHtml(initial)}</span>
+      <div class="min-w-0 flex-1 cursor-pointer" onclick="openApplicationDrawer('${safeId}')">
+        <div class="text-xs sm:text-[13px] font-semibold text-[#E8E6E1] truncate">${escapeHtml(app.title)}</div>
+        <div class="flex items-center gap-1.5 flex-wrap text-[11px] text-[#9AA0A6] mt-0.5">
+          <span class="font-medium text-[#E8E6E1] truncate max-w-[150px]">${escapeHtml(app.company)}</span>
+          <span aria-hidden="true">·</span>
+          <span class="truncate max-w-[140px]">${escapeHtml(app.location || 'Remote')}</span>
+          <span class="jr-source-badge" data-source-badge="1">${escapeHtml(sourceBadge)}</span>
+          ${app.interview_date ? `<span class="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-[#5FA8A0]/15 text-[#5FA8A0]">Interview ${escapeHtml(String(app.interview_date).slice(0, 10))}</span>` : ''}
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Tactile Color-Coded Stage Pill (visible on Desktop + Mobile, always clickable) -->
+        <div class="jr-stage-pill-wrap" data-stage-tone="${stageTone}" title="Click to move to another stage">
+          <span class="jr-stage-dot" aria-hidden="true"></span>
+          <select aria-label="Move stage for ${escapeHtml(app.title)}" onchange="moveApplicationStageOptimistic('${safeId}', this.value)"
+            class="jr-stage-pill-select" data-row-stage-select="1">
+            ${['Saved', 'Tailored', 'Applied', 'Interviewing', 'Offer', 'Ghosted', 'Rejected', 'Archived'].map(st =>
+              `<option value="${st}" ${String(currentStage).toLowerCase() === st.toLowerCase() ? 'selected' : ''}>${st}</option>`
+            ).join('')}
+          </select>
+          <svg class="jr-stage-pill-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 9l-7 7-7-7"/></svg>
+        </div>
+        ${ringFn(app.match_score || 0, { sizeClass: 'jr-ring-xs', label: `${Number(app.match_score) || 0} percent match` })}
+        <span class="font-mono text-[11px] text-[#9AA0A6] w-7 text-right hidden sm:inline">${days}d</span>
+        <button type="button" onclick="openApplicationDrawer('${safeId}')" class="jr-btn-secondary h-7 min-h-0 px-2.5 text-[11px]">Open</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderAppliedGroupedList(allFiltered, pageSlice, container) {
+  // Priority Stage Pinning: when viewing All on page 1, pin Offer + Interviewing at the top so 2 interviews NEVER drown under 500 Applied rows
+  const shouldPinPriority = (!currentAppliedFilter || currentAppliedFilter === 'all') && Number(window.appliedCurrentPage || 1) === 1;
+  const priorityApps = shouldPinPriority
+    ? allFiltered.filter(a => {
+        const s = String(a.status || '').toLowerCase();
+        return s.startsWith('offer') || s.startsWith('interview');
+      })
+    : [];
+  const priorityIds = new Set(priorityApps.map(a => String(a.id)));
+  const regularSlice = priorityIds.size > 0
+    ? pageSlice.filter(a => !priorityIds.has(String(a.id)))
+    : pageSlice;
+
+  let html = `
+    <div class="jr-list-col-header" aria-hidden="true">
+      <span class="w-4 shrink-0"></span>
+      <span class="hidden sm:inline-block w-8 shrink-0"></span>
+      <span class="flex-1 min-w-0">Role &amp; Company</span>
+      <span class="shrink-0 pr-2">Stage (click to move)</span>
+      <span class="w-[30px] text-center shrink-0">Fit</span>
+      <span class="w-7 text-right hidden sm:inline shrink-0">Age</span>
+      <span class="w-[54px] text-right shrink-0">Kit</span>
+    </div>
+  `;
+  if (priorityApps.length > 0) {
+    html += `
+      <div data-priority-group="1">
+        <div class="jr-group-header">
+          <span>★ Active Priority — Offers &amp; Interviews (${priorityApps.length})</span>
+          <span class="font-mono text-[10px]">Pinned above pipeline</span>
+        </div>
+        ${priorityApps.map(renderSingleAppliedListRow).join('')}
+      </div>
+    `;
+  }
+  if (regularSlice.length > 0) {
+    if (priorityApps.length > 0) {
+      html += `
+        <div class="jr-group-header">
+          <span>Tracked Pipeline (${allFiltered.length - priorityApps.length})</span>
+          <span class="font-mono text-[10px]">Page ${window.appliedCurrentPage || 1}</span>
+        </div>
+      `;
+    }
+    html += regularSlice.map(renderSingleAppliedListRow).join('');
+  }
+  container.innerHTML = html;
+  updateAppliedBulkBar();
+}
+
+function renderAppliedCompactList(items, container) {
+  const ringFn = typeof window.renderMatchRingSvg === 'function'
+    ? window.renderMatchRingSvg
+    : (s) => `<span class="font-mono text-xs font-bold">${Number(s) || 0}%</span>`;
+  container.innerHTML = `
+    <div class="flex flex-col gap-2">
+      ${items.map(app => {
+        const safeId = escapeAttrId(app.id);
+        const days = getDaysSince(app.stage_updated_at || app.applied_at);
+        const status = app.status || 'Applied';
+        return `
+          <div id="applied-card-${safeId}" data-applied-id="${safeId}" onclick="openApplicationDrawer('${safeId}')" class="jr-row">
+            ${ringFn(app.match_score || 0, { sizeClass: 'jr-ring-sm', label: `${Number(app.match_score) || 0} percent match` })}
+            <div class="jr-row-body">
+              <div class="jr-row-title">${escapeHtml(app.title)}</div>
+              <div class="jr-row-meta">
+                <span class="font-semibold text-[#E8E6E1] truncate max-w-[140px]">${escapeHtml(app.company)}</span>
+                <span aria-hidden="true">•</span>
+                <span class="px-1.5 py-0.5 rounded bg-[#242830] text-[#E8E6E1] text-[10px] font-semibold">${escapeHtml(status)}</span>
+                <span aria-hidden="true">•</span>
+                <span class="font-mono">${days}d</span>
+              </div>
+            </div>
+            <button type="button" onclick="event.stopPropagation(); openApplicationDrawer('${safeId}')" class="btn-listing-action px-2.5 py-1.5 rounded-md text-xs font-semibold shrink-0 cursor-pointer">Open</button>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+const KANBAN_COLUMNS = [
+  { key: 'Saved', targetStatus: 'Saved', label: 'Saved / Tailored' },
+  { key: 'Applied', targetStatus: 'Applied', label: 'Applied' },
+  { key: 'Interviewing', targetStatus: 'Interviewing', label: 'Interviewing' },
+  { key: 'Offer', targetStatus: 'Offer', label: 'Offer' },
+  { key: 'Closed', targetStatus: 'Ghosted', label: 'Ghosted / Closed' }
+];
+
+function renderAppliedKanbanBoard(items, container) {
+  const ringFn = typeof window.renderMatchRingSvg === 'function'
+    ? window.renderMatchRingSvg
+    : (s) => `<span class="font-mono text-xs font-bold">${Number(s) || 0}%</span>`;
+  const sourceFn = typeof window.resolveDisplaySource === 'function'
+    ? window.resolveDisplaySource
+    : (j) => String(j?.source || 'Direct');
+  const grouped = { Saved: [], Applied: [], Interviewing: [], Offer: [], Closed: [] };
+  for (const app of items) {
+    const b = normalizeBoardBucket(app.status);
+    grouped[b].push(app);
+  }
+
+  container.innerHTML = `
+    <div class="jr-kanban-board-scaled jr-kanban-board" role="region" aria-label="Application Kanban board">
+      ${KANBAN_COLUMNS.map(col => {
+        const colApps = grouped[col.key] || [];
+        const limit = Number(window._kanbanColLimits?.[col.key]) || 25;
+        const visibleApps = colApps.slice(0, limit);
+        const remaining = Math.max(0, colApps.length - visibleApps.length);
+        return `
+          <div class="jr-kanban-col-scaled jr-kanban-col" data-kanban-col="${col.key}" data-target-status="${col.targetStatus}"
+            ondragover="event.preventDefault(); this.setAttribute('data-drag-over','true')"
+            ondragleave="this.removeAttribute('data-drag-over')"
+            ondrop="handleKanbanDrop(event, '${col.targetStatus}', this)">
+            <div class="flex items-center justify-between gap-2 px-3 py-2 border-b border-[#2B3036]/70 shrink-0">
+              <span class="text-xs font-bold text-[#E8E6E1] truncate">${col.label}</span>
+              <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-[#16191E] text-[#9AA0A6]">${colApps.length}</span>
+            </div>
+            <div class="jr-kanban-col-scroll">
+              ${visibleApps.length === 0 ? `<div class="text-[11px] text-[#9AA0A6] text-center py-6 opacity-70">Drop here</div>` : visibleApps.map(app => {
+                const safeId = escapeAttrId(app.id);
+                const days = getDaysSince(app.stage_updated_at || app.applied_at);
+                const due = isFollowUpDue(app);
+                const locked = Boolean(app.is_profile_mismatch);
+                const sourceBadge = sourceFn(app);
+                return `
+                  <div id="applied-card-${safeId}" data-applied-id="${safeId}" data-kanban-stage="${col.key}"
+                    draggable="${locked ? 'false' : 'true'}" tabindex="0"
+                    ondragstart="handleKanbanDragStart(event, '${safeId}')"
+                    onkeydown="handleKanbanCardKeydown(event, '${safeId}', '${col.key}')"
+                    class="jr-kanban-card" aria-label="${escapeHtml(app.title)} at ${escapeHtml(app.company)}, ${escapeHtml(app.status || 'Applied')}. Press Space to move stage.">
+                    <div class="flex items-start justify-between gap-2 min-w-0">
+                      <div class="min-w-0 flex-1">
+                        <div class="text-xs font-semibold text-[#E8E6E1] leading-snug line-clamp-2">${escapeHtml(app.title)}</div>
+                        <div class="text-[11px] text-[#9AA0A6] truncate mt-0.5">${escapeHtml(app.company)}</div>
+                      </div>
+                      ${ringFn(app.match_score || 0, { sizeClass: 'jr-ring-xs', label: `${Number(app.match_score) || 0} percent match` })}
+                    </div>
+                    <div class="flex items-center justify-between gap-1.5 pt-1.5 border-t border-[#2B3036]/50 text-[11px] text-[#9AA0A6]">
+                      <span class="flex items-center gap-1.5 min-w-0">
+                        ${due ? '<span class="w-1.5 h-1.5 rounded-full bg-[#D9A441] shrink-0" title="Follow up due"></span>' : ''}
+                        <span class="font-mono shrink-0">${days}d</span>
+                        <span class="jr-source-badge truncate">${escapeHtml(sourceBadge)}</span>
+                      </span>
+                      <button type="button" onclick="event.stopPropagation(); openApplicationDrawer('${safeId}')" class="jr-btn-secondary h-6 min-h-0 px-2 text-[11px] shrink-0">Open</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+              ${remaining > 0 ? `
+                <button type="button" onclick="loadMoreKanbanColumn('${col.key}')" data-kanban-load-more="${col.key}"
+                  class="jr-btn-secondary w-full h-8 min-h-0 text-[11px] mt-1">
+                  Show 25 more (${remaining} remaining)
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function announceDnd(msg) {
+  const el = document.getElementById('applied-dnd-announcer');
+  if (el) el.textContent = msg;
+}
+
+function handleKanbanDragStart(evt, appId) {
+  if (evt.dataTransfer) {
+    evt.dataTransfer.setData('text/plain', String(appId));
+    evt.dataTransfer.effectAllowed = 'move';
+  }
+}
+window.handleKanbanDragStart = handleKanbanDragStart;
+
+async function handleKanbanDrop(evt, targetStatus, colEl) {
+  evt.preventDefault();
+  if (colEl) colEl.removeAttribute('data-drag-over');
+  const appId = evt.dataTransfer ? evt.dataTransfer.getData('text/plain') : '';
+  if (!appId) return;
+  await moveApplicationStageOptimistic(appId, targetStatus);
+}
+window.handleKanbanDrop = handleKanbanDrop;
+
+async function handleKanbanCardKeydown(evt, appId, currentColKey) {
+  const card = document.getElementById(`applied-card-${appId}`);
+  if (evt.key === 'Enter') {
+    evt.preventDefault();
+    openApplicationDrawer(appId);
+    return;
+  }
+  if (evt.key === ' ') {
+    evt.preventDefault();
+    if (window._keyboardLiftedAppId === appId) {
+      window._keyboardLiftedAppId = null;
+      if (card) card.removeAttribute('data-lifted');
+      announceDnd('Dropped application card.');
+    } else {
+      window._keyboardLiftedAppId = appId;
+      if (card) card.setAttribute('data-lifted', 'true');
+      announceDnd('Lifted application card. Press Left or Right arrow to move stage, Space to drop.');
+    }
+    return;
+  }
+  if (window._keyboardLiftedAppId === appId && (evt.key === 'ArrowRight' || evt.key === 'ArrowLeft')) {
+    evt.preventDefault();
+    const idx = KANBAN_COLUMNS.findIndex(c => c.key === currentColKey);
+    const nextIdx = evt.key === 'ArrowRight'
+      ? Math.min(KANBAN_COLUMNS.length - 1, idx + 1)
+      : Math.max(0, idx - 1);
+    if (nextIdx !== idx) {
+      const targetCol = KANBAN_COLUMNS[nextIdx];
+      window._keyboardLiftedAppId = null;
+      announceDnd(`Moved application to ${targetCol.label}.`);
+      await moveApplicationStageOptimistic(appId, targetCol.targetStatus);
+    }
+  }
+}
+window.handleKanbanCardKeydown = handleKanbanCardKeydown;
+
+async function moveApplicationStageOptimistic(appId, targetStatus) {
+  const app = appliedJobsCache.get(String(appId));
+  if (!app) return;
+  const prevStatus = app.status || 'Applied';
+  if (String(prevStatus).toLowerCase() === String(targetStatus).toLowerCase()) return;
+
+  // Optimistic update
+  app.status = targetStatus;
+  app.stage_updated_at = new Date().toISOString();
+  applyAppliedFiltersAndSort(false);
+
+  try {
+    const res = await fetch(`/api/jobs/${encodeURIComponent(appId)}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: targetStatus })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || `Failed to move to ${targetStatus}`);
+    }
+    if (typeof showToast === 'function') showToast(`Stage updated to ${targetStatus}`, 'success');
+    if (window._activeDrawerAppId === String(appId)) {
+      openApplicationDrawer(appId, window._activeDrawerTab);
+    }
+  } catch (err) {
+    // Rollback optimistic change on failure
+    app.status = prevStatus;
+    applyAppliedFiltersAndSort(false);
+    if (typeof showToast === 'function') showToast(err.message || 'Stage update failed — reverted', 'error');
+  }
+}
+window.moveApplicationStageOptimistic = moveApplicationStageOptimistic;
+
+function renderAppliedTable(items, container) {
+  const ringFn = typeof window.renderMatchRingSvg === 'function'
+    ? window.renderMatchRingSvg
+    : (s) => `<span class="font-mono text-xs">${Number(s) || 0}%</span>`;
+  container.innerHTML = `
+    <div class="overflow-x-auto rounded-xl border border-[#2B3036] bg-[#16191E]">
+      <table class="w-full text-left text-xs border-collapse">
+        <thead>
+          <tr class="border-b border-[#2B3036] text-[11px] font-mono uppercase text-[#9AA0A6]">
+            <th class="p-3 w-8"><input type="checkbox" aria-label="Select all applications" onchange="toggleAllAppliedBulk(this.checked)"></th>
+            <th class="p-3">Company</th>
+            <th class="p-3">Role</th>
+            <th class="p-3">Stage</th>
+            <th class="p-3">Applied</th>
+            <th class="p-3">Match</th>
+            <th class="p-3">Contacts</th>
+            <th class="p-3 text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-[#2B3036]/60">
+          ${items.map(app => {
+            const safeId = escapeAttrId(app.id);
+            const checked = window._appliedBulkSelectedIds.has(String(app.id));
+            const appliedDate = app.applied_at ? String(app.applied_at).slice(0, 10) : '—';
+            const contactsCount = Array.isArray(app.linked_contacts) ? app.linked_contacts.length : 0;
+            const locked = Boolean(app.is_profile_mismatch);
+            return `
+              <tr id="applied-card-${safeId}" data-applied-id="${safeId}" class="hover:bg-[#242830] transition-colors">
+                <td class="p-3"><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleAppliedBulkItem('${safeId}', this.checked)" aria-label="Select ${escapeHtml(app.title)}"></td>
+                <td class="p-3 font-semibold text-[#E8E6E1] max-w-[160px] truncate">${escapeHtml(app.company)}</td>
+                <td class="p-3 text-[#E8E6E1] max-w-[240px] truncate">
+                  <button type="button" onclick="openApplicationDrawer('${safeId}')" class="text-left font-medium hover:text-[#D9A441] cursor-pointer truncate max-w-full">${escapeHtml(app.title)}</button>
+                </td>
+                <td class="p-3">
+                  <select ${locked ? 'disabled' : ''} onchange="moveApplicationStageOptimistic('${safeId}', this.value)" class="px-2 py-1 rounded bg-[#111317] border border-[#2B3036] text-xs text-[#E8E6E1] cursor-pointer">
+                    ${['Saved', 'Tailored', 'Applied', 'Interviewing', 'Offer', 'Ghosted', 'Rejected', 'Archived'].map(st =>
+                      `<option value="${st}" ${String(app.status || 'Applied').toLowerCase() === st.toLowerCase() ? 'selected' : ''}>${st}</option>`
+                    ).join('')}
+                  </select>
+                </td>
+                <td class="p-3 font-mono text-[#9AA0A6]">${escapeHtml(appliedDate)}</td>
+                <td class="p-3">${ringFn(app.match_score || 0, { sizeClass: 'jr-ring-sm' })}</td>
+                <td class="p-3 font-mono text-[#9AA0A6]">${contactsCount}</td>
+                <td class="p-3 text-right">
+                  <button type="button" onclick="openApplicationDrawer('${safeId}')" class="btn-listing-action px-2.5 py-1 rounded text-xs font-semibold cursor-pointer">Open</button>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+  updateAppliedBulkBar();
+}
+
+function toggleAppliedBulkItem(id, checked) {
+  if (checked) window._appliedBulkSelectedIds.add(String(id));
+  else window._appliedBulkSelectedIds.delete(String(id));
+  updateAppliedBulkBar();
+}
+window.toggleAppliedBulkItem = toggleAppliedBulkItem;
+
+function toggleAllAppliedBulk(checked) {
+  window._appliedBulkSelectedIds.clear();
+  if (checked) {
+    allRawAppliedJobs.forEach(a => window._appliedBulkSelectedIds.add(String(a.id)));
+  }
+  applyAppliedFiltersAndSort(false);
+}
+window.toggleAllAppliedBulk = toggleAllAppliedBulk;
+
+function clearAppliedBulkSelection() {
+  window._appliedBulkSelectedIds.clear();
+  updateAppliedBulkBar();
+  applyAppliedFiltersAndSort(false);
+}
+window.clearAppliedBulkSelection = clearAppliedBulkSelection;
+
+function updateAppliedBulkBar() {
+  const bar = document.getElementById('applied-bulk-bar');
+  const cnt = document.getElementById('applied-bulk-count');
+  const size = window._appliedBulkSelectedIds.size;
+  if (bar) bar.classList.toggle('hidden', size === 0);
+  if (cnt) cnt.textContent = `${size} selected`;
+}
+
+async function executeBulkAppliedStage() {
+  const ids = Array.from(window._appliedBulkSelectedIds);
+  const sel = document.getElementById('applied-bulk-stage-select');
+  const status = sel ? sel.value : 'Applied';
+  if (!ids.length) return;
+  try {
+    const res = await fetch('/api/jobs/applied/bulk', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids, action: 'stage', status })
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      window._appliedBulkSelectedIds.clear();
+      if (typeof showToast === 'function') showToast(`Updated ${data.updated.length} application(s) to ${status}`, 'success');
+      await loadAppliedJobs();
+    } else if (typeof showToast === 'function') {
+      showToast(data.error || 'Bulk update failed', 'error');
+    }
+  } catch (err) {
+    if (typeof showToast === 'function') showToast('Bulk update network error', 'error');
+  }
+}
+window.executeBulkAppliedStage = executeBulkAppliedStage;
+
+async function executeBulkAppliedSoftDelete() {
+  const ids = Array.from(window._appliedBulkSelectedIds);
+  if (!ids.length) return;
+  try {
+    const res = await fetch('/api/jobs/applied/bulk', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids, action: 'soft_delete' })
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      window._appliedBulkSelectedIds.clear();
+      await loadAppliedJobs();
+      showUndoRestoreToast(data.updated, `${data.updated.length} application(s) archived`);
+    }
+  } catch (_) {}
+}
+window.executeBulkAppliedSoftDelete = executeBulkAppliedSoftDelete;
+
+function showUndoRestoreToast(ids, message) {
+  const existing = document.getElementById('jr-undo-toast');
+  if (existing) existing.remove();
+  const toast = document.createElement('div');
+  toast.id = 'jr-undo-toast';
+  toast.className = 'fixed bottom-5 right-5 z-[90] flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[#1C1F24] border border-[#D9A441]/50 text-xs text-[#E8E6E1] shadow-2xl';
+  toast.innerHTML = `
+    <span>${escapeHtml(message)}</span>
+    <button type="button" id="jr-undo-restore-btn" class="px-2.5 py-1 rounded bg-[#D9A441] text-[#14161A] font-semibold cursor-pointer">Undo</button>
+  `;
+  document.body.appendChild(toast);
+  const timer = setTimeout(() => { if (toast.parentNode) toast.remove(); }, 5000);
+  const btn = document.getElementById('jr-undo-restore-btn');
+  if (btn) {
+    btn.addEventListener('click', async () => {
+      clearTimeout(timer);
+      toast.remove();
+      await fetch('/api/jobs/applied/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids, action: 'restore' })
+      });
+      await loadAppliedJobs();
+      if (typeof showToast === 'function') showToast('Restored!', 'success');
+    });
+  }
+}
+
+async function softDeleteSingleApplication(appId) {
+  if (!appId) return;
+  try {
+    const res = await fetch(`/api/jobs/applied/${encodeURIComponent(appId)}/soft-delete`, { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      if (typeof showToast === 'function') showToast(data.error || 'Could not archive application', 'error');
+      return;
+    }
+    closeApplicationDrawer();
+    await loadAppliedJobs();
+    showUndoRestoreToast([String(appId)], 'Application archived');
+  } catch (_) {
+    if (typeof showToast === 'function') showToast('Network error archiving application', 'error');
+  }
+}
+window.softDeleteSingleApplication = softDeleteSingleApplication;
+
+async function openApplicationDrawer(appId, tab = 'overview') {
+  const app = appliedJobsCache.get(String(appId));
+  const backdrop = document.getElementById('jr-application-drawer');
+  const panel = document.getElementById('jr-application-drawer-panel');
+  if (!app || !backdrop || !panel) return;
+
+  window._activeDrawerAppId = String(appId);
+  window._activeDrawerTab = tab || 'overview';
+  const safeId = escapeAttrId(app.id);
+  const locked = Boolean(app.is_profile_mismatch);
+  const ringFn = typeof window.renderMatchRingSvg === 'function'
+    ? window.renderMatchRingSvg
+    : (s) => `<span class="font-mono text-xs font-bold">${Number(s) || 0}%</span>`;
+  const pdfFilename = app.pdf_filename;
+  const pdfDownloadUrl = pdfFilename ? `/api/resume/download/${encodeURIComponent(pdfFilename)}` : null;
+  const docxFilename = app.docx_filename || (pdfFilename && /\.pdf$/i.test(pdfFilename) ? pdfFilename.replace(/\.pdf$/i, '.docx') : null);
+  const docxDownloadUrl = docxFilename ? `/api/resume/download/${encodeURIComponent(docxFilename)}` : null;
+  const jobUrl = app.job_url || app.redirect_url || '';
+  const safeExtUrl = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(jobUrl) : '';
+  const contacts = Array.isArray(app.linked_contacts) ? app.linked_contacts : [];
+
+  const tabs = [
+    { key: 'overview', label: 'Overview' },
+    { key: 'documents', label: 'Documents' },
+    { key: 'people', label: `People (${contacts.length})` },
+    { key: 'notes', label: 'Notes & Dates' },
+    { key: 'gaps', label: 'Gaps & Q&A' }
+  ];
+
+  let bodyHtml = '';
+  if (tab === 'overview') {
+    bodyHtml = `
+      <div class="space-y-4">
+        ${app.tailored_summary ? `
+          <div class="p-3.5 rounded-lg bg-[#111317] border border-[#2B3036] space-y-1.5">
+            <div class="text-[10px] font-mono uppercase tracking-wider text-[#D9A441]">Tailored Summary</div>
+            <p class="text-xs text-[#E8E6E1] leading-relaxed">${escapeHtml(app.tailored_summary)}</p>
+          </div>
+        ` : ''}
+        <div class="space-y-2">
+          <div class="text-[11px] font-mono uppercase tracking-wider text-[#9AA0A6]">Activity Timeline</div>
+          <div id="jr-drawer-timeline" class="space-y-2 text-xs text-[#9AA0A6]">Loading activity...</div>
+        </div>
+      </div>
+    `;
+  } else if (tab === 'documents') {
+    bodyHtml = `
+      <div class="space-y-3">
+        <p class="text-xs text-[#9AA0A6]">Exact saved documents attached to this application (zero regeneration).</p>
+        <div class="flex flex-wrap gap-2">
+          ${pdfDownloadUrl ? `<a href="${pdfDownloadUrl}" download class="btn-listing-action px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5">PDF Resume</a>` : ''}
+          ${docxDownloadUrl ? `<a href="${docxDownloadUrl}" download class="btn-listing-action px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5">Word (.docx)</a>` : ''}
+          <button type="button" onclick="previewCardLetter('${safeId}')" class="btn-listing-action px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer">Cover Letter</button>
+          <button type="button" onclick="openSavedApplicationPackage('${safeId}')" class="btn-listing-action px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer">View Tailored Kit</button>
+        </div>
+      </div>
+    `;
+  } else if (tab === 'people') {
+    bodyHtml = `
+      <div class="space-y-3">
+        ${contacts.length > 0 ? contacts.map(c => `
+          <div class="p-3 rounded-lg bg-[#111317] border border-[#2B3036] flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <div class="font-semibold text-[#E8E6E1] truncate">${escapeHtml(c.contact_name || 'Contact')}</div>
+              <div class="text-[11px] text-[#9AA0A6] truncate">${escapeHtml(c.contact_role || c.channel || '')} • ${escapeHtml(c.status || 'to_contact')}</div>
+            </div>
+          </div>
+        `).join('') : '<p class="text-xs text-[#9AA0A6]">No contacts saved for this company yet.</p>'}
+        <button type="button" onclick="toggleAppliedRecruiterDrawer('${safeId}', '${escapeAttrId(app.company)}', '${escapeAttrId(app.title)}', '${escapeAttrId(app.location || '')}')" class="jr-btn-primary">
+          Open Referrals &amp; Outreach
+        </button>
+      </div>
+    `;
+  } else if (tab === 'notes') {
+    bodyHtml = `
+      <div class="space-y-3 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] text-[#9AA0A6] mb-1">Interview Date</label>
+            <input type="date" id="jr-drawer-interview-date" ${locked ? 'disabled' : ''} value="${escapeHtml(String(app.interview_date || '').slice(0, 10))}" class="w-full px-3 py-2 rounded-lg bg-[#111317] border border-[#2B3036] text-[#E8E6E1]">
+          </div>
+          <div>
+            <label class="block text-[11px] text-[#9AA0A6] mb-1">Follow-Up Date</label>
+            <input type="date" id="jr-drawer-followup-date" ${locked ? 'disabled' : ''} value="${escapeHtml(String(app.follow_up_date || '').slice(0, 10))}" class="w-full px-3 py-2 rounded-lg bg-[#111317] border border-[#2B3036] text-[#E8E6E1]">
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] text-[#9AA0A6] mb-1">Notes</label>
+          <textarea id="jr-drawer-notes" rows="5" ${locked ? 'disabled' : ''} class="w-full px-3 py-2 rounded-lg bg-[#111317] border border-[#2B3036] text-[#E8E6E1]">${escapeHtml(app.notes || '')}</textarea>
+        </div>
+        ${!locked ? `<button type="button" onclick="saveDrawerTracking('${safeId}')" class="jr-btn-primary">Save Notes &amp; Dates</button>` : '<p class="text-[11px] text-[#9AA0A6]">Read-only (created under a previous resume profile).</p>'}
+      </div>
+    `;
+  } else if (tab === 'gaps') {
+    bodyHtml = `
+      <div class="space-y-3 text-xs">
+        <p class="text-[#9AA0A6]">Review your saved STAR Q&amp;A and skill gap talking points for this role.</p>
+        <button type="button" onclick="openSavedApplicationPackage('${safeId}')" class="jr-btn-primary">Open Full Q&amp;A &amp; STAR Prep</button>
+      </div>
+    `;
+  }
+
+  panel.innerHTML = `
+    <div class="p-4 border-b border-[#2B3036] flex items-start justify-between gap-3">
+      <div class="flex items-start gap-3 min-w-0">
+        ${ringFn(app.match_score || 0, { sizeClass: 'jr-ring-sm' })}
+        <div class="min-w-0">
+          <h3 id="jr-drawer-title" class="text-base font-bold text-[#E8E6E1] leading-snug break-words">${escapeHtml(app.title)}</h3>
+          <div class="text-xs text-[#9AA0A6] mt-0.5">${escapeHtml(app.company)} • ${escapeHtml(app.location || 'Remote')}</div>
+        </div>
+      </div>
+      <button type="button" onclick="closeApplicationDrawer()" aria-label="Close application drawer" class="w-8 h-8 rounded-md text-[#9AA0A6] hover:text-[#E8E6E1] flex items-center justify-center cursor-pointer shrink-0">✕</button>
+    </div>
+
+    <div class="px-4 py-3 border-b border-[#2B3036] space-y-2.5 text-xs">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <span class="text-[10px] text-[#9AA0A6] font-mono uppercase tracking-wider">Move Stage (1-click)</span>
+        <div class="flex items-center gap-2">
+          ${safeExtUrl ? `<a href="${escapeHtml(safeExtUrl)}" target="_blank" rel="noopener noreferrer" class="jr-btn-secondary h-7 min-h-0 px-2.5 text-[11px]">Job Link ↗</a>` : ''}
+          ${!locked ? `<button type="button" onclick="softDeleteSingleApplication('${safeId}')" class="jr-btn-ghost jr-btn-ghost-danger h-7 min-h-0 px-2 text-[11px]">Archive</button>` : ''}
+        </div>
+      </div>
+      <!-- Interactive Visual Stage Stepper -->
+      <div class="jr-stage-stepper" role="group" aria-label="Move application stage">
+        ${['Saved', 'Applied', 'Interviewing', 'Offer', 'Ghosted', 'Rejected'].map(st => {
+          const active = String(app.status || 'Applied').toLowerCase() === st.toLowerCase();
+          return `<button type="button" data-drawer-stage-step="${st}" aria-pressed="${active ? 'true' : 'false'}" onclick="moveApplicationStageOptimistic('${safeId}', '${st}')" class="jr-stage-step-btn">${st}</button>`;
+        }).join('')}
+      </div>
+      <!-- Accessible select shim for screen readers / compatibility -->
+      <select id="jr-drawer-stage" class="sr-only" onchange="moveApplicationStageOptimistic('${safeId}', this.value)">
+        ${['Saved', 'Tailored', 'Applied', 'Interviewing', 'Offer', 'Ghosted', 'Rejected', 'Archived'].map(st =>
+          `<option value="${st}" ${String(app.status || 'Applied').toLowerCase() === st.toLowerCase() ? 'selected' : ''}>${st}</option>`
+        ).join('')}
+      </select>
+    </div>
+
+    <div class="px-4 pt-2 border-b border-[#2B3036] flex items-center gap-1 overflow-x-auto no-scrollbar" role="tablist">
+      ${tabs.map(t => `
+        <button type="button" role="tab" aria-selected="${tab === t.key ? 'true' : 'false'}"
+          onclick="openApplicationDrawer('${safeId}', '${t.key}')"
+          class="px-3 py-2 text-xs font-semibold border-b-2 whitespace-nowrap cursor-pointer ${tab === t.key ? 'border-[#D9A441] text-[#E8E6E1]' : 'border-transparent text-[#9AA0A6] hover:text-[#E8E6E1]'}">
+          ${t.label}
+        </button>
+      `).join('')}
+    </div>
+
+    <div class="p-4 flex-1 overflow-y-auto">
+      ${bodyHtml}
+    </div>
+  `;
+
+  backdrop.setAttribute('data-open', 'true');
+
+  if (tab === 'overview') {
+    try {
+      const res = await fetch(`/api/jobs/applied/${encodeURIComponent(appId)}/events?limit=30`);
+      const data = await res.json();
+      const tl = document.getElementById('jr-drawer-timeline');
+      if (tl && window._activeDrawerAppId === String(appId)) {
+        const evs = Array.isArray(data.events) ? data.events : [];
+        if (evs.length === 0) {
+          tl.innerHTML = `<div class="p-3 rounded-lg bg-[#111317] border border-[#2B3036]">Applied on ${escapeHtml(String(app.applied_at || '').slice(0, 10) || 'recently')}. Stage changes and notes will appear here.</div>`;
+        } else {
+          tl.innerHTML = evs.map(ev => {
+            const label = ev.type === 'stage_changed'
+              ? `Stage changed: ${ev.payload?.from || '—'} → ${ev.payload?.to || '—'}`
+              : (ev.type === 'tracking_updated' ? 'Updated notes / dates' : ev.type.replace(/_/g, ' '));
+            return `
+              <div class="p-2.5 rounded-lg bg-[#111317] border border-[#2B3036] flex items-center justify-between gap-2">
+                <span class="text-[#E8E6E1]">${escapeHtml(label)}</span>
+                <span class="font-mono text-[10px] text-[#9AA0A6] shrink-0">${escapeHtml(String(ev.created_at || '').slice(0, 16).replace('T', ' '))}</span>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+    } catch (_) {}
+  }
+}
+window.openApplicationDrawer = openApplicationDrawer;
+
+function closeApplicationDrawer() {
+  const backdrop = document.getElementById('jr-application-drawer');
+  if (backdrop) backdrop.setAttribute('data-open', 'false');
+  window._activeDrawerAppId = null;
+}
+window.closeApplicationDrawer = closeApplicationDrawer;
+
+async function saveDrawerTracking(appId) {
+  const interview_date = document.getElementById('jr-drawer-interview-date')?.value || '';
+  const follow_up_date = document.getElementById('jr-drawer-followup-date')?.value || '';
+  const notes = document.getElementById('jr-drawer-notes')?.value || '';
+  try {
+    const res = await fetch(`/api/jobs/${encodeURIComponent(appId)}/tracking`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ interview_date, follow_up_date, notes })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      if (typeof showToast === 'function') showToast(data.error || 'Could not save tracking', 'error');
+      return;
+    }
+    const app = appliedJobsCache.get(String(appId));
+    if (app) {
+      app.interview_date = interview_date || null;
+      app.follow_up_date = follow_up_date || null;
+      app.notes = notes;
+    }
+    if (typeof showToast === 'function') showToast('Notes & dates saved!', 'success');
+    applyAppliedFiltersAndSort(false);
+  } catch (_) {
+    if (typeof showToast === 'function') showToast('Network error saving tracking', 'error');
+  }
+}
+window.saveDrawerTracking = saveDrawerTracking;
+
+// Re-layout Board/Table vs Mobile Compact List when resizing across 1024px
+if (typeof window !== 'undefined' && !window._appliedResizeBound) {
+  window._appliedResizeBound = true;
+  let _wasAppliedDesktop = window.innerWidth >= 1024;
+  window.addEventListener('resize', () => {
+    const nowDesktop = window.innerWidth >= 1024;
+    if (nowDesktop !== _wasAppliedDesktop) {
+      _wasAppliedDesktop = nowDesktop;
+      const view = document.getElementById('view-applied');
+      if (view && !view.classList.contains('hidden') && allRawAppliedJobs.length > 0) {
+        applyAppliedFiltersAndSort(false);
+      }
+    }
+  });
+}
 
 

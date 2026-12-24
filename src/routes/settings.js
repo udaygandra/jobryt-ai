@@ -191,11 +191,31 @@ router.get('/cities/live-search', async (req, res) => {
 router.post('/', (req, res) => {
   try {
     const newSettings = req.body;
+    const dedupeTrim = (arr, limit) => {
+      const seen = new Set();
+      const out = [];
+      for (const raw of arr) {
+        const clean = String(raw || '').trim();
+        if (!clean) continue;
+        const key = clean.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(clean);
+        if (out.length >= limit) break;
+      }
+      return out;
+    };
     if (Array.isArray(newSettings.target_titles)) {
-      newSettings.target_titles = newSettings.target_titles.slice(0, 10);
+      newSettings.target_titles = dedupeTrim(newSettings.target_titles, 10);
+    }
+    if (Array.isArray(newSettings.target_roles)) {
+      newSettings.target_roles = dedupeTrim(newSettings.target_roles, 10);
     }
     if (Array.isArray(newSettings.locations)) {
-      newSettings.locations = newSettings.locations.slice(0, 5);
+      newSettings.locations = dedupeTrim(newSettings.locations, 5);
+    }
+    if (Array.isArray(newSettings.target_locations)) {
+      newSettings.target_locations = dedupeTrim(newSettings.target_locations, 5);
     }
     if (Array.isArray(newSettings.target_companies)) {
       const { detectAtsBoardFromUrl, MAX_TARGET_COMPANIES } = require('../../scripts/engine/ats-watchlist-fetcher');
@@ -219,11 +239,26 @@ router.post('/', (req, res) => {
       }
       newSettings.target_companies = sanitized;
     }
+    if (newSettings && typeof newSettings.notifications === 'object' && newSettings.notifications !== null) {
+      newSettings.notifications = {
+        sound_enabled: Boolean(newSettings.notifications.sound_enabled),
+        browser_push_enabled: Boolean(newSettings.notifications.browser_push_enabled),
+        only_if_matches: newSettings.notifications.only_if_matches !== undefined
+          ? Boolean(newSettings.notifications.only_if_matches)
+          : true
+      };
+    }
     // Never allow general preference saves to overwrite stored API keys (managed exclusively via /ai-keys, /llm-key, /adzuna)
     if (newSettings && typeof newSettings === 'object' && 'api_keys' in newSettings) {
       delete newSettings.api_keys;
     }
     const updated = settingsHelper.updateSettings(newSettings);
+    if (newSettings.locations || newSettings.target_locations || newSettings.country_scope) {
+      try {
+        const { rearmSchedulerIfAutoTimezone } = require('./scheduler');
+        if (typeof rearmSchedulerIfAutoTimezone === 'function') rearmSchedulerIfAutoTimezone();
+      } catch (_) {}
+    }
     const safeUpdated = settingsHelper.redactSettingsForClient(updated);
 
     res.json({ success: true, ...safeUpdated, settings: safeUpdated });

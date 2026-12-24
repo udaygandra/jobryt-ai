@@ -81,7 +81,7 @@ function switchTab(tab, opts = {}) {
   activeTab = tab;
   try {
     localStorage.setItem('jobryt_active_tab', tab);
-  } catch (_) {}
+  } catch (_) { }
   if (typeof JobrytStore !== 'undefined') {
     JobrytStore.setState({ activeTab: tab });
   }
@@ -93,17 +93,17 @@ function switchTab(tab, opts = {}) {
   closeAllDropdowns();
   document.querySelectorAll('.tab-view').forEach(v => v.classList.add('hidden'));
 
-  // 5-Pillar category association map
+  // 6-Pillar 1:1 linear customer journey map
   const catMap = {
     guide: 'guide',
-    feed: 'opportunities',
-    custom: 'opportunities',
-    recruiters: 'opportunities',
+    feed: 'feed',
+    custom: 'custom',
+    recruiters: 'recruiters',
     applied: 'applications',
     profile: 'dossier',
     config: 'settings'
   };
-  const activeCat = catMap[tab] || 'opportunities';
+  const activeCat = catMap[tab] || 'feed';
 
   // Update desktop parent category buttons
   document.querySelectorAll('.nav-group-btn').forEach(b => {
@@ -121,7 +121,7 @@ function switchTab(tab, opts = {}) {
   const activeDesktop = document.getElementById(`tab-${tab}`);
   if (activeDesktop) {
     activeDesktop.classList.add('tab-active');
-    if (tab === 'profile' || tab === 'guide') {
+    if (activeDesktop.classList.contains('nav-group-btn')) {
       activeDesktop.classList.add('group-active');
     }
   }
@@ -130,7 +130,7 @@ function switchTab(tab, opts = {}) {
   document.querySelectorAll('.nav-dropdown-item').forEach(b => {
     b.classList.remove('item-active');
   });
-  const activeDropdownItem = document.getElementById(`tab-${tab}`) || document.getElementById(`subtab-${tab}`);
+  const activeDropdownItem = document.getElementById(`subtab-${tab}`);
   if (activeDropdownItem) {
     activeDropdownItem.classList.add('item-active');
   }
@@ -144,15 +144,15 @@ function switchTab(tab, opts = {}) {
     activeSide.classList.add('side-active');
   }
 
-  // Update mobile top bar chip
+  // Crisp non-clipping mobile top bar section labels
   const sectionLabels = {
-    guide: 'Getting Started Guide',
-    feed: 'Find Jobs · Job Matches',
-    custom: 'Find Jobs · Tailor Any Job',
-    recruiters: 'Find Jobs · Find Recruiters',
-    applied: 'My Applications',
-    profile: 'My Resume & Profile',
-    config: 'Job Search Settings'
+    guide: 'Guide',
+    feed: 'Find Jobs',
+    custom: 'Tailor Any Job',
+    recruiters: 'Referrals',
+    applied: 'Applications',
+    profile: 'Profile',
+    config: 'Settings'
   };
   const mobHeaderName = document.getElementById('mobile-active-section-name');
   if (mobHeaderName) {
