@@ -2224,11 +2224,13 @@ function highlightActivePresetCard(preset) {
 }
 
 let _schedAutoSaveTimer = null;
+let _schedSaving = false;
 let _schedUserRevision = 0;
 function triggerSchedulerAutoSave(delay = 700, { force = false } = {}) {
   if (!force && window._isLoadingSettings) return;
   clearTimeout(_schedAutoSaveTimer);
   _schedAutoSaveTimer = setTimeout(() => {
+    _schedAutoSaveTimer = null;
     if (typeof saveSchedulerSettings === 'function') saveSchedulerSettings();
   }, delay);
 }
@@ -2317,12 +2319,13 @@ function onSchedulerTimezoneChange(tz, userInitiated = false) {
 }
 window.onSchedulerTimezoneChange = onSchedulerTimezoneChange;
 
-async function loadSchedulerSettings() {
+async function loadSchedulerSettings({ allowDuringSave = false } = {}) {
+  if (!allowDuringSave && (_schedAutoSaveTimer || _schedSaving)) return;
   const startRev = _schedUserRevision;
   try {
     const res = await fetch('/api/scheduler');
     const data = await res.json();
-    if (_schedUserRevision !== startRev) return;
+    if (!allowDuringSave && (_schedAutoSaveTimer || _schedSaving || _schedUserRevision !== startRev)) return;
     currentSchedulerData = data;
 
     const toggle = document.getElementById('sched-enabled');
@@ -2482,6 +2485,7 @@ async function saveSchedulerSettings() {
     btn.innerHTML = `<span>Saving...</span>`;
   }
 
+  _schedSaving = true;
   try {
     const res = await fetch('/api/scheduler', {
       method: 'POST',
@@ -2492,7 +2496,7 @@ async function saveSchedulerSettings() {
     if (data.success) {
       showToast('⏰ Background schedule saved & activated!');
       window._schedDirty = false;
-      await loadSchedulerSettings();
+      await loadSchedulerSettings({ allowDuringSave: true });
       if (window.settingsDirtyState === 'dirty' && !window._mainDirty) {
         updateSettingsSaveIndicator('saved');
       }
@@ -2503,6 +2507,7 @@ async function saveSchedulerSettings() {
   } catch (err) {
     showToast(`Failed to save scheduler: ${err.message}`, 'error');
   } finally {
+    _schedSaving = false;
     if (btn) {
       btn.disabled = false;
       btn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg> <span>Save Schedule</span>`;
