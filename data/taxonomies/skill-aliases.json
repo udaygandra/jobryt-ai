@@ -1,0 +1,440 @@
+{
+  "version": "1.0.0",
+  "description": "Universal 15-Industry Canonical Skill Aliases & Standalone Global Tools Registry (Data-Driven, Zero Hardcoded JS Dictionaries)",
+  "case_sensitive_aliases": {
+    "go": "Go",
+    "safe": "SAFe",
+    "r": "R",
+    "c": "C"
+  },
+  "families": {
+    "healthcare_clinical_nursing": {
+      "aliases": {
+        "ehr": "EHR",
+        "emr": "EHR",
+        "electronic health record": "EHR",
+        "electronic health records": "EHR",
+        "electronic medical record": "EHR",
+        "electronic medical records": "EHR",
+        "epic ehr": "Epic EHR",
+        "epic emr": "Epic EHR",
+        "cerner millennium": "Cerner",
+        "icu": "ICU",
+        "intensive care unit": "ICU",
+        "picu": "PICU",
+        "pediatric intensive care unit": "PICU",
+        "paediatric intensive care unit": "PICU",
+        "nicu": "NICU",
+        "neonatal intensive care unit": "NICU",
+        "bls": "BLS",
+        "basic life support": "BLS",
+        "acls": "ACLS",
+        "advanced cardiovascular life support": "ACLS",
+        "advanced cardiac life support": "ACLS",
+        "pals": "PALS",
+        "pediatric advanced life support": "PALS",
+        "rn": "RN",
+        "registered nurse": "RN",
+        "lpn": "LPN",
+        "licensed practical nurse": "LPN",
+        "crrt": "CRRT",
+        "continuous renal replacement therapy": "CRRT",
+        "hipaa": "HIPAA",
+        "icd-10": "ICD-10",
+        "icd10": "ICD-10",
+        "cpt coding": "CPT Coding",
+        "ccrn": "CCRN",
+        "med-surg": "Med/Surg",
+        "med/surg": "Med/Surg"
+      },
+      "standalone_tools": [
+        "Epic", "Epic EHR", "Cerner", "Meditech", "Allscripts", "Veeva",
+        "Triage", "Phlebotomy", "Telemetry", "Ventilator Management",
+        "Medication Titration", "Wound Care", "Sterile Compounding", "Phacoemulsification"
+      ]
+    },
+    "finance_accounting_banking": {
+      "aliases": {
+        "gaap": "GAAP",
+        "us gaap": "US GAAP",
+        "generally accepted accounting principles": "GAAP",
+        "ifrs": "IFRS",
+        "international financial reporting standards": "IFRS",
+        "ifrs 16": "IFRS 16",
+        "cpa": "CPA",
+        "certified public accountant": "CPA",
+        "cfa": "CFA",
+        "chartered financial analyst": "CFA",
+        "acca": "ACCA",
+        "sox": "SOX",
+        "sarbanes-oxley": "SOX",
+        "sox compliance": "SOX Compliance",
+        "dcf": "DCF",
+        "dcf modeling": "DCF Modeling",
+        "discounted cash flow": "DCF",
+        "fp&a": "FP&A",
+        "ap/ar": "AP/AR",
+        "accounts payable": "Accounts Payable",
+        "accounts receivable": "Accounts Receivable",
+        "gl": "General Ledger",
+        "general ledger": "General Ledger",
+        "aml": "AML",
+        "kyc": "KYC",
+        "aml/kyc": "AML/KYC",
+        "know your customer": "Know Your Customer",
+        "anti-money laundering": "AML",
+        "sap s/4hana": "SAP S/4HANA",
+        "s/4hana": "SAP S/4HANA",
+        "quickbooks online": "QuickBooks",
+        "bloomberg terminal": "Bloomberg"
+      },
+      "standalone_tools": [
+        "Bloomberg", "FactSet", "Capital IQ", "NetSuite", "QuickBooks",
+        "Xero", "Anaplan", "Hyperion", "Excel", "SAP", "Variance Analysis",
+        "Financial Modeling", "M&A Valuation", "LBO Modeling", "Audit"
+      ]
+    },
+    "engineering_civil_mechanical_electrical": {
+      "aliases": {
+        "autocad": "AutoCAD",
+        "bim": "BIM",
+        "building information modeling": "BIM",
+        "building information modelling": "BIM",
+        "fea": "FEA",
+        "finite element analysis": "FEA",
+        "cfd": "CFD",
+        "computational fluid dynamics": "CFD",
+        "cad": "CAD",
+        "computer-aided design": "CAD",
+        "p.eng": "P.Eng",
+        "pe license": "PE License",
+        "primavera": "Primavera P6",
+        "primavera p6": "Primavera P6",
+        "civil 3d": "Civil 3D",
+        "bluebeam revu": "Bluebeam Revu",
+        "gd&t": "GD&T",
+        "powertrain calibration": "Powertrain Calibration"
+      },
+      "standalone_tools": [
+        "AutoCAD", "Revit", "SolidWorks", "MATLAB", "Simulink", "ANSYS",
+        "LabVIEW", "CATIA", "MicroStation", "ArcGIS", "QGIS", "Procore",
+        "Bluebeam", "Primavera", "Navisworks", "ETABS", "STAAD.Pro", "CANoe"
+      ]
+    },
+    "skilled_trades_construction_manufacturing": {
+      "aliases": {
+        "plc": "PLC",
+        "plc programming": "PLC Programming",
+        "scada": "SCADA",
+        "hmi": "HMI",
+        "osha": "OSHA",
+        "osha 10": "OSHA 10",
+        "osha 30": "OSHA 30",
+        "loto": "LOTO",
+        "hvac": "HVAC",
+        "epa 608": "EPA 608",
+        "whmis": "WHMIS",
+        "cnc": "CNC Machining",
+        "cnc machining": "CNC Machining",
+        "tig welding": "TIG Welding",
+        "mig welding": "MIG Welding",
+        "nfpa 70e": "NFPA 70E",
+        "480v 3-phase": "480V 3-Phase",
+        "red seal": "Red Seal"
+      },
+      "standalone_tools": [
+        "PLC", "SCADA", "HVAC", "Forklift", "CNC", "Welding",
+        "Preventive Maintenance", "Root Cause Analysis", "Blueprint Reading",
+        "Allen-Bradley", "Siemens TIA Portal", "Fanuc Robotics"
+      ]
+    },
+    "supply_chain_logistics_operations": {
+      "aliases": {
+        "lean six sigma": "Lean Six Sigma",
+        "six sigma": "Six Sigma",
+        "sap mm": "SAP MM",
+        "sap sd": "SAP SD",
+        "sap wm": "SAP WM",
+        "sap ewm": "SAP EWM",
+        "wms": "WMS",
+        "mrp": "MRP",
+        "erp": "ERP",
+        "s&op": "S&OP",
+        "3pl": "3PL",
+        "iso 9001": "ISO 9001",
+        "incoterms": "Incoterms",
+        "bill of lading": "Bill of Lading",
+        "customs clearance": "Customs Clearance"
+      },
+      "standalone_tools": [
+        "SAP", "Oracle SCM", "Manhattan WMS", "Blue Yonder", "Kaizen",
+        "Kanban", "Inventory Management", "Procurement", "Freight Forwarding",
+        "Customs Brokerage", "Container Logistics", "Incoterms"
+      ]
+    },
+    "hospitality_culinary_food_safety": {
+      "aliases": {
+        "haccp": "HACCP",
+        "servsafe": "ServSafe",
+        "foodsafe": "FoodSafe",
+        "opera pms": "Opera PMS",
+        "micros pos": "Micros POS",
+        "toast pos": "Toast POS",
+        "revpar": "RevPAR",
+        "f&b": "F&B Operations"
+      },
+      "standalone_tools": [
+        "Opera PMS", "Micros", "Toast", "HACCP", "ServSafe",
+        "Mise en Place", "Menu Costing", "Revenue Management",
+        "Banquet Operations", "Guest Relations", "Housekeeping Operations"
+      ]
+    },
+    "legal_risk_compliance": {
+      "aliases": {
+        "gdpr": "GDPR",
+        "pipeda": "PIPEDA",
+        "ccpa": "CCPA",
+        "clm": "CLM",
+        "ediscovery": "eDiscovery",
+        "e-discovery": "eDiscovery",
+        "lexisnexis": "LexisNexis",
+        "westlaw": "Westlaw",
+        "ip law": "IP Law",
+        "corporate governance": "Corporate Governance"
+      },
+      "standalone_tools": [
+        "Westlaw", "LexisNexis", "Relativity", "iManage", "NetDocuments",
+        "DocuSign CLM", "Contract Drafting", "Regulatory Compliance", "Due Diligence"
+      ]
+    },
+    "marketing_sales_retail_ecommerce": {
+      "aliases": {
+        "ga4": "GA4",
+        "google analytics 4": "GA4",
+        "google tag manager": "Google Tag Manager",
+        "gtm": "Google Tag Manager",
+        "seo": "SEO",
+        "sem": "SEM",
+        "crm": "CRM",
+        "abm": "ABM",
+        "a/b testing": "A/B Testing",
+        "shopify plus": "Shopify Plus",
+        "hubspot crm": "HubSpot",
+        "salesforce crm": "Salesforce",
+        "sfdc": "Salesforce",
+        "meddic": "MEDDIC",
+        "meddpicc": "MEDDPICC"
+      },
+      "standalone_tools": [
+        "Salesforce", "HubSpot", "Marketo", "Klaviyo", "Braze", "Zendesk",
+        "Shopify", "Mailchimp", "SEMrush", "Ahrefs", "Google Ads", "Meta Ads",
+        "Gong", "Outreach", "SalesLoft", "Merchandising"
+      ]
+    },
+    "education_training_instructional": {
+      "aliases": {
+        "lms": "LMS",
+        "canvas lms": "Canvas LMS",
+        "iep": "IEP",
+        "udl": "UDL",
+        "addie": "ADDIE",
+        "tesol": "TESOL",
+        "tefl": "TEFL",
+        "scorm": "SCORM"
+      },
+      "standalone_tools": [
+        "Canvas", "Moodle", "Blackboard", "Articulate Storyline",
+        "Curriculum Design", "Classroom Management", "Lesson Planning",
+        "Montessori Method", "Instructional Design"
+      ]
+    },
+    "hr_recruiting_payroll": {
+      "aliases": {
+        "hris": "HRIS",
+        "ats": "ATS",
+        "shrm-cp": "SHRM-CP",
+        "shrm-scp": "SHRM-SCP",
+        "chrp": "CHRP",
+        "cipd": "CIPD",
+        "ukg": "UKG",
+        "adp workforce now": "ADP"
+      },
+      "standalone_tools": [
+        "Workday", "ADP", "BambooHR", "UKG", "Kronos", "Greenhouse",
+        "Lever", "iCIMS", "Payroll Administration", "Employee Relations",
+        "Talent Acquisition", "Compensation & Benefits"
+      ]
+    },
+    "creative_design_media": {
+      "aliases": {
+        "ui/ux": "UI/UX",
+        "ux/ui": "UI/UX",
+        "adobe creative cloud": "Adobe Creative Cloud",
+        "adobe xd": "Adobe XD",
+        "premiere pro": "Premiere Pro",
+        "after effects": "After Effects",
+        "design systems": "Design Systems"
+      },
+      "standalone_tools": [
+        "Figma", "Sketch", "Photoshop", "Illustrator", "InDesign",
+        "Premiere Pro", "After Effects", "Blender", "Cinema 4D", "Miro",
+        "Prototyping", "Wireframing", "Usability Testing", "UX Research"
+      ]
+    },
+    "science_pharma_biotech_environment": {
+      "aliases": {
+        "gmp": "GMP",
+        "cgmp": "cGMP",
+        "glp": "GLP",
+        "gmp/glp": "GMP/GLP",
+        "gcp": "GCP",
+        "gcp/ich": "GCP/ICH",
+        "capa": "CAPA",
+        "hplc": "HPLC",
+        "pcr": "PCR",
+        "lims": "LIMS",
+        "iso 13485": "ISO 13485",
+        "iso 17025": "ISO 17025",
+        "eia": "Environmental Impact Assessment",
+        "gis": "GIS"
+      },
+      "standalone_tools": [
+        "HPLC", "GC-MS", "PCR", "ELISA", "Flow Cytometry", "LIMS",
+        "Veeva Vault", "Batch Record Review", "Stability Testing",
+        "Soil Sampling", "Water Quality Monitoring", "Precision Agriculture", "ArcGIS"
+      ]
+    },
+    "aviation_automotive_maritime": {
+      "aliases": {
+        "obd-ii": "OBD-II Diagnostics",
+        "obd-ii diagnostics": "OBD-II Diagnostics",
+        "ase certified": "ASE Certified",
+        "faa": "FAA",
+        "easa": "EASA",
+        "sms": "Safety Management System",
+        "ism code": "ISM Code",
+        "stcw": "STCW"
+      },
+      "standalone_tools": [
+        "Avionics", "Flight Dispatch", "Aircraft Maintenance",
+        "Port Operations", "Vessel Chartering", "Marine Engineering"
+      ]
+    },
+    "real_estate_property_facilities": {
+      "aliases": {
+        "bms": "BMS",
+        "cmms": "CMMS",
+        "yardi voyager": "Yardi",
+        "leed": "LEED",
+        "boma": "BOMA"
+      },
+      "standalone_tools": [
+        "Yardi", "AppFolio", "MRI Software", "Lease Administration",
+        "Property Management", "Facilities Management", "Commercial Valuation"
+      ]
+    },
+    "software_cloud_data_security": {
+      "aliases": {
+        "rest api": "RESTful APIs",
+        "rest apis": "RESTful APIs",
+        "restful": "RESTful APIs",
+        "restful api": "RESTful APIs",
+        "restful apis": "RESTful APIs",
+        "rest api development": "RESTful APIs",
+        "restful web services": "RESTful APIs",
+        "rest services": "RESTful APIs",
+        "k8s": "Kubernetes",
+        "kubernetes": "Kubernetes",
+        "postgres": "PostgreSQL",
+        "postgresql": "PostgreSQL",
+        "nodejs": "Node.js",
+        "node.js": "Node.js",
+        "vuejs": "Vue.js",
+        "vue.js": "Vue.js",
+        "nextjs": "Next.js",
+        "next.js": "Next.js",
+        "cicd": "CI/CD",
+        "ci/cd": "CI/CD",
+        "ci/cd pipeline": "CI/CD",
+        "ci/cd pipelines": "CI/CD",
+        "continuous integration": "CI/CD",
+        "continuous delivery": "CI/CD",
+        "microservices": "Microservices",
+        "micro services": "Microservices",
+        "micro-services": "Microservices",
+        "microservices architecture": "Microservices",
+        "devop": "DevOps",
+        "devops": "DevOps",
+        "golang": "Go",
+        "llm": "LLMs",
+        "llms": "LLMs",
+        "large language model": "LLMs",
+        "large language models": "LLMs",
+        "rag": "RAG",
+        "retrieval augmented generation": "RAG",
+        "retrieval-augmented generation": "RAG",
+        "nlp": "NLP",
+        "natural language processing": "NLP",
+        "otel": "OpenTelemetry",
+        "opentelemetry": "OpenTelemetry",
+        "graphql": "GraphQL",
+        "typescript": "TypeScript",
+        "javascript": "JavaScript",
+        "sql": "SQL",
+        "aws": "AWS",
+        "aws cloud": "AWS",
+        "aws cloud services": "AWS",
+        "amazon web services": "AWS",
+        "google cloud platform": "GCP",
+        "azure": "Azure",
+        "microsoft azure": "Azure",
+        "github actions": "GitHub Actions",
+        "gitlab ci": "GitLab CI",
+        "power bi": "Power BI",
+        "c#": "C#",
+        "c++": "C++",
+        ".net": ".NET",
+        "net core": ".NET Core",
+        ".net core": ".NET Core",
+        "net 6": ".NET 6",
+        "net 7": ".NET 7",
+        "net 8": ".NET 8",
+        "asp.net core": "ASP.NET Core",
+        "entity framework core": "Entity Framework Core",
+        "ef core": "Entity Framework Core",
+        "scikit-learn": "scikit-learn",
+        "sklearn": "scikit-learn",
+        "hugging face": "Hugging Face",
+        "huggingface": "Hugging Face",
+        "spring boot": "Spring Boot",
+        "angularjs": "AngularJS",
+        "angular js": "AngularJS",
+        "angular.js": "AngularJS",
+        "jquery": "jQuery",
+        "html5": "HTML5",
+        "css3": "CSS3",
+        "xhtml": "XHTML",
+        "cms": "CMS",
+        "content management system": "CMS",
+        "content management systems": "CMS",
+        "adobe experience manager": "Adobe Experience Manager",
+        "aws secrets manager": "AWS Secrets Manager",
+        "aws systems manager": "AWS Systems Manager",
+        "siem": "SIEM",
+        "soc 2": "SOC 2",
+        "iso 27001": "ISO 27001"
+      },
+      "standalone_tools": [
+        "Spring", "React", "Angular", "Java", "Python", "Kotlin", "Scala",
+        "Ruby", "Perl", "Rust", "Swift", "Dart", "Groovy", "Docker",
+        "Kubernetes", "Terraform", "Jenkins", "Ansible", "Kafka", "Redis",
+        "Spark", "Snowflake", "Databricks", "Airflow", "Pandas", "NumPy",
+        "Tableau", "Looker", "Alteryx", "Splunk", "Datadog", "Prometheus",
+        "Grafana", "Oracle", "MySQL", "MongoDB", "Jira", "Confluence", "Git",
+        "Linux", "Maven", "Gradle", "Selenium", "Cypress", "Playwright", "Jest",
+        "Webpack", "Vite", "Svelte", "Django", "Flask", "Laravel", "jQuery",
+        "XHTML", "SOAP", "REST", "Wireshark", "CrowdStrike", "QRadar"
+      ]
+    }
+  }
+}

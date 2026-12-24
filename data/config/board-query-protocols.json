@@ -1,0 +1,238 @@
+{
+  "version": "1.0.0",
+  "description": "Declarative outbound request and inbound response normalization protocols across global job boards.",
+  "language_workmode_terms": {
+    "en": {
+      "remote": "remote wfh telecommute",
+      "hybrid": "hybrid"
+    },
+    "fr": {
+      "remote": "teletravail remote",
+      "hybrid": "hybride hybrid"
+    },
+    "de": {
+      "remote": "remote homeoffice",
+      "hybrid": "hybrid"
+    },
+    "nl": {
+      "remote": "remote thuiswerken",
+      "hybrid": "hybride hybrid"
+    },
+    "es": {
+      "remote": "remoto teletrabajo remote",
+      "hybrid": "hibrido hybrid"
+    },
+    "pt": {
+      "remote": "remoto homeoffice remote",
+      "hybrid": "hibrido hybrid"
+    },
+    "it": {
+      "remote": "remoto smartworking remote",
+      "hybrid": "ibrido hybrid"
+    },
+    "pl": {
+      "remote": "zdalna remote",
+      "hybrid": "hybrydowa hybrid"
+    },
+    "ja": {
+      "remote": "remote telework",
+      "hybrid": "hybrid"
+    },
+    "sv": {
+      "remote": "distans remote",
+      "hybrid": "hybrid"
+    }
+  },
+  "country_primary_languages": {
+    "US": "en",
+    "CA": "en",
+    "GB": "en",
+    "UK": "en",
+    "AU": "en",
+    "NZ": "en",
+    "IE": "en",
+    "SG": "en",
+    "IN": "en",
+    "AE": "en",
+    "ZA": "en",
+    "DE": "de",
+    "AT": "de",
+    "CH": "de",
+    "FR": "fr",
+    "NL": "nl",
+    "ES": "es",
+    "MX": "es",
+    "BR": "pt",
+    "PT": "pt",
+    "IT": "it",
+    "PL": "pl",
+    "JP": "ja",
+    "SE": "sv",
+    "GLOBAL": "en",
+    "AUTO": "en"
+  },
+  "board_protocols": {
+    "adzuna": {
+      "supported_filters": { "workMode": true, "city": true, "radius": true, "freshness": true },
+      "work_mode_strategy": "what_or_localized",
+      "radius_param": "distance",
+      "radius_unit": "km",
+      "freshness_param": "max_days_old",
+      "freshness_unit": "days",
+      "sort_newest_params": { "sort_by": "date" }
+    },
+    "linkedin": {
+      "supported_filters": { "workMode": true, "city": true, "radius": true, "freshness": true },
+      "work_mode_param": "f_WT",
+      "work_mode_values": { "remote_only": "2", "hybrid_only": "3", "onsite_only": "1" },
+      "radius_param": "distance",
+      "radius_unit": "linkedin_miles",
+      "freshness_param": "f_TPR",
+      "freshness_unit": "linkedin_tpr",
+      "sort_newest_params": { "sortBy": "DD" }
+    },
+    "indeed": {
+      "supported_filters": { "workMode": true, "city": true, "radius": true, "freshness": true },
+      "work_mode_strategy": "location_remote_keyword",
+      "radius_param": "radius",
+      "radius_unit": "km",
+      "freshness_param": "fromage",
+      "freshness_unit": "days",
+      "sort_newest_params": { "sort": "date" }
+    },
+    "usajobs": {
+      "supported_filters": { "workMode": true, "city": true, "radius": true, "freshness": true },
+      "work_mode_param": "RemoteIndicator",
+      "work_mode_values": { "remote_only": "True", "onsite_only": "False" },
+      "radius_param": "Radius",
+      "radius_unit": "miles",
+      "freshness_param": "DatePosted",
+      "freshness_unit": "days",
+      "sort_newest_params": { "SortField": "DatePosted", "SortDirection": "Descending" }
+    },
+    "canada_job_bank": {
+      "supported_filters": { "workMode": false, "city": true, "radius": false, "freshness": false },
+      "sort_newest_params": { "sort": "D" },
+      "response_enum_map": {
+        "telework": "remote",
+        "télétravail": "remote",
+        "virtual": "remote",
+        "à distance": "remote",
+        "hybrid": "hybrid",
+        "hybride": "hybrid",
+        "on-site": "onsite",
+        "sur place": "onsite"
+      }
+    },
+    "dice": {
+      "supported_filters": { "workMode": true, "city": true, "radius": false, "freshness": false },
+      "work_mode_param": "filters.workplaceTypes",
+      "work_mode_values": { "remote_only": "Remote", "hybrid_only": "Hybrid", "onsite_only": "On-Site" },
+      "sort_newest_params": { "sort": "postedDate" },
+      "response_enum_map": {
+        "remote": "remote",
+        "hybrid": "hybrid",
+        "on-site": "onsite",
+        "onsite": "onsite"
+      }
+    },
+    "arbeitsagentur": {
+      "supported_filters": { "workMode": true, "city": true, "radius": true, "freshness": true },
+      "work_mode_param": "arbeitszeit",
+      "work_mode_values": { "remote_only": "ho" },
+      "radius_param": "umkreis",
+      "radius_unit": "km",
+      "freshness_param": "veroeffentlichtseit",
+      "freshness_unit": "days"
+    },
+    "mycareersfuture": {
+      "supported_filters": { "workMode": false, "city": false, "radius": false, "freshness": false },
+      "work_mode_strategy": "query_suffix_en",
+      "sort_newest_params": { "sortBy": "new_posting_date" }
+    },
+    "seek": {
+      "supported_filters": { "workMode": true, "city": true, "radius": false, "freshness": true },
+      "work_mode_param": "workarrangement",
+      "work_mode_values": { "remote_only": "3", "hybrid_only": "2", "onsite_only": "1" },
+      "freshness_param": "daterange",
+      "freshness_unit": "days",
+      "sort_newest_params": { "sortmode": "ListedDate" },
+      "response_enum_map": {
+        "remote": "remote",
+        "work from home": "remote",
+        "hybrid": "hybrid",
+        "on-site": "onsite",
+        "onsite": "onsite"
+      }
+    },
+    "reed": {
+      "supported_filters": { "workMode": true, "city": true, "radius": false, "freshness": false },
+      "work_mode_param": "workFromHome",
+      "work_mode_values": { "remote_only": "true" },
+      "sort_newest_params": { "sortBy": "date" }
+    },
+    "bayt": {
+      "supported_filters": { "workMode": false, "city": false, "radius": false, "freshness": false },
+      "response_enum_map": {
+        "telecommute": "remote",
+        "remote": "remote",
+        "hybrid": "hybrid",
+        "onsite": "onsite"
+      }
+    },
+    "wttj": {
+      "supported_filters": { "workMode": false, "city": true, "radius": true, "freshness": false },
+      "radius_param": "aroundRadius",
+      "radius_unit": "meters",
+      "response_enum_map": {
+        "fulltime": "remote",
+        "full_time": "remote",
+        "remote": "remote",
+        "partial": "hybrid",
+        "punctual": "hybrid",
+        "hybrid": "hybrid",
+        "no": "onsite",
+        "none": "onsite",
+        "onsite": "onsite"
+      }
+    },
+    "naukri": {
+      "supported_filters": { "workMode": true, "city": true, "radius": false, "freshness": false },
+      "work_mode_param": "wfhType",
+      "work_mode_values": { "remote_only": "2", "hybrid_only": "3", "onsite_only": "0" },
+      "sort_newest_params": { "sort": "date" }
+    },
+    "daijob": {
+      "supported_filters": { "workMode": false, "city": true, "radius": false, "freshness": false },
+      "work_mode_strategy": "query_suffix_en"
+    },
+    "vagas": {
+      "supported_filters": { "workMode": true, "city": true, "radius": false, "freshness": false },
+      "work_mode_param": "m",
+      "work_mode_values": { "remote_only": "home-office" }
+    },
+    "remotive": {
+      "supported_filters": { "workMode": true, "city": false, "radius": false, "freshness": false },
+      "default_work_mode": "remote"
+    },
+    "jobicy": {
+      "supported_filters": { "workMode": true, "city": false, "radius": false, "freshness": false },
+      "default_work_mode": "remote"
+    },
+    "himalayas": {
+      "supported_filters": { "workMode": true, "city": false, "radius": false, "freshness": false },
+      "default_work_mode": "remote"
+    },
+    "arbeitnow": {
+      "supported_filters": { "workMode": false, "city": false, "radius": false, "freshness": false }
+    },
+    "jobspresso": {
+      "supported_filters": { "workMode": true, "city": false, "radius": false, "freshness": false },
+      "default_work_mode": "remote"
+    },
+    "virtualvocations": {
+      "supported_filters": { "workMode": true, "city": false, "radius": false, "freshness": false },
+      "default_work_mode": "remote"
+    }
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "name": "jobryt-ai-agent",
+  "version": "2.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "start:prod": "NODE_ENV=production node server.js",
+    "setup": "node scripts/admin/setup-wizard.js",
+    "verify:boot": "node scripts/admin/verify-boot.js",
+    "verify:frontend": "node scripts/admin/verify-frontend.js",
+    "audit:security": "node scripts/admin/security-audit.js && npm audit --omit=dev",
+    "build:css": "tailwindcss -i ./public/css/tailwind-input.css -o ./public/css/tailwind.generated.css --minify",
+    "test": "node --test tests/board-requests.test.js tests/scheduler-and-ats.test.js tests/readiness-and-journey.test.js tests/production-hardening.test.js && node tests/security-and-acid.test.js",
+    "test:e2e": "playwright test --project=chromium --workers=1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/udaygandra/jobryt-ai-agent.git"
+  },
+  "keywords": [
+    "job-automation",
+    "ai-agent",
+    "resume-builder",
+    "job-tracker",
+    "express-app"
+  ],
+  "author": "JobRyt AI Community",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "bugs": {
+    "url": "https://github.com/udaygandra/jobryt-ai-agent/issues"
+  },
+  "homepage": "https://github.com/udaygandra/jobryt-ai-agent#readme",
+  "dependencies": {
+    "compromise": "^14.19.0",
+    "docx": "^9.13.0",
+    "express": "^5.2.1",
+    "luxon": "^3.7.2",
+    "mammoth": "^1.13.0",
+    "node-cron": "^4.6.0",
+    "node-html-parser": "^9.0.22",
+    "pdf-parse": "^2.4.5",
+    "pdfkit": "^0.20.2",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "tailwindcss": "^3.4.19"
+  }
+}

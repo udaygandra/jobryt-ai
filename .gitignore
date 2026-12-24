@@ -1,0 +1,38 @@
+# Environment variables and secrets
+.env
+.env.*
+.env.bak
+.env.*.bak
+!.env.example
+!.env.*.example
+
+# Runtime personal data (databases, profiles, resumes, tailored PDFs, caches)
+/data/*
+!/data/config/
+!/data/taxonomies/
+/data/config/*
+!/data/config/geo-hierarchy.json
+!/data/config/board-query-protocols.json
+!/data/config/locales.json
+
+# Generated artifacts
+*.db
+*.sqlite
+*.xlsx
+~$*.xlsx
+*.pdf
+
+# Dependencies & logs
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Test & Playwright outputs
+test-results/
+playwright-report/
+blob-report/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
