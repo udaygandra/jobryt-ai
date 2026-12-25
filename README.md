@@ -1,59 +1,70 @@
+<div align="center">
+
+<img src="public/favicon.svg" alt="Jobryt AI Logo" width="64" height="64" />
+
 # Jobryt AI
 
-**An autonomous, privacy-first, BYOK (Bring-Your-Own-Key) AI job discovery, resume tailoring, and application tracking studio.**
+**Self-hosted, privacy-first AI job discovery, zero-fabrication ATS resume tailoring, and application tracking studio.**
 
-100% standalone **Node.js 22 + native SQLite** — no external databases, no third-party SaaS lock-in, and zero recurring subscription fees. Run it locally in Docker on your laptop or host it for **$0/month** on Oracle Cloud Always Free.
+100% native **Node.js 22 + SQLite** — zero recurring subscriptions, zero external databases, and ready to run locally in Docker or for **$0/month on Oracle Cloud Always Free**.
 
----
+[![Version](https://img.shields.io/badge/version-2.0.0-D9A441?style=flat-square)](VERSION)
+[![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Docker](https://img.shields.io/badge/Docker-ARM64%20%26%20x64-2496ED?style=flat-square&logo=docker&logoColor=white)](Dockerfile)
+[![SQLite](https://img.shields.io/badge/SQLite-Native%20WAL-0F766E?style=flat-square&logo=sqlite&logoColor=white)](scripts/core/jobs-db.js)
+[![Cost](https://img.shields.io/badge/Hosting-%240%2Fmo%20Oracle%20Free%20Tier-B45309?style=flat-square)](#-host-free-on-oracle-cloud-vmstandarda1flex)
+[![License](https://img.shields.io/badge/License-PolyForm%20Noncommercial-5A6472?style=flat-square)](LICENSE)
 
-## Key Features
+[**Highlights**](#-highlights) · [**Screenshots**](#-product-tour) · [**Run Locally**](#-run-locally-under-2-minutes) · [**Oracle Free Cloud**](#-host-free-on-oracle-cloud-vmstandarda1flex) · [**Video Guides**](#-setup-video-guides) · [**Tests**](#-testing--commands)
 
-### 1. Global Multi-Board & Direct Employer ATS Discovery
-- **21+ Global Job Boards** across **20+ countries** and all professions (Software, Healthcare/Nursing, Finance, Supply Chain, Engineering, Operations, Sales, Design, and more): LinkedIn, Indeed, Adzuna, Canada Job Bank, USAJOBS, SEEK, Reed, Arbeitsagentur, MyCareersFuture, Naukri, Dice, Welcome to the Jungle, Bayt, Daijob, Vagas, Remotive, Himalayas, Jobicy, Arbeitnow, Jobspresso, and VirtualVocations.
-- **Direct Employer ATS Watchlist:** Track up to 25 target companies directly on **Workday, Greenhouse, Lever, Ashby, and SmartRecruiters** to catch new roles hours before aggregators index them.
-- **First-Applicant Velocity Engine:** Declarative newest-first board queries (`sortBy=DD`, `sort_by=date`, `sort=date`, `SortField=DatePosted`, `sortmode=ListedDate`), granular sub-day freshness windows (`1h`, `2h`, `6h`, `12h`, `24h`, `72h`), **`Early Applicant`** (`< 2h`) / **`Fresh`** (`< 6h`) badges, and **`Newest + Best Fit`** sorting.
+</div>
 
-### 2. Zero-Fabrication ATS Resume & Cover Letter Engine
-- **Master Profile Ingestion:** Upload your `.docx` or `.pdf` resume once; Jobryt parses structured experience, projects, certifications, education, and skills cleanly.
-- **Human-in-the-Loop Skill Confirmation:** Highlights exact required vs. missing JD skills and lets you confirm only the skills you genuinely have before tailoring — never fabricating experience.
-- **Side-by-Side Diff & Downloads:** Review every tailored bullet before downloading clean ATS-ready **PDF (`.pdf`)** and **Word (`.docx`)** resumes plus role-specific cover letters and Q&A/STAR interview briefs.
-- **Multi-LLM BYOK + Free Gemini Key Pool:** Works out of the box with free **Google Gemini API keys** (supports pooling multiple keys with automatic waterfall rotation and cooldown pacing), plus optional **OpenAI, Anthropic Claude, Groq, DeepSeek, or OpenRouter**.
+<br />
 
-### 3. 6-Pillar Workspace & Eye-Friendly Design
-- **Find Jobs:** Desktop **Master-Detail Split View** (compact scrollable match list + sticky full job description, skill match breakdown, and 1-click Apply & Tailor) and responsive mobile/tablet slide-over sheet.
-- **Tailor URL:** Paste any external job posting URL (LinkedIn, Workday, Greenhouse, company careers page) for instant SSRF-safe extraction, match scoring, and tailored PDF/DOCX generation.
-- **Applications Tracker:** Track every role across stages (`Saved`, `Tailored`, `Applied`, `Interviewing`, `Offer`, `Ghosted`, `Rejected`, `Archived`), keep notes, and export to **Excel (`.xlsx`)** or **CSV (`.csv`)** with formula-injection protection.
-- **Referrals & Outreach Studio:** Relational contact ledger linked to companies and applications, quick-pick suggestions from pending matches, and grounded referral/follow-up message drafting.
-- **Diffused Light ↔ Dark Theme:** Eye-friendly warm-paper Light mode and precision carbon Dark mode with a slow, diffused ~820ms optical transition (`prefers-reduced-motion` aware).
-
-### 4. Autonomous Schedule Studio & Zero-Setup Scan Alerts
-- **3 Intent-Driven Cadences** (auto-detected to your local timezone from your city/country):
-  - **First Applicant (Recommended):** Every 30 minutes during weekday hiring hours (`8 AM – 7 PM, Mon–Fri`). Delta-only — skips already-seen job IDs in SQLite so only brand-new postings are scored.
-  - **Balanced:** 3× daily (`8:30 AM, 1:00 PM, 5:30 PM` local).
-  - **Daily Digest:** 1× daily (`8:30 AM` local) overnight roundup.
-- **Zero-Setup Opt-In Scan Alerts:** Optional 1-click **Browser Sound Chime** (built-in Web Audio harmonic bell) and **Native Browser / PWA Notifications** when manual or scheduled scans finish with new matches.
-
-### 5. Security & Privacy Hardening
-- **Local-First Privacy:** Your resume, API keys, SQLite database, and tailored PDFs stay exclusively on your own machine or VM.
-- **Defense-in-Depth:** Non-root multi-stage Alpine Docker image (`USER node`, `cap_drop: ALL`, `no-new-privileges`), strict SSRF private-IP/redirect blocking, XSS escaping, ZIP-bomb guards, ACID SQLite transactions (`BEGIN IMMEDIATE`), bounded per-IP rate limiting, and optional timing-safe HTTP Basic/Bearer Auth (`APP_ACCESS_KEY`) for cloud deployments.
+<p align="center">
+  <img src="docs/screenshots/find-jobs-split-dark.png" alt="Jobryt AI — Find Jobs Master-Detail Split View (Dark Mode)" width="100%" />
+</p>
 
 ---
 
-## Architecture
+## ✨ Highlights
 
-```mermaid
-flowchart LR
-  UI["Browser PWA / Split-View UI\n(HTML, Tailwind CSS, Vanilla JS)"] <--> API["Express 5 Server\n(Node.js 22, Rate Limit, Auth Gate)"]
-  API --> DB[("Native node:sqlite\nWAL + Disk-Backed Temp")]
-  API --> SCHED["Cron Schedule Studio\n(Auto-Timezone Delta Sweeps)"]
-  API --> BOARDS["21+ Global Job Boards\n& Direct Employer ATS"]
-  API --> LLM["Multi-LLM Router\n(Gemini Pool / OpenAI / Claude)"]
-  API --> DOCS["ATS Resume & Cover Letter\n(PDFKit / DOCX / Excel)"]
-```
+| Capability | What You Get |
+|---|---|
+| **Global 21+ Board & Direct ATS Discovery** | Searches **21+ global job boards** across **20+ countries** and all professions (Software, Nursing, Finance, Supply Chain, Engineering, Design) **plus** a **Direct Employer ATS Watchlist** (Workday, Greenhouse, Lever, Ashby, SmartRecruiters) to catch roles hours before aggregators index them. |
+| **First-Applicant Velocity Engine** | Declarative newest-first board sorting (`sortBy=DD`, `sort_by=date`, `SortField=DatePosted`), sub-day freshness windows (`1h`, `2h`, `6h`, `12h`), **`Early Applicant`** (`< 2h`) badges, and **`Newest + Best Fit`** ranking. |
+| **Zero-Fabrication ATS Tailoring** | Parses your `.docx` / `.pdf` resume once, highlights matched vs. missing JD skills with **human-in-the-loop skill confirmation**, shows side-by-side bullet diffs, and generates clean **PDF & DOCX** resumes, cover letters, and STAR interview briefs. |
+| **Multi-LLM BYOK ($0 Free Tier)** | Works out of the box with free **Google Gemini API keys** (supports multi-key pooling & automatic model waterfall), plus optional **OpenAI, Claude, Groq, DeepSeek, or OpenRouter**. |
+| **Schedule Studio & Opt-In Scan Alerts** | **First Applicant** (every 30 min Mon–Fri 8 AM–7 PM, delta-only), **Balanced** (3×/day), or **Daily Digest** (1×/day) in your auto-detected local timezone — with optional 1-click **Sound Chime** and **Browser/PWA Notifications**. |
+| **Applications & Referrals Studio** | Track every stage (`Saved` → `Applied` → `Interviewing` → `Offer`), export to **Excel (`.xlsx`) / CSV**, and maintain a relational recruiter/referral contact ledger with grounded outreach drafts. |
+| **Hardened for Local & Cloud** | Non-root multi-stage Alpine Docker (`USER node`, `cap_drop: ALL`), SSRF/XSS/ACID SQLite guards, diffused 820ms Light ↔ Dark theme, and optional timing-safe **Cloud Basic/Bearer Auth (`APP_ACCESS_KEY`)**. |
 
 ---
 
-## Quick Start — Run Locally (Under 2 Minutes)
+## 🖼️ Product Tour
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/find-jobs-split-light.png" alt="Find Jobs Split View — Light Mode" />
+      <p align="center"><sub><b>Warm Editorial Light Mode</b> — Diffused 820ms Light ↔ Dark transition & Master-Detail Split View</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/schedule-studio-dark.png" alt="Schedule Studio & Opt-In Scan Alerts" />
+      <p align="center"><sub><b>Schedule Studio & Scan Alerts</b> — 30-min weekday delta sweeps + zero-setup chime & browser alerts</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2">
+      <img src="docs/screenshots/applications-tracker.png" alt="Applications Tracker & Pipeline" />
+      <p align="center"><sub><b>Applications Tracker</b> — Pinned active interviews & offers, stage tracking, match rings, and 1-click Excel/CSV export</sub></p>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 💻 Run Locally (Under 2 Minutes)
 
 ### Option A: Local Docker (Recommended)
 
@@ -66,12 +77,12 @@ docker compose up -d --build
 
 Open **`http://localhost:3000`** in your browser:
 1. Upload your resume (`.pdf` or `.docx`) in **Profile**.
-2. Add a free Google Gemini API key in **Settings → AI Connection** *(see below)*.
+2. Add a free **Google Gemini API key** in **Settings → AI Connection** *(get one in 30 seconds at [aistudio.google.com/app/apikey](https://aistudio.google.com/app/apikey))*.
 3. Confirm your target roles, country, and city in **Settings → Job & Location**, then click **Run Scan**.
 
-> **Localhost Security:** `docker-compose.yml` binds strictly to `127.0.0.1:3000` with zero login prompt required locally.
+> **Localhost Security:** `docker-compose.yml` binds strictly to `127.0.0.1:3000` with zero login friction locally.
 
-### Option B: Run Locally Without Docker (Node.js >= 22.13)
+### Option B: Native Node.js (`>= 22.13`)
 
 ```bash
 git clone https://github.com/udaygandra/jobryt-ai.git
@@ -81,35 +92,28 @@ cp .env.example .env
 npm start
 ```
 
-### Getting a Free Google Gemini API Key ($0 Cost)
-1. Open **[aistudio.google.com/app/apikey](https://aistudio.google.com/app/apikey)** and sign in with any Google account.
-2. Click **Create API key** and copy the key (`AIzaSy...`).
-3. Paste it into **Settings → AI Connection** inside the Jobryt AI web UI (or set `GEMINI_API_KEY=` in `.env`).
-4. *(Optional)* Add multiple free keys to the **Gemini Key Pool** for faster concurrent scoring, or switch to OpenAI, Claude, Groq, DeepSeek, or OpenRouter.
-
 ---
 
-## Free Cloud Hosting — Oracle Cloud Always Free (`VM.Standard.A1.Flex`)
+## ☁️ Host Free on Oracle Cloud (`VM.Standard.A1.Flex`)
 
-Jobryt AI is natively compatible with **ARM64 (`aarch64`)** and pre-tuned for an Oracle Cloud Always Free VM (**`VM.Standard.A1.Flex` — 1 OCPU, 2 GB RAM, 1 Gbps network, 50 GB Block Storage**):
-- **2 GB RAM / 1 OCPU Guardrails:** Node V8 heap capped at `640 MB`, container `mem_limit: 900m`, `UV_THREADPOOL_SIZE=2`, `cpus: 0.90`, plus an automatic **2 GB `/swapfile`** (`vm.swappiness=20`) so background scans never cause UI lag or OOM kills.
-- **50 GB Disk-Backed SQLite:** Uses `SQLITE_JOURNAL_MODE=WAL`, `SQLITE_TEMP_STORE=FILE`, `SQLITE_CACHE_KB=-16000` (16 MB RAM cap), and `SQLITE_MMAP_BYTES=67108864` (64 MB mmap) to leverage the 50 GB block volume cleanly.
-- **Cloud Access Protection:** Automatically generates a cryptographically random `APP_ACCESS_KEY` (HTTP Basic Auth) in `.env.prod` (`chmod 600`) so your personal data is never exposed to the public internet.
+Jobryt AI is natively compatible with **ARM64 (`aarch64`)** and pre-tuned for an **Oracle Cloud Always Free** VM (**`VM.Standard.A1.Flex` — 1 OCPU, 2 GB RAM, 1 Gbps, 50 GB Block Storage**):
 
-### Step 1: Provision Your Free Oracle Cloud VM
-1. Sign in to the **[Oracle Cloud Console](https://cloud.oracle.com/)** (Always Free tier).
-2. Go to **Compute → Instances → Create Instance**.
-3. **Image & Shape:**
-   - **Image:** Canonical **Ubuntu 22.04 or 24.04 LTS (Ampere ARM64)**.
-   - **Shape:** Virtual Machine → **`VM.Standard.A1.Flex`** → **1 OCPU**, **2 GB RAM** (or up to 4 OCPU / 24 GB within Always Free limits).
-4. **Networking:** Keep the default VCN/subnet and ensure **Assign a public IPv4 address** is checked.
-5. **SSH Keys:** Generate and download the private key (`.key`), then click **Create**.
+- **2 GB RAM / 1 OCPU Anti-Lag Guardrails:** V8 heap capped at `640 MB`, container `mem_limit: 900m`, `UV_THREADPOOL_SIZE=2`, `cpus: 0.90`, plus automatic **2 GB `/swapfile`** (`vm.swappiness=20`).
+- **50 GB Disk-Backed SQLite:** `SQLITE_JOURNAL_MODE=WAL`, `SQLITE_TEMP_STORE=FILE`, `SQLITE_CACHE_KB=-16000` (16 MB RAM cap), `SQLITE_MMAP_BYTES=67108864` (64 MB mmap).
+- **Cloud Access Gate:** Automatically generates a strong random `APP_ACCESS_KEY` (HTTP Basic Auth) in `.env.prod` (`chmod 600`) so your personal resume, API keys, and applications stay private.
 
-### Step 2: Open Firewall Ports (Only If Exposing Publicly)
-- **Option 1 (Recommended — Own Domain + Automatic HTTPS):** In OCI Console → **Networking → Virtual Cloud Networks → Your VCN → Security Lists → Default Security List**, add Ingress Rules for TCP **`80`** and **`443`** from `0.0.0.0/0`.
-- **Option 2 (Zero Open Ports — Cloudflare Tunnel or SSH Port Forward):** Skip opening any ports and access securely via `ssh -L 3000:127.0.0.1:3000 ubuntu@<PUBLIC_IP>` or Cloudflare Tunnel.
+### Step 1 — Create Your Always Free Oracle VM
+1. Sign in to **[cloud.oracle.com](https://cloud.oracle.com/)** → **Compute → Instances → Create Instance**.
+2. **Image:** Canonical **Ubuntu 22.04 or 24.04 LTS (Ampere ARM64)**.
+3. **Shape:** Virtual Machine → **`VM.Standard.A1.Flex`** → **1 OCPU**, **2 GB RAM** *(or up to 4 OCPU / 24 GB within Always Free limits)*.
+4. **Networking:** Keep default VCN/subnet with **Assign a public IPv4 address** checked.
+5. **SSH Keys:** Download your private key (`.key`), then click **Create**.
 
-### Step 3: SSH In & Run the 1-Command Setup
+### Step 2 — Firewall / Access Mode
+- **Automatic HTTPS with your own domain (Caddy):** In OCI Console → **Networking → VCN → Default Security List**, add Ingress Rules for TCP **`80`** and **`443`** (`0.0.0.0/0`).
+- **Zero Open Ports (SSH Tunnel or Cloudflare Tunnel):** Leave all ports closed and access privately via `ssh -L 3000:127.0.0.1:3000 ubuntu@<PUBLIC_IP>` or Cloudflare Tunnel.
+
+### Step 3 — SSH In & Run the 1-Command Deploy
 
 ```bash
 chmod 600 ~/Downloads/your-oci-key.key
@@ -126,34 +130,56 @@ cp .env.prod.example .env.prod && nano .env.prod
 bash scripts/deploy/oracle-vm-setup.sh --https
 ```
 
-Verify your cloud deployment:
+Verify health:
 ```bash
 curl -fsS http://127.0.0.1:3000/api/health
-docker compose -f docker-compose.prod.yml logs -f web
 ```
-
-### Helpful Setup Video & Official Guides
-- **YouTube Walkthroughs (Oracle Cloud Always Free Ampere A1 Ubuntu VM + Docker):** [Search latest step-by-step video tutorials on YouTube](https://www.youtube.com/results?search_query=Oracle+Cloud+Always+Free+Ampere+A1+Ubuntu+VM+Docker+setup+tutorial)
-- **YouTube Walkthroughs (Opening OCI Security List Ports & Caddy HTTPS):** [Search OCI Firewall & Caddy HTTPS setup videos](https://www.youtube.com/results?search_query=Oracle+Cloud+Ubuntu+open+ports+80+443+Caddy+Docker)
-- **Official Docs:** [Oracle Cloud Always Free Resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
 
 ---
 
-## Testing & Verification
+## 🎥 Setup Video Guides
 
-Jobryt AI includes a fast, self-contained unit, integration, security, and Playwright E2E test suite (see [tests/README.md](tests/README.md)):
+Step-by-step video walkthroughs for every prerequisite so you can go from zero to live in minutes:
+
+| Step | Topic | Resource |
+|---|---|---|
+| **1** | **Install Docker Desktop** (Windows / macOS / Linux) | [![Watch on YouTube](https://img.shields.io/badge/YouTube-Docker%20Desktop%20Setup-FF0000?style=flat-square&logo=youtube&logoColor=white)](https://www.youtube.com/results?search_query=install+docker+desktop+windows+mac+tutorial) |
+| **2** | **Get a Free Google Gemini API Key** ($0 AI Studio) | [![Watch on YouTube](https://img.shields.io/badge/YouTube-Free%20Gemini%20API%20Key-FF0000?style=flat-square&logo=youtube&logoColor=white)](https://www.youtube.com/results?search_query=Google+AI+Studio+free+Gemini+API+key+tutorial) |
+| **3** | **Create Oracle Cloud Always Free Ampere A1 Ubuntu VM** | [![Watch on YouTube](https://img.shields.io/badge/YouTube-Oracle%20Cloud%20Free%20VM%20Setup-FF0000?style=flat-square&logo=youtube&logoColor=white)](https://www.youtube.com/results?search_query=Oracle+Cloud+Always+Free+Ampere+A1+Ubuntu+VM+Docker+tutorial) |
+| **4** | **Open OCI Ports 80/443 or Use Cloudflare Tunnel** | [![Watch on YouTube](https://img.shields.io/badge/YouTube-OCI%20Firewall%20%26%20Cloudflare%20Tunnel-FF0000?style=flat-square&logo=youtube&logoColor=white)](https://www.youtube.com/results?search_query=Oracle+Cloud+Ubuntu+open+ports+80+443+Docker+Cloudflare+Tunnel) |
+| **Docs** | **Oracle Cloud Always Free Official Specification** | [![Official Docs](https://img.shields.io/badge/Oracle%20Docs-Always%20Free%20Tier-C74634?style=flat-square&logo=oracle&logoColor=white)](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) |
+
+---
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+  UI["Browser PWA / Split-View UI\n(HTML, Tailwind CSS, Vanilla JS)"] <--> API["Express 5 Server\n(Node.js 22, Rate Limit, Auth Gate)"]
+  API --> DB[("Native node:sqlite\nWAL + Disk-Backed Temp")]
+  API --> SCHED["Cron Schedule Studio\n(Auto-Timezone Delta Sweeps)"]
+  API --> BOARDS["21+ Global Job Boards\n& Direct Employer ATS"]
+  API --> LLM["Multi-LLM Router\n(Gemini Pool / OpenAI / Claude)"]
+  API --> DOCS["ATS Resume & Cover Letter\n(PDFKit / DOCX / Excel)"]
+```
+
+---
+
+## 🧪 Testing & Commands
+
+See [tests/README.md](tests/README.md) for the full test pyramid (global 21-board matrix, security/ACID, ATS/scheduler, cloud hardening, and Playwright E2E):
 
 | Command | Description |
 |---|---|
-| `npm start` | Start the Node.js 22 server locally (`http://127.0.0.1:3000`) |
-| `npm test` | Run all unit, global 21-board matrix, ATS/scheduler, security/ACID, and cloud-hardening tests |
-| `npm run test:e2e` | Run Playwright browser E2E suite (Chromium) |
+| `npm start` | Start Node.js 22 server locally (`http://127.0.0.1:3000`) |
+| `npm test` | Run unit, global board matrix, ATS/scheduler, security/ACID, and cloud-hardening suites |
+| `npm run test:e2e` | Run Playwright Chromium end-to-end suite |
 | `npm run audit:security` | Run the 7-point static security & dependency audit (`npm audit --omit=dev`) |
-| `npm run verify:boot` | Fast syntax, asset, and sandboxed Express router boot check |
-| `npm run build:css` | Rebuild minified Tailwind CSS (`public/css/tailwind.generated.css`) |
+| `npm run verify:boot` | Fast syntax, asset, and sandboxed Express router preflight gate |
+| `npm run build:css` | Rebuild minified Tailwind CSS |
 
 ---
 
-## License
+## 📄 License
 
 Licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE).

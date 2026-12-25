@@ -1,0 +1,427 @@
+{
+  "version": "1.0.0",
+  "locales": {
+    "US": {
+      "countryName": "United States",
+      "language": "en",
+      "taxonomy": "ONET",
+      "documentType": "Resume",
+      "pageSize": "LETTER",
+      "maxPages": 2,
+      "maxBulletsPerRole": 6,
+      "unrelatedRoleMaxBullets": 2,
+      "personalDetails": {
+        "photo": false,
+        "dateOfBirth": false,
+        "maritalStatus": false,
+        "nationality": false,
+        "allowOptIn": []
+      },
+      "formats": {
+        "date": "MMM YYYY",
+        "phone": "+1 (NNN) NNN-NNNN",
+        "address": "City, ST",
+        "number": "1,000.00",
+        "currency": "USD",
+        "salaryPeriod": "annual"
+      },
+      "sectionNames": {
+        "summary": "Professional Summary",
+        "skills": "Core Competencies",
+        "experience": "Work Experience",
+        "education": "Education",
+        "certifications": "Certifications",
+        "languages": "Languages",
+        "referees": "References"
+      },
+      "sectionOrder": ["summary", "skills", "experience", "education", "certifications", "languages"],
+      "workAuthorization": {
+        "includeByDefault": false,
+        "label": "Work Authorization",
+        "phrasingTemplate": "{status}"
+      },
+      "educationEquivalencyNote": "International credentials are listed as awarded; formal US equivalency evaluation is available upon request."
+    },
+    "CA": {
+      "countryName": "Canada",
+      "language": "en",
+      "taxonomy": "NOC",
+      "documentType": "Resume",
+      "pageSize": "LETTER",
+      "maxPages": 2,
+      "maxBulletsPerRole": 6,
+      "unrelatedRoleMaxBullets": 2,
+      "personalDetails": {
+        "photo": false,
+        "dateOfBirth": false,
+        "maritalStatus": false,
+        "nationality": false,
+        "allowOptIn": []
+      },
+      "formats": {
+        "date": "MMM YYYY",
+        "phone": "+1 (NNN) NNN-NNNN",
+        "address": "City, PR",
+        "number": "1,000.00",
+        "currency": "CAD",
+        "salaryPeriod": "annual"
+      },
+      "sectionNames": {
+        "summary": "Professional Summary",
+        "skills": "Core Competencies",
+        "experience": "Work Experience",
+        "education": "Education",
+        "certifications": "Certifications & Licenses",
+        "languages": "Languages",
+        "referees": "References"
+      },
+      "sectionOrder": ["summary", "skills", "experience", "education", "certifications", "languages"],
+      "workAuthorization": {
+        "includeByDefault": true,
+        "label": "Work Eligibility",
+        "phrasingTemplate": "{status}"
+      },
+      "educationEquivalencyNote": "International credentials are stated verbatim; ECA equivalency can be provided if requested."
+    },
+    "GB": {
+      "countryName": "United Kingdom",
+      "language": "en",
+      "taxonomy": "ESCO",
+      "documentType": "CV",
+      "pageSize": "A4",
+      "maxPages": 2,
+      "maxBulletsPerRole": 6,
+      "unrelatedRoleMaxBullets": 2,
+      "personalDetails": {
+        "photo": false,
+        "dateOfBirth": false,
+        "maritalStatus": false,
+        "nationality": false,
+        "allowOptIn": []
+      },
+      "formats": {
+        "date": "MMM YYYY",
+        "phone": "+44 NNNN NNNNNN",
+        "address": "City, UK",
+        "number": "1,000.00",
+        "currency": "GBP",
+        "salaryPeriod": "annual"
+      },
+      "sectionNames": {
+        "summary": "Personal Statement",
+        "skills": "Key Skills",
+        "experience": "Employment History",
+        "education": "Education",
+        "certifications": "Licences & Certifications",
+        "languages": "Languages",
+        "referees": "Referees"
+      },
+      "sectionOrder": ["summary", "skills", "experience", "education", "certifications", "languages", "referees"],
+      "workAuthorization": {
+        "includeByDefault": true,
+        "label": "Right to Work",
+        "phrasingTemplate": "{status}"
+      },
+      "educationEquivalencyNote": "Qualifications are listed using awarding-country titles; UK ENIC comparison available on request."
+    },
+    "DE": {
+      "countryName": "Germany",
+      "language": "de",
+      "taxonomy": "ESCO",
+      "documentType": "CV",
+      "pageSize": "A4",
+      "maxPages": 2,
+      "maxBulletsPerRole": 6,
+      "unrelatedRoleMaxBullets": 2,
+      "personalDetails": {
+        "photo": false,
+        "dateOfBirth": false,
+        "maritalStatus": false,
+        "nationality": false,
+        "allowOptIn": ["photo", "dateOfBirth", "nationality"]
+      },
+      "formats": {
+        "date": "MM.YYYY",
+        "phone": "+49 NNN NNNNNNN",
+        "address": "PLZ Stadt",
+        "number": "1.000,00",
+        "currency": "EUR",
+        "salaryPeriod": "annual"
+      },
+      "sectionNames": {
+        "summary": "Kurzprofil",
+        "skills": "Kernkompetenzen",
+        "experience": "Berufserfahrung",
+        "education": "Ausbildung & Studium",
+        "certifications": "Zertifizierungen",
+        "languages": "Sprachkenntnisse",
+        "referees": "Referenzen"
+      },
+      "sectionOrder": ["summary", "experience", "education", "skills", "certifications", "languages"],
+      "workAuthorization": {
+        "includeByDefault": true,
+        "label": "Arbeitserlaubnis",
+        "phrasingTemplate": "{status}"
+      },
+      "educationEquivalencyNote": "Abschlüsse werden im Originaltitel angegeben; Anerkennung/Anabin-Bewertung auf Anfrage."
+    },
+    "FR": {
+      "countryName": "France",
+      "language": "fr",
+      "taxonomy": "ESCO",
+      "documentType": "CV",
+      "pageSize": "A4",
+      "maxPages": 2,
+      "maxBulletsPerRole": 6,
+      "unrelatedRoleMaxBullets": 2,
+      "personalDetails": {
+        "photo": false,
+        "dateOfBirth": false,
+        "maritalStatus": false,
+        "nationality": false,
+        "allowOptIn": ["photo", "nationality"]
+      },
+      "formats": {
+        "date": "MM/YYYY",
+        "phone": "+33 N NN NN NN NN",
+        "address": "Ville, France",
+        "number": "1 000,00",
+        "currency": "EUR",
+        "salaryPeriod": "annual"
+      },
+      "sectionNames": {
+        "summary": "Profil Professionnel",
+        "skills": "Compétences Clés",
+        "experience": "Expérience Professionnelle",
+        "education": "Formation",
+        "certifications": "Certifications",
+        "languages": "Langues",
+        "referees": "Références"
+      },
+      "sectionOrder": ["summary", "experience", "skills", "education", "certifications", "languages"],
+      "workAuthorization": {
+        "includeByDefault": false,
+        "label": "Autorisation de travail",
+        "phrasingTemplate": "{status}"
+      },
+      "educationEquivalencyNote": "Les diplômes sont mentionnés selon l'intitulé d'origine."
+    },
+    "AU": {
+      "countryName": "Australia",
+      "language": "en",
+      "documentType": "CV",
+      "pageSize": "A4",
+      "maxPages": 3,
+      "maxBulletsPerRole": 6,
+      "unrelatedRoleMaxBullets": 2,
+      "personalDetails": {
+        "photo": false,
+        "dateOfBirth": false,
+        "maritalStatus": false,
+        "nationality": false,
+        "allowOptIn": []
+      },
+      "formats": {
+        "date": "MMM YYYY",
+        "phone": "+61 4NN NNN NNN",
+        "address": "City, ST",
+        "number": "1,000.00",
+        "currency": "AUD",
+        "salaryPeriod": "annual"
+      },
+      "sectionNames": {
+        "summary": "Career Profile",
+        "skills": "Key Skills",
+        "experience": "Work Experience",
+        "education": "Education",
+        "certifications": "Tickets, Licences & Certifications",
+        "languages": "Languages",
+        "referees": "Referees"
+      },
+      "sectionOrder": ["summary", "skills", "experience", "education", "certifications", "languages", "referees"],
+      "workAuthorization": {
+        "includeByDefault": true,
+        "label": "Work Rights",
+        "phrasingTemplate": "{status}"
+      },
+      "educationEquivalencyNote": "Qualifications are listed as conferred by the issuing institution."
+    },
+    "SG": {
+      "countryName": "Singapore",
+      "language": "en",
+      "documentType": "CV",
+      "pageSize": "A4",
+      "maxPages": 2,
+      "maxBulletsPerRole": 6,
+      "unrelatedRoleMaxBullets": 2,
+      "personalDetails": {
+        "photo": false,
+        "dateOfBirth": false,
+        "maritalStatus": false,
+        "nationality": false,
+        "allowOptIn": ["nationality"]
+      },
+      "formats": {
+        "date": "MMM YYYY",
+        "phone": "+65 NNNN NNNN",
+        "address": "Singapore",
+        "number": "1,000.00",
+        "currency": "SGD",
+        "salaryPeriod": "monthly"
+      },
+      "sectionNames": {
+        "summary": "Professional Summary",
+        "skills": "Core Competencies",
+        "experience": "Work Experience",
+        "education": "Education",
+        "certifications": "Certifications",
+        "languages": "Languages",
+        "referees": "References"
+      },
+      "sectionOrder": ["summary", "skills", "experience", "education", "certifications", "languages"],
+      "workAuthorization": {
+        "includeByDefault": true,
+        "label": "Pass / Residency Status",
+        "phrasingTemplate": "{status}"
+      },
+      "educationEquivalencyNote": "Qualifications are listed as awarded by the issuing university."
+    },
+    "IN": {
+      "countryName": "India",
+      "language": "en",
+      "documentType": "Resume",
+      "pageSize": "A4",
+      "maxPages": 2,
+      "maxBulletsPerRole": 6,
+      "unrelatedRoleMaxBullets": 2,
+      "personalDetails": {
+        "photo": false,
+        "dateOfBirth": false,
+        "maritalStatus": false,
+        "nationality": false,
+        "allowOptIn": ["dateOfBirth", "nationality"]
+      },
+      "formats": {
+        "date": "MMM YYYY",
+        "phone": "+91 NNNNN NNNNN",
+        "address": "City, State",
+        "number": "1,00,000.00",
+        "currency": "INR",
+        "salaryPeriod": "annual"
+      },
+      "sectionNames": {
+        "summary": "Profile Summary",
+        "skills": "Key Skills",
+        "experience": "Work Experience",
+        "education": "Education",
+        "certifications": "Certifications",
+        "languages": "Languages",
+        "referees": "References"
+      },
+      "sectionOrder": ["summary", "skills", "experience", "education", "certifications", "languages"],
+      "workAuthorization": {
+        "includeByDefault": false,
+        "label": "Work Eligibility",
+        "phrasingTemplate": "{status}"
+      },
+      "educationEquivalencyNote": "Degrees are stated verbatim as conferred by the awarding university."
+    },
+    "DEFAULT": {
+      "countryName": "International",
+      "language": "en",
+      "documentType": "Resume",
+      "pageSize": "LETTER",
+      "maxPages": 2,
+      "maxBulletsPerRole": 6,
+      "unrelatedRoleMaxBullets": 2,
+      "personalDetails": {
+        "photo": false,
+        "dateOfBirth": false,
+        "maritalStatus": false,
+        "nationality": false,
+        "allowOptIn": []
+      },
+      "formats": {
+        "date": "MMM YYYY",
+        "phone": "+N NNN NNN NNNN",
+        "address": "City, Country",
+        "number": "1,000.00",
+        "currency": "USD",
+        "salaryPeriod": "annual"
+      },
+      "sectionNames": {
+        "summary": "Professional Summary",
+        "skills": "Core Competencies",
+        "experience": "Work Experience",
+        "education": "Education",
+        "certifications": "Certifications",
+        "languages": "Languages",
+        "referees": "References"
+      },
+      "sectionOrder": ["summary", "skills", "experience", "education", "certifications", "languages"],
+      "workAuthorization": {
+        "includeByDefault": false,
+        "label": "Work Authorization",
+        "phrasingTemplate": "{status}"
+      },
+      "educationEquivalencyNote": "Credentials are listed verbatim as awarded."
+    }
+  },
+  "languageSectionOverrides": {
+    "en": {
+      "summary": "Professional Summary",
+      "skills": "Core Competencies",
+      "experience": "Work Experience",
+      "education": "Education",
+      "certifications": "Certifications",
+      "languages": "Languages"
+    },
+    "fr": {
+      "summary": "Profil Professionnel",
+      "skills": "Compétences Clés",
+      "experience": "Expérience Professionnelle",
+      "education": "Formation",
+      "certifications": "Certifications",
+      "languages": "Langues"
+    },
+    "de": {
+      "summary": "Kurzprofil",
+      "skills": "Kernkompetenzen",
+      "experience": "Berufserfahrung",
+      "education": "Ausbildung & Studium",
+      "certifications": "Zertifizierungen",
+      "languages": "Sprachkenntnisse"
+    },
+    "es": {
+      "summary": "Perfil Profesional",
+      "skills": "Competencias Clave",
+      "experience": "Experiencia Laboral",
+      "education": "Educación",
+      "certifications": "Certificaciones",
+      "languages": "Idiomas"
+    }
+  },
+  "aliases": {
+    "USA": "US",
+    "UNITED STATES": "US",
+    "UNITED STATES OF AMERICA": "US",
+    "CANADA": "CA",
+    "CAN": "CA",
+    "UK": "GB",
+    "UNITED KINGDOM": "GB",
+    "ENGLAND": "GB",
+    "SCOTLAND": "GB",
+    "WALES": "GB",
+    "GERMANY": "DE",
+    "DEUTSCHLAND": "DE",
+    "FRANCE": "FR",
+    "AUSTRALIA": "AU",
+    "SINGAPORE": "SG",
+    "INDIA": "IN"
+  },
+  "subnationalHints": {
+    "US": ["AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY", "DC"],
+    "CA": ["ON", "QC", "BC", "AB", "MB", "SK", "NS", "NB", "NL", "PE", "NT", "YT", "NU"],
+    "AU": ["NSW", "VIC", "QLD", "WA", "SA", "TAS", "ACT", "NT"]
+  }
+}

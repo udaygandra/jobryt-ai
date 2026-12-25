@@ -1,0 +1,551 @@
+{
+  "taxonomy": "NOC",
+  "version": "1.0.0",
+  "concepts": {
+    "concept:spreadsheet": {
+      "labels": [
+        "Spreadsheet",
+        "Spreadsheets",
+        "Electronic spreadsheets",
+        "Spreadsheet software"
+      ],
+      "evidence": [
+        "Excel",
+        "MS Excel",
+        "Microsoft Excel",
+        "Google Sheets",
+        "LibreOffice Calc",
+        "Pivot Tables",
+        "XLOOKUP",
+        "VLOOKUP",
+        "SUMIFS",
+        "Macros",
+        "VBA"
+      ],
+      "partial": [
+        "CSV",
+        "Tabular data"
+      ]
+    },
+    "concept:office_suite": {
+      "labels": [
+        "MS Office",
+        "Microsoft Office",
+        "Office suite",
+        "Word processing software",
+        "Presentation software"
+      ],
+      "evidence": [
+        "Microsoft Office Suite",
+        "MS Office",
+        "Word",
+        "MS Word",
+        "Excel",
+        "MS Excel",
+        "PowerPoint",
+        "Outlook",
+        "Google Workspace",
+        "Office 365",
+        "Microsoft 365"
+      ],
+      "partial": [
+        "Documentation",
+        "Reporting"
+      ]
+    },
+    "concept:programming": {
+      "labels": [
+        "Computer programming",
+        "Programming",
+        "Scripting",
+        "Software programming"
+      ],
+      "evidence": [
+        "Python",
+        "JavaScript",
+        "TypeScript",
+        "Java",
+        "C#",
+        "C++",
+        "Go",
+        "Ruby",
+        "PHP",
+        "R",
+        "SQL",
+        "T-SQL",
+        "PL/SQL",
+        "Pandas",
+        "VBA",
+        "Bash",
+        "PowerShell"
+      ],
+      "partial": [
+        "Automation",
+        "Scripting"
+      ]
+    },
+    "concept:database_management": {
+      "labels": [
+        "Database management",
+        "Database software",
+        "Database management systems",
+        "DBMS",
+        "Relational Databases",
+        "Relational Database",
+        "RDBMS",
+        "Relational Database Management"
+      ],
+      "evidence": [
+        "SQL",
+        "SQL Server",
+        "PostgreSQL",
+        "MySQL",
+        "Oracle",
+        "BigQuery",
+        "Snowflake",
+        "Redshift",
+        "MongoDB",
+        "SQLite",
+        "DB2",
+        "Data Warehousing",
+        "Star Schema",
+        "T-SQL"
+      ],
+      "partial": [
+        "Data Modeling",
+        "ETL",
+        "ELT"
+      ]
+    },
+    "concept:backend_development": {
+      "labels": [
+        "Backend Development",
+        "Back-end Development",
+        "Server-Side Development",
+        "Backend Engineering",
+        "Backend Systems"
+      ],
+      "evidence": [
+        "Spring Boot",
+        "Node.js",
+        "Django",
+        "FastAPI",
+        "Flask",
+        "ASP.NET Core",
+        "Express.js",
+        "Ruby on Rails",
+        "Laravel",
+        "Microservices",
+        "RESTful APIs",
+        "GraphQL",
+        "gRPC"
+      ],
+      "partial": [
+        "Java",
+        "C#",
+        "Go",
+        "Python"
+      ]
+    },
+    "concept:frontend_development": {
+      "labels": [
+        "Frontend Development",
+        "Front-end Development",
+        "UI Development",
+        "Client-Side Development",
+        "UI Component Development",
+        "Responsive Design"
+      ],
+      "evidence": [
+        "React",
+        "Angular",
+        "Vue.js",
+        "Next.js",
+        "Svelte",
+        "HTML5",
+        "CSS3",
+        "Tailwind CSS",
+        "Redux"
+      ],
+      "partial": [
+        "JavaScript",
+        "TypeScript"
+      ]
+    },
+    "concept:version_control": {
+      "labels": [
+        "Version Control",
+        "Source Control",
+        "Code Versioning"
+      ],
+      "evidence": [
+        "Git",
+        "GitHub",
+        "GitLab",
+        "Bitbucket",
+        "SVN"
+      ],
+      "partial": [
+        "Pull Requests",
+        "Code Review"
+      ]
+    },
+    "concept:automated_testing": {
+      "labels": [
+        "Automated Testing",
+        "Software Testing",
+        "Unit Testing",
+        "Test Automation",
+        "QA Automation"
+      ],
+      "evidence": [
+        "JUnit",
+        "Jest",
+        "pytest",
+        "Selenium",
+        "Playwright",
+        "Cypress",
+        "TestNG",
+        "Mockito",
+        "xUnit",
+        "TDD",
+        "BDD",
+        "Postman"
+      ],
+      "partial": [
+        "Integration Testing",
+        "Regression Testing"
+      ]
+    },
+    "concept:cloud_infrastructure": {
+      "labels": [
+        "Cloud Computing",
+        "Cloud Platforms",
+        "Cloud Infrastructure",
+        "Cloud Architecture"
+      ],
+      "evidence": [
+        "AWS",
+        "GCP",
+        "Azure",
+        "Kubernetes",
+        "Docker",
+        "Terraform",
+        "CloudWatch"
+      ],
+      "partial": [
+        "CI/CD",
+        "Linux"
+      ]
+    },
+    "concept:financial_reporting": {
+      "labels": [
+        "Financial Reporting",
+        "Statutory Reporting",
+        "Regulatory Financial Reporting"
+      ],
+      "evidence": [
+        "GAAP",
+        "US GAAP",
+        "IFRS",
+        "SEC Reporting",
+        "10-K",
+        "10-Q",
+        "General Ledger",
+        "SOX",
+        "Audit"
+      ],
+      "partial": [
+        "Journal Entries",
+        "Reconciliation"
+      ]
+    },
+    "concept:supply_chain_ops": {
+      "labels": [
+        "Supply Chain Operations",
+        "Logistics Management",
+        "Supply Chain Management",
+        "Inventory Operations"
+      ],
+      "evidence": [
+        "SAP ERP",
+        "Oracle ERP",
+        "Lean Six Sigma",
+        "MRP",
+        "Procurement",
+        "WMS",
+        "Demand Planning"
+      ],
+      "partial": [
+        "Forecasting",
+        "Vendor Management"
+      ]
+    },
+    "concept:digital_marketing": {
+      "labels": [
+        "Digital Marketing",
+        "Growth Marketing",
+        "Performance Marketing"
+      ],
+      "evidence": [
+        "SEO",
+        "SEM",
+        "Google Ads",
+        "HubSpot",
+        "Marketo",
+        "GA4",
+        "Google Analytics",
+        "ABM"
+      ],
+      "partial": [
+        "Lead Generation",
+        "Conversion Rate Optimization"
+      ]
+    },
+    "concept:data_visualization": {
+      "labels": [
+        "Mapping and data visualization software",
+        "Data visualization software",
+        "Business intelligence software",
+        "BI reporting"
+      ],
+      "evidence": [
+        "Power BI",
+        "Tableau",
+        "Looker",
+        "Qlik",
+        "Sigma",
+        "QuickSight",
+        "Business Objects",
+        "DAX",
+        "SSRS",
+        "Grafana",
+        "Matplotlib"
+      ],
+      "partial": [
+        "GIS",
+        "ArcGIS",
+        "QGIS",
+        "Dashboards",
+        "KPI reporting"
+      ]
+    },
+    "concept:ehr_systems": {
+      "labels": [
+        "Electronic health record software",
+        "Medical software",
+        "Clinical information systems"
+      ],
+      "evidence": [
+        "Epic",
+        "Epic EHR",
+        "Cerner",
+        "Meditech",
+        "EMR",
+        "EHR",
+        "HL7",
+        "FHIR"
+      ],
+      "partial": [
+        "Patient charting",
+        "Clinical documentation"
+      ]
+    },
+    "concept:clinical_care": {
+      "labels": [
+        "Direct patient care",
+        "Patient assessment",
+        "Clinical triage",
+        "Critical care"
+      ],
+      "evidence": [
+        "ICU",
+        "PICU",
+        "Triage",
+        "Medication Administration",
+        "Ventilator Management",
+        "BLS",
+        "ACLS",
+        "Patient Care"
+      ],
+      "partial": [
+        "Patient monitoring",
+        "Care plans"
+      ]
+    },
+    "concept:accounting_erp": {
+      "labels": [
+        "Accounting software",
+        "Enterprise resource planning",
+        "Financial management software"
+      ],
+      "evidence": [
+        "SAP",
+        "SAP ERP",
+        "Oracle ERP",
+        "QuickBooks",
+        "Xero",
+        "NetSuite",
+        "Workday",
+        "General Ledger",
+        "GAAP",
+        "IFRS"
+      ],
+      "partial": [
+        "Bookkeeping",
+        "Reconciliation"
+      ]
+    },
+    "concept:cad_engineering": {
+      "labels": [
+        "Computer-aided design (CAD)",
+        "CAD software",
+        "Engineering design software"
+      ],
+      "evidence": [
+        "AutoCAD",
+        "SolidWorks",
+        "CATIA",
+        "Revit",
+        "BIM",
+        "Inventor",
+        "Creo",
+        "ANSYS",
+        "FEA"
+      ],
+      "partial": [
+        "Technical drawings",
+        "Blueprints",
+        "3D modeling"
+      ]
+    },
+    "concept:skilled_trades_cnc": {
+      "labels": [
+        "Industrial machinery maintenance",
+        "CNC equipment",
+        "Preventive maintenance",
+        "Hydraulics and pneumatics"
+      ],
+      "evidence": [
+        "CNC",
+        "CNC Repair",
+        "Preventive Maintenance",
+        "Hydraulics",
+        "Pneumatics",
+        "PLC",
+        "Lockout/Tagout",
+        "Welding",
+        "Millwright"
+      ],
+      "partial": [
+        "Equipment troubleshooting",
+        "Mechanical repair"
+      ]
+    },
+    "concept:retail_pos": {
+      "labels": [
+        "Point of sale (POS) software",
+        "Cash register",
+        "Inventory management software",
+        "Retail merchandising"
+      ],
+      "evidence": [
+        "POS",
+        "POS Systems",
+        "Shopify POS",
+        "Square",
+        "SAP Retail",
+        "Inventory Control",
+        "Merchandising",
+        "Cycle Counting"
+      ],
+      "partial": [
+        "Customer service",
+        "Stocking"
+      ]
+    },
+    "concept:lms_education": {
+      "labels": [
+        "Learning management system (LMS)",
+        "Educational software",
+        "Curriculum development"
+      ],
+      "evidence": [
+        "Canvas",
+        "Blackboard",
+        "Moodle",
+        "Google Classroom",
+        "Curriculum Design",
+        "LMS"
+      ],
+      "partial": [
+        "Instructional design",
+        "Lesson planning"
+      ]
+    },
+    "concept:legal_clm": {
+      "labels": [
+        "Contract management software",
+        "Legal compliance",
+        "Privacy governance",
+        "Legal research",
+        "Contract lifecycle management",
+        "eDiscovery"
+      ],
+      "evidence": [
+        "CLM",
+        "DocuSign CLM",
+        "Ironclad",
+        "Icertis",
+        "Westlaw",
+        "LexisNexis",
+        "Relativity",
+        "Everlaw",
+        "GDPR",
+        "PIPEDA",
+        "HIPAA",
+        "SOX",
+        "Regulatory Compliance"
+      ],
+      "partial": [
+        "Contract review",
+        "Policy compliance"
+      ]
+    },
+    "concept:patient_monitoring": {
+      "labels": ["Patient monitoring", "Hemodynamic monitoring", "Vital signs monitoring", "Clinical monitoring"],
+      "evidence": ["Telemetry", "Arterial Line Monitoring", "Ventilator Management", "ECG", "EKG", "ICU", "PICU", "ACLS"],
+      "partial": ["Patient Assessment"]
+    },
+    "concept:pharma_lims_qms": {
+      "labels": ["Laboratory information management system", "LIMS", "Quality management system", "QMS", "Pharmaceutical quality control"],
+      "evidence": ["LabWare", "STARLIMS", "Veeva", "Veeva Vault", "CAPA", "GMP", "GLP", "HPLC", "ISO 9001", "ISO 13485"],
+      "partial": ["Batch Review", "Documentation"]
+    },
+    "concept:hr_hris_ats": {
+      "labels": ["Human resource information system", "HRIS", "HCM software", "Applicant tracking system", "ATS", "Payroll software"],
+      "evidence": ["Workday", "Workday HCM", "BambooHR", "ADP", "UKG", "SuccessFactors", "Dayforce", "Greenhouse", "Lever", "iCIMS", "Taleo"],
+      "partial": ["Recruiting", "Onboarding"]
+    },
+    "concept:marketing_crm_automation": {
+      "labels": ["Customer relationship management", "CRM software", "CRM", "Marketing automation", "Marketing automation platform"],
+      "evidence": ["Salesforce", "HubSpot", "Dynamics 365", "Pipedrive", "Zoho CRM", "Marketo", "Pardot", "Klaviyo", "Braze", "Mailchimp"],
+      "partial": ["Campaign Management", "Lead Generation"]
+    },
+    "concept:construction_pm_bim": {
+      "labels": ["Construction management software", "Project scheduling software", "Building information modeling", "BIM software"],
+      "evidence": ["Procore", "Primavera P6", "MS Project", "Bluebeam", "Bluebeam Revu", "PlanGrid", "Revit", "Navisworks", "Civil 3D", "BIM"],
+      "partial": ["Site Supervision", "Cost Estimation"]
+    },
+    "concept:supply_chain_wms_tms": {
+      "labels": ["Warehouse management system", "WMS", "Transportation management system", "TMS"],
+      "evidence": ["Manhattan WMS", "Blue Yonder", "SAP EWM", "SAP TM", "SAP S/4HANA", "Oracle WMS", "NetSuite", "Kinaxis"],
+      "partial": ["Inventory Planning", "Logistics"]
+    },
+    "concept:hospitality_pms_pos": {
+      "labels": ["Property management system", "Hotel PMS", "Food safety management"],
+      "evidence": ["Opera PMS", "Mews", "Cloudbeds", "Toast POS", "Micros", "Lightspeed", "HACCP", "ServSafe"],
+      "partial": ["Guest Relations", "Hospitality Operations"]
+    }
+  }
+}

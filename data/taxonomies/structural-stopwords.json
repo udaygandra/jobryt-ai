@@ -1,0 +1,39 @@
+{
+  "version": "1.0.0",
+  "description": "Universal Language-Level Non-Competency Stopwords (Single Source of Truth for Structural Filtering)",
+  "calendar_months_and_days": [
+    "january", "february", "march", "april", "may", "june", "july", "august",
+    "september", "october", "november", "december",
+    "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+    "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec"
+  ],
+  "interrogatives_and_conjunctions": [
+    "where", "when", "while", "whether", "what", "which", "who", "whom", "whose",
+    "why", "how", "because", "although", "though", "unless", "until", "since",
+    "however", "therefore", "moreover", "furthermore", "meanwhile", "otherwise", "instead"
+  ],
+  "contraction_stems": [
+    "don", "won", "can", "isn", "aren", "wasn", "weren", "didn", "doesn", "hadn",
+    "hasn", "haven", "wouldn", "shouldn", "couldn", "mustn", "needn", "shan", "ain", "ll", "ve", "re"
+  ],
+  "excluded_from_verified_set": [
+    "word", "words", "internet", "pipeline", "pipelines", "generation", "kit", "kits",
+    "application", "applications", "deployment", "deployments", "integration", "integrations",
+    "university", "college", "degree", "adobe", "microsoft", "google", "amazon", "meta",
+    "facebook", "apple", "aa", "aaa", "don", "where", "when", "while", "whether"
+  ],
+  "work_arrangement_words": [
+    "location", "locations", "work location", "onsite", "on site", "remote", "hybrid",
+    "workplace", "work setting", "physical location", "office", "headquarters", "commute",
+    "city", "province", "state", "country", "address", "postal", "postal code", "zip", "zip code"
+  ],
+  "employment_logistics_words": [
+    "permanent employment", "permanent", "full time", "part time", "full-time", "part-time",
+    "hourly", "salary", "vacancies", "vacancy", "starts as soon as possible", "as soon as possible",
+    "day shift", "night shift", "per week", "per hour", "source job bank", "job bank",
+    "work conditions", "work under pressure", "tight deadlines", "criminal record check",
+    "security and safety", "attention to detail", "team building opportunities", "parking available",
+    "free parking available", "amenities", "on-site amenities", "other benefits", "dental plan",
+    "health care plan", "group insurance benefits"
+  ]
+}
