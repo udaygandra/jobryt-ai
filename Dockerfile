@@ -26,11 +26,13 @@ COPY --chown=node:node public ./public
 COPY --chown=node:node prompts ./prompts
 COPY --chown=node:node data/config ./data/config
 COPY --chown=node:node data/taxonomies ./data/taxonomies
+COPY --chown=node:node data/config ./seed-data/config
+COPY --chown=node:node data/taxonomies ./seed-data/taxonomies
 
 # Build-time frontend + backend syntax, asset & sandboxed router boot gate (<1s)
 RUN node scripts/admin/verify-frontend.js \
   && node scripts/admin/verify-boot.js \
-  && mkdir -p /app/data/tracking /app/data/profiles /app/data/tailored /app/data/cache /app/data/uploads \
+  && mkdir -p /app/data/tracking /app/data/profiles /app/data/tailored /app/data/cache \
   && chown -R node:node /app/data
 
 USER node

@@ -21,6 +21,10 @@ data/uploads/
 data/bot/
 data/benchmark/
 data/config/settings.json
+data/config/settings.json.bak
+data/config/secrets.json
+data/config/secrets.json.bak
+data/config/.vault.key
 data/config/live-models-cache.json
 .tempmediaStorage
 tests/

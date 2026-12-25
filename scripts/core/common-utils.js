@@ -44,7 +44,7 @@ function getAutoTestSandboxDir() {
     return _autoTestSandboxDir;
   }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jobryt-test-sandbox-'));
-  for (const sub of ['tracking', 'profiles', 'config', 'tailored', 'cache', 'uploads']) {
+  for (const sub of ['tracking', 'profiles', 'config', 'tailored', 'cache']) {
     try { fs.mkdirSync(path.join(dir, sub), { recursive: true }); } catch (_) {}
   }
   _autoTestSandboxDir = dir;
@@ -274,15 +274,16 @@ const crypto = require('crypto');
 
 // ── Atomic File Writer ──────────────────────────────────────────────────────
 // Crash-safe temp-file + fsync + rename with Windows EPERM/EBUSY retry.
-function writeFileAtomicSync(filePath, content, encoding = 'utf8') {
+function writeFileAtomicSync(filePath, content, encoding = 'utf8', options = {}) {
   const dir = path.dirname(filePath);
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
+  const fileMode = (options && typeof options.mode === 'number') ? options.mode : 0o660;
   const tmpPath = `${filePath}.${process.pid}.${Date.now()}.${crypto.randomBytes(4).toString('hex')}.tmp`;
   let fd = null;
   try {
-    fd = fs.openSync(tmpPath, 'w', 0o664);
+    fd = fs.openSync(tmpPath, 'w', fileMode);
     if (Buffer.isBuffer(content)) {
       fs.writeSync(fd, content, 0, content.length);
     } else {
@@ -296,6 +297,7 @@ function writeFileAtomicSync(filePath, content, encoding = 'utf8') {
     for (let attempt = 0; attempt < 4; attempt++) {
       try {
         fs.renameSync(tmpPath, filePath);
+        try { fs.chmodSync(filePath, fileMode); } catch (_) {}
         invalidateJsonFileCache(filePath);
         return true;
       } catch (err) {

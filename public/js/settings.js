@@ -221,7 +221,12 @@ async function validateAndSaveApiKey() {
 
     if (data.success) {
       window.currentEnv = window.currentEnv || {};
-      Object.assign(window.currentEnv, credentials);
+      for (const [k, v] of Object.entries(credentials)) {
+        const s = String(v || '').trim();
+        window.currentEnv[k] = /key|token|secret|password|app_id/i.test(k) && s.length > 8
+          ? `${s.slice(0, 4)}...${s.slice(-4)}`
+          : (s ? '••••••••' : '');
+      }
 
       if (feedbackEl) {
         feedbackEl.className = 'p-3 rounded-md text-xs font-medium border bg-emerald-500/10 text-emerald-300 border-emerald-500/20';
@@ -3167,18 +3172,162 @@ async function saveEditedGeminiKey() {
 }
 window.saveEditedGeminiKey = saveEditedGeminiKey;
 
-// Auto-hydrate key pool on load
+// ── Live Top-10 Free-Tier Gemini Model Waterfall UI ─────────────────────────
+function formatRelativeModelSyncTime(isoStr) {
+  if (!isoStr) return 'Built-in defaults (click Update Latest Models to sync live)';
+  const ts = Date.parse(isoStr);
+  if (isNaN(ts)) return 'Synced';
+  const diffMin = Math.max(0, Math.round((Date.now() - ts) / 60000));
+  if (diffMin < 1) return 'Synced just now';
+  if (diffMin < 60) return `Synced ${diffMin}m ago`;
+  const diffHr = Math.round(diffMin / 60);
+  if (diffHr < 24) return `Synced ${diffHr}h ago`;
+  const diffDay = Math.round(diffHr / 24);
+  return `Synced ${diffDay}d ago`;
+}
+
+function renderGeminiModelsWaterfall(payload) {
+  const listEl = document.getElementById('gemini-models-list');
+  const countBadge = document.getElementById('gemini-models-count-badge');
+  const sourceBadge = document.getElementById('gemini-models-source-badge');
+  const updatedLabel = document.getElementById('gemini-models-updated-label');
+  if (!listEl) return;
+
+  const models = Array.isArray(payload?.models) ? payload.models : [];
+  if (countBadge) {
+    countBadge.textContent = `Top ${models.length}`;
+  }
+  if (sourceBadge) {
+    if (payload?.source === 'live_api_verified' || payload?.verifiedFreeTier) {
+      sourceBadge.textContent = '● Live Verified Free';
+      sourceBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/25';
+    } else if (payload?.source === 'live_api' || payload?.source === 'cache') {
+      sourceBadge.textContent = '● Live Discovered';
+      sourceBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/25';
+    } else {
+      sourceBadge.textContent = 'Seed Defaults';
+      sourceBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-[#242830] text-[#9AA0A6] border border-[#2B3036]';
+    }
+  }
+  if (updatedLabel) {
+    const reserveNote = payload?.reserveCount > 0 ? ` · +${payload.reserveCount} reserve fallback` : '';
+    updatedLabel.textContent = `${formatRelativeModelSyncTime(payload?.updatedAt)}${reserveNote}`;
+  }
+
+  if (models.length === 0) {
+    listEl.innerHTML = `<div class="col-span-full py-3 text-center text-xs text-[#9AA0A6]">No models loaded yet. Add a Gemini key and click Update Latest Models.</div>`;
+    return;
+  }
+
+  const esc = typeof escapeHtml === 'function' ? escapeHtml : (s) => String(s || '');
+  listEl.innerHTML = models.map((m, idx) => {
+    const id = m.modelId || m.id || 'unknown';
+    const role = (m.role || 'flagship').toLowerCase();
+    const roleBadge = role === 'workhorse'
+      ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">Workhorse</span>'
+      : (role === 'gemma'
+        ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-[#242830] text-[#9AA0A6] border border-[#2B3036]">High-RPD</span>'
+        : '<span class="px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-[#D9A441]/10 text-[#D9A441] border border-[#D9A441]/25">Flagship</span>');
+    const rpdLabel = m.rpd >= 1000 ? `${(m.rpd / 1000).toFixed(1).replace(/\.0$/, '')}k/d` : `${m.rpd || 20}/d`;
+    const limitLabel = `${m.rpm || 5} RPM · ${rpdLabel}`;
+
+    return `
+      <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-md bg-[#111317] border border-[#2B3036]">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-[10px] font-mono font-bold text-[#9AA0A6] w-5 shrink-0">#${idx + 1}</span>
+          <div class="min-w-0">
+            <div class="text-xs font-mono font-medium text-[#E8E6E1] truncate" title="${esc(id)}">${esc(id)}</div>
+            <div class="text-[10px] text-[#9AA0A6] font-mono">${esc(limitLabel)}</div>
+          </div>
+        </div>
+        <div class="shrink-0">${roleBadge}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function loadGeminiModelsWaterfall() {
+  try {
+    const res = await fetch('/api/settings/models');
+    const data = await safeParseApiResponse(res);
+    if (data && data.success) {
+      renderGeminiModelsWaterfall(data);
+    }
+  } catch (err) {
+    console.warn('[Settings] Error loading Gemini models waterfall:', err.message);
+  }
+}
+window.loadGeminiModelsWaterfall = loadGeminiModelsWaterfall;
+
+async function refreshLatestGeminiModels() {
+  const btn = document.getElementById('btn-refresh-gemini-models');
+  const feedback = document.getElementById('gemini-models-feedback');
+  const origHtml = btn ? btn.innerHTML : '';
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = `<span class="animate-spin text-xs">⏳</span> <span>Syncing Top 10...</span>`;
+  }
+  if (feedback) {
+    feedback.className = 'text-xs p-2.5 rounded-md border font-medium bg-[#D9A441]/10 border-[#D9A441]/30 text-[#D9A441] block';
+    feedback.textContent = 'Querying Google AI Studio and probing live free-tier availability...';
+  }
+
+  try {
+    const res = await fetch('/api/settings/models/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    const data = await safeParseApiResponse(res);
+    if (data && data.success) {
+      renderGeminiModelsWaterfall(data);
+      const count = Array.isArray(data.models) ? data.models.length : 0;
+      const probedNote = data.probedCount ? ` (probed ${data.probedCount} live candidates)` : '';
+      if (feedback) {
+        feedback.className = 'text-xs p-2.5 rounded-md border font-medium bg-emerald-500/10 border-emerald-500/30 text-emerald-400 block';
+        feedback.textContent = `✓ Updated Top ${count} free-tier Gemini models from Google AI Studio${probedNote}.`;
+      }
+      if (typeof showToast === 'function') {
+        showToast(`✨ Updated Top ${count} free Gemini models!`);
+      }
+    } else {
+      if (feedback) {
+        feedback.className = 'text-xs p-2.5 rounded-md border font-medium bg-rose-500/10 border-rose-500/30 text-rose-400 block';
+        feedback.textContent = `❌ ${data?.error || 'Could not refresh Gemini models.'}`;
+      }
+      if (typeof showToast === 'function') {
+        showToast(data?.error || 'Failed to sync latest models', 'error');
+      }
+    }
+  } catch (err) {
+    if (feedback) {
+      feedback.className = 'text-xs p-2.5 rounded-md border font-medium bg-rose-500/10 border-rose-500/30 text-rose-400 block';
+      feedback.textContent = `❌ Network error: ${err.message}`;
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+    }
+  }
+}
+window.refreshLatestGeminiModels = refreshLatestGeminiModels;
+
+// Auto-hydrate key pool & model waterfall on load
 if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', () => {
     if (!window._aiKeysBootHydrated) {
       loadGeminiKeyPool();
     }
+    loadGeminiModelsWaterfall();
   });
   // Also hook if settings sub-tab is clicked
   const aiTabBtn = document.getElementById('tab-btn-llm');
   if (aiTabBtn) {
     aiTabBtn.addEventListener('click', () => {
       loadGeminiKeyPool();
+      loadGeminiModelsWaterfall();
     });
   }
 }

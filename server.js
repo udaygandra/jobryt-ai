@@ -58,6 +58,7 @@ const { loadEnv } = require('./scripts/core/load-env');
 loadEnv();
 
 const { getDataDir } = require('./scripts/core/common-utils');
+const storageHygiene = require('./scripts/core/storage-hygiene');
 const settingsHelper = require('./scripts/core/settings-helper');
 const jobsDb = require('./scripts/core/jobs-db');
 const { getLLMState, getNextWaterfallModel, getActiveModelInfo } = require('./scripts/engine/llm-state-manager');
@@ -101,7 +102,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const rootDir = __dirname;
 const dataDir = getDataDir();
 
-// Ensure required runtime directories exist & verify write access for non-root containers
+// Ensure required runtime directories exist & sync immutable static catalogs for Docker volumes
 for (const dir of [
   dataDir,
   path.join(dataDir, 'tracking'),
@@ -109,7 +110,6 @@ for (const dir of [
   path.join(dataDir, 'config'),
   path.join(dataDir, 'tailored'),
   path.join(dataDir, 'cache'),
-  path.join(dataDir, 'uploads'),
   path.join(rootDir, 'public')
 ]) {
   try {
@@ -121,6 +121,7 @@ for (const dir of [
     console.error(`[Startup Permission Warning] Directory not writable (${dir}): ${dirErr.message}`);
   }
 }
+try { storageHygiene.syncStaticSeedData(dataDir); } catch (_) { }
 
 // Initialize SQLite database
 jobsDb.getDb();
@@ -761,11 +762,23 @@ const server = app.listen(PORT, HOST, () => {
     } catch (_) { }
   });
 
-  // Autonomous daily live Gemini model discovery (startup + 24h refresh)
+  // Autonomous daily live Gemini model discovery + storage orphan GC (startup + 24h refresh)
   const { GEMINI_WATERFALL } = require('./scripts/engine/gemini-models');
   const { ensureFreshLiveModels, CACHE_TTL_MS } = require('./scripts/engine/model-discovery');
+  const runDailyHygiene = () => {
+    try {
+      const activeKeyIds = new Set(settingsHelper.getGeminiKeyPool().map(k => k?.id).filter(Boolean));
+      const activeModelIds = new Set(getActiveWaterfall().map(m => m.modelId || m.id).filter(Boolean));
+      const res = storageHygiene.pruneOrphanedStorage({ dataDir, jobsDb, activeKeyIds, activeModelIds });
+      if (res.removedRootArtifacts > 0 || res.removedOrphanTailoredDirs > 0 || res.removedDeadUploadsDir) {
+        console.log(`[Storage Hygiene] Cleaned ${res.removedRootArtifacts} root artifact(s), ${res.removedOrphanTailoredDirs} orphan tailored dir(s).`);
+      }
+    } catch (_) { }
+  };
+  setImmediate(runDailyHygiene);
   ensureFreshLiveModels({ seedModels: GEMINI_WATERFALL }).catch(() => { });
   setInterval(() => {
+    runDailyHygiene();
     ensureFreshLiveModels({ seedModels: GEMINI_WATERFALL }).catch(() => { });
   }, CACHE_TTL_MS).unref();
 });

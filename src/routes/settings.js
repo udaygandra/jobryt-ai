@@ -8,6 +8,8 @@ const path = require('path');
 const fs = require('fs');
 const { getDataDir, getRuntimeEnvFilePath, writeFileAtomicSync, maskSecret } = require('../../scripts/core/common-utils');
 const settingsHelper = require('../../scripts/core/settings-helper');
+const secretsVault = require('../../scripts/core/secrets-vault');
+const storageHygiene = require('../../scripts/core/storage-hygiene');
 
 const ALLOWED_ENV_KEYS = new Set([
   'GEMINI_API_KEY',
@@ -337,6 +339,7 @@ router.post('/reset', async (req, res) => {
       // 1. Purge pending jobs & seen jobs without initiating background scan
       jobsDb.clearPendingJobs();
       jobsDb.clearSeenJobs();
+      try { storageHygiene.pruneOrphanedStorage({ dataDir: getDataDir(), jobsDb }); } catch (_) {}
       message = 'Opportunities queue cleared. You can now run a manual scan when ready.';
     } else if (action === 'clear_and_rescan') {
       // Purge pending jobs & seen jobs so live boards can re-feed current criteria
@@ -437,6 +440,7 @@ router.post('/reset', async (req, res) => {
         target_locations: [],
         locations: []
       });
+      try { storageHygiene.pruneOrphanedStorage({ dataDir: activeDataDir, jobsDb }); } catch (_) {}
 
       message = 'Candidate profile, uploaded resumes, and search opportunities cleared. Tracked job applications and API keys were preserved.';
     } else if (action === 'fresh_start') {
@@ -497,8 +501,11 @@ router.post('/reset', async (req, res) => {
         }
       } catch (_) {}
 
-      // Reset settings.json to clean factory defaults with empty roles & locations
-      updatedSettings = settingsHelper.factoryResetSettings();
+      // Wipe all tailored artifacts, loose root docs, confirmed additions, profile backups & LLM state
+      try { storageHygiene.wipeAllTailoredAndProfileArtifacts(activeDataDir); } catch (_) {}
+
+      // Reset settings.json to clean factory defaults and clear encrypted secrets vault
+      updatedSettings = settingsHelper.factoryResetSettings({ wipeSecrets: true });
 
       // Unconditionally wipe all AI & job-board API keys from runtime process.env AND any .env files
       // (Previously delete process.env[k] was trapped inside if (fs.existsSync(envPath)), leaving Docker env vars alive!)
@@ -732,33 +739,14 @@ router.post('/validate-key', async (req, res) => {
         return res.status(400).json({ success: false, error: `Could not verify Adzuna credentials: ${probeErr.message}` });
       }
 
-      // Save to process.env
+      // Save to runtime memory and encrypted secrets vault (never duplicates raw keys into .env or settings.json)
       process.env.ADZUNA_APP_ID = appId;
       process.env.ADZUNA_APP_KEY = appKey;
-      
-      const envPath = getEnvFilePath();
-      try {
-        let lines = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8').split('\n') : [];
-        ['ADZUNA_APP_ID', 'ADZUNA_APP_KEY'].forEach(k => {
-          const v = credentials[k];
-          let found = false;
-          for (let i = 0; i < lines.length; i++) {
-            if (lines[i].startsWith(`${k}=`)) { lines[i] = `${k}=${v}`; found = true; break; }
-          }
-          if (!found) lines.push(`${k}=${v}`);
-        });
-        fs.writeFileSync(envPath, lines.join('\n'), 'utf8');
-      } catch (writeErr) {
-        console.warn(`[Settings] Notice: Could not persist to ${envPath} (${writeErr.message}), credentials preserved in memory and settings database.`);
-      }
 
-      // Enable board and persist credentials to settings.json
-      const currSettings = settingsHelper.getSettings();
-      currSettings.boards_enabled = currSettings.boards_enabled || {};
-      currSettings.boards_enabled.adzuna = true;
-      currSettings.api_keys = currSettings.api_keys || {};
-      currSettings.api_keys.adzuna = { ADZUNA_APP_ID: appId, ADZUNA_APP_KEY: appKey };
-      settingsHelper.updateSettings(currSettings);
+      await settingsHelper.withSecretsLock(() => {
+        settingsHelper.setBoardApiCredentials('adzuna', { ADZUNA_APP_ID: appId, ADZUNA_APP_KEY: appKey });
+      });
+      settingsHelper.updateSettings({ boards_enabled: { adzuna: true } });
 
       return res.json({ success: true, message: 'Adzuna API credentials verified and activated!', board: 'adzuna' });
     }
@@ -780,33 +768,16 @@ router.post('/validate-key', async (req, res) => {
           return res.status(400).json({ success: false, error: `USAJOBS API returned authentication error (HTTP ${testRes.status}). Please verify your Authorization Key.` });
         }
       } catch (probeErr) {
-        return res.status(400).json({ success: false, error: `Could not verify USAJOBS credentials: ${probeErr.message}` });
+        return res.status(400).json({ success: false, error: `Could not verify USAJOBS credentials: ${secretsVault.redactSecretsInText(probeErr.message)}` });
       }
 
       process.env.USAJOBS_API_KEY = apiKey;
       if (userAgent) process.env.USAJOBS_USER_AGENT = userAgent;
 
-      const envPath = getEnvFilePath();
-      try {
-        let lines = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8').split('\n') : [];
-        [['USAJOBS_API_KEY', apiKey], ['USAJOBS_USER_AGENT', userAgent]].forEach(([k, v]) => {
-          let found = false;
-          for (let i = 0; i < lines.length; i++) {
-            if (lines[i].startsWith(`${k}=`)) { lines[i] = `${k}=${v}`; found = true; break; }
-          }
-          if (!found) lines.push(`${k}=${v}`);
-        });
-        fs.writeFileSync(envPath, lines.join('\n'), 'utf8');
-      } catch (writeErr) {
-        console.warn(`[Settings] Notice: Could not persist to ${envPath} (${writeErr.message}), credentials preserved in memory and settings database.`);
-      }
-
-      const currSettings = settingsHelper.getSettings();
-      currSettings.boards_enabled = currSettings.boards_enabled || {};
-      currSettings.boards_enabled.usajobs = true;
-      currSettings.api_keys = currSettings.api_keys || {};
-      currSettings.api_keys.usajobs = { USAJOBS_API_KEY: apiKey, USAJOBS_USER_AGENT: userAgent };
-      settingsHelper.updateSettings(currSettings);
+      await settingsHelper.withSecretsLock(() => {
+        settingsHelper.setBoardApiCredentials('usajobs', { USAJOBS_API_KEY: apiKey, USAJOBS_USER_AGENT: userAgent });
+      });
+      settingsHelper.updateSettings({ boards_enabled: { usajobs: true } });
 
       return res.json({ success: true, message: 'USAJOBS API key verified and activated!', board: 'usajobs' });
     }
@@ -927,11 +898,14 @@ router.post('/ai-keys', async (req, res) => {
       });
     }
 
-    // 3. Lightweight live validation & capability probe against Google Generative Language API
+    // 3. Lightweight live validation & capability probe against Google Generative Language API (x-goog-api-key header)
     let probeMeta = { models_count: null, top_model: null };
     try {
-      const probeUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`;
-      const probeRes = await fetch(probeUrl, { signal: AbortSignal.timeout(6000) });
+      const probeUrl = 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=100';
+      const probeRes = await fetch(probeUrl, {
+        headers: { 'x-goog-api-key': cleanKey },
+        signal: AbortSignal.timeout(6000)
+      });
       if (!probeRes.ok) {
         if (probeRes.status === 429) {
           return res.status(429).json({
@@ -951,20 +925,22 @@ router.post('/ai-keys', async (req, res) => {
     } catch (probeErr) {
       return res.status(400).json({
         success: false,
-        error: `Could not reach Google Gemini API: ${probeErr.message}`
+        error: `Could not reach Google Gemini API: ${secretsVault.redactSecretsInText(probeErr.message)}`
       });
     }
 
-    // 4. Add to multi-key pool with verified metadata
+    // 4. Add to multi-key encrypted vault (serialized mutex prevents concurrent loss)
     const verifiedAt = new Date().toISOString();
-    const updatedPool = settingsHelper.addGeminiKeyToPool({
-      key: cleanKey,
-      email: String(email || '').trim(),
-      label: String(label || '').trim() || String(email || '').trim(),
-      verified_at: verifiedAt,
-      models_count: probeMeta.models_count,
-      top_model: probeMeta.top_model
-    });
+    const updatedPool = await settingsHelper.withSecretsLock(() =>
+      settingsHelper.addGeminiKeyToPool({
+        key: cleanKey,
+        email: String(email || '').trim(),
+        label: String(label || '').trim() || String(email || '').trim(),
+        verified_at: verifiedAt,
+        models_count: probeMeta.models_count,
+        top_model: probeMeta.top_model
+      })
+    );
 
     process.env.GEMINI_API_KEY = cleanKey;
     try {
@@ -990,10 +966,10 @@ router.post('/ai-keys', async (req, res) => {
 });
 
 // DELETE /api/settings/ai-keys/:id - Remove key from pool
-router.delete('/ai-keys/:id', (req, res) => {
+router.delete('/ai-keys/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    const updatedPool = settingsHelper.removeGeminiKeyFromPool(id);
+    const updatedPool = await settingsHelper.withSecretsLock(() => settingsHelper.removeGeminiKeyFromPool(id));
     const remainingActive = updatedPool.filter(k => k && k.is_active !== false && k.key);
     if (remainingActive.length === 0) {
       delete process.env.GEMINI_API_KEY;
@@ -1018,22 +994,22 @@ router.delete('/ai-keys/:id', (req, res) => {
       keys: updatedPool.map(k => ({ ...k, key: undefined }))
     });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ success: false, error: secretsVault.redactSecretsInText(err.message) });
   }
 });
 
 // PATCH /api/settings/ai-keys/:id/toggle - Toggle key active status
-router.patch('/ai-keys/:id/toggle', (req, res) => {
+router.patch('/ai-keys/:id/toggle', async (req, res) => {
   try {
     const { id } = req.params;
     const { isActive } = req.body;
-    const updatedPool = settingsHelper.toggleGeminiKeyStatus(id, isActive);
+    const updatedPool = await settingsHelper.withSecretsLock(() => settingsHelper.toggleGeminiKeyStatus(id, isActive));
     res.json({
       success: true,
       keys: updatedPool.map(k => ({ ...k, key: undefined }))
     });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ success: false, error: secretsVault.redactSecretsInText(err.message) });
   }
 });
 
@@ -1056,10 +1032,14 @@ router.put('/ai-keys/:id', async (req, res) => {
           error: `This looks like a ${wrongProvider} API key, not a Google Gemini key (Gemini keys start with "AIza").`
         });
       }
-      // Validate replacement key against Google Generative Language API
+      // Validate replacement key against Google Generative Language API (x-goog-api-key header)
+      // If validation fails, original stored key remains 100% untouched.
       try {
-        const probeUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`;
-        const probeRes = await fetch(probeUrl, { signal: AbortSignal.timeout(6000) });
+        const probeUrl = 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=100';
+        const probeRes = await fetch(probeUrl, {
+          headers: { 'x-goog-api-key': cleanKey },
+          signal: AbortSignal.timeout(6000)
+        });
         if (!probeRes.ok) {
           if (probeRes.status === 429) {
             return res.status(429).json({
@@ -1082,19 +1062,19 @@ router.put('/ai-keys/:id', async (req, res) => {
       } catch (probeErr) {
         return res.status(400).json({
           success: false,
-          error: `Could not reach Google Gemini API: ${probeErr.message}`
+          error: `Could not reach Google Gemini API: ${secretsVault.redactSecretsInText(probeErr.message)}`
         });
       }
       updates.key = cleanKey;
       process.env.GEMINI_API_KEY = cleanKey;
-    try {
-      const { GEMINI_WATERFALL } = require('../../scripts/engine/gemini-models');
-      const { ensureFreshLiveModels } = require('../../scripts/engine/model-discovery');
-      ensureFreshLiveModels({ seedModels: GEMINI_WATERFALL }).catch(() => { });
-    } catch (_) { }
+      try {
+        const { GEMINI_WATERFALL } = require('../../scripts/engine/gemini-models');
+        const { ensureFreshLiveModels } = require('../../scripts/engine/model-discovery');
+        ensureFreshLiveModels({ seedModels: GEMINI_WATERFALL }).catch(() => { });
+      } catch (_) { }
     }
 
-    const updatedItem = settingsHelper.updateGeminiKeyInPool(id, updates);
+    const updatedItem = await settingsHelper.withSecretsLock(() => settingsHelper.updateGeminiKeyInPool(id, updates));
     if (!updatedItem) {
       return res.status(404).json({ success: false, error: 'Key not found in pool.' });
     }
@@ -1107,24 +1087,27 @@ router.put('/ai-keys/:id', async (req, res) => {
       keys: pool.map(k => ({ ...k, key: undefined }))
     });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ success: false, error: secretsVault.redactSecretsInText(err.message) });
   }
 });
 
 // POST /api/settings/llm-key - Test, verify, and connect Gemini API key directly from UI (backward-compatible)
 router.post('/llm-key', async (req, res) => {
   try {
-    const { provider = 'gemini', apiKey, email = '' } = req.body;
+    const { apiKey, email = '' } = req.body;
     const cleanKey = (apiKey || '').trim();
 
     if (!cleanKey) {
       return res.status(400).json({ success: false, error: 'API key cannot be empty.' });
     }
 
-    // 1. Lightweight live validation probe
+    // 1. Lightweight live validation probe via x-goog-api-key header
     try {
-      const probeUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${cleanKey}`;
-      const probeRes = await fetch(probeUrl, { signal: AbortSignal.timeout(6000) });
+      const probeUrl = 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=100';
+      const probeRes = await fetch(probeUrl, {
+        headers: { 'x-goog-api-key': cleanKey },
+        signal: AbortSignal.timeout(6000)
+      });
       if (!probeRes.ok) {
         return res.status(400).json({
           success: false,
@@ -1134,44 +1117,20 @@ router.post('/llm-key', async (req, res) => {
     } catch (probeErr) {
       return res.status(400).json({
         success: false,
-        error: `Could not reach Google Gemini API: ${probeErr.message}`
+        error: `Could not reach Google Gemini API: ${secretsVault.redactSecretsInText(probeErr.message)}`
       });
     }
 
     process.env.GEMINI_API_KEY = cleanKey;
-    try {
-      const { GEMINI_WATERFALL } = require('../../scripts/engine/gemini-models');
-      const { ensureFreshLiveModels } = require('../../scripts/engine/model-discovery');
-      ensureFreshLiveModels({ seedModels: GEMINI_WATERFALL }).catch(() => { });
-    } catch (_) { }
 
-    // 2. Persist to .env for container & terminal persistence
-    const rootDir = path.resolve(__dirname, '../../');
-    const envPath = getEnvFilePath();
-    const envVarName = 'GEMINI_API_KEY';
-
-    try {
-      let lines = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8').split('\n') : [];
-      let found = false;
-      for (let i = 0; i < lines.length; i++) {
-        if (lines[i].startsWith(`${envVarName}=`)) {
-          lines[i] = `${envVarName}=${cleanKey}`;
-          found = true;
-          break;
-        }
-      }
-      if (!found) lines.push(`${envVarName}=${cleanKey}`);
-      fs.writeFileSync(envPath, lines.join('\n'), 'utf8');
-    } catch (writeErr) {
-      console.warn(`[Settings] Notice: Could not write to .env (${writeErr.message}), key preserved in memory.`);
-    }
-
-    // 3. Persist to multi-key pool
-    settingsHelper.addGeminiKeyToPool({
-      key: cleanKey,
-      email: email.trim(),
-      label: email.trim() || 'Primary Account'
-    });
+    // 2. Persist exclusively to encrypted multi-key vault (never mirrors raw key to .env)
+    await settingsHelper.withSecretsLock(() =>
+      settingsHelper.addGeminiKeyToPool({
+        key: cleanKey,
+        email: email.trim(),
+        label: email.trim() || 'Primary Account'
+      })
+    );
     try {
       const { GEMINI_WATERFALL } = require('../../scripts/engine/gemini-models');
       const { ensureFreshLiveModels } = require('../../scripts/engine/model-discovery');
@@ -1186,12 +1145,12 @@ router.post('/llm-key', async (req, res) => {
       maskedKey
     });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ success: false, error: secretsVault.redactSecretsInText(err.message) });
   }
 });
 
 
-// GET /api/settings/models — Returns live daily Top-10 model waterfall
+// GET /api/settings/models — Returns live daily Top-10 free-tier model waterfall
 router.get('/models', (req, res) => {
   try {
     const { getActiveWaterfall } = require('../../scripts/engine/gemini-models');
@@ -1201,8 +1160,10 @@ router.get('/models', (req, res) => {
     res.json({
       success: true,
       source: cache?.source || 'seed',
+      verifiedFreeTier: Boolean(cache?.verifiedFreeTier),
       updatedAt: cache?.updatedAt || null,
       expiresAt: cache?.expiresAt || null,
+      reserveCount: Array.isArray(cache?.reserve) ? cache.reserve.length : 0,
       models
     });
   } catch (err) {
@@ -1210,22 +1171,46 @@ router.get('/models', (req, res) => {
   }
 });
 
-// POST /api/settings/models/refresh — Forces live discovery of Top-10 models from Google AI Studio
+// POST /api/settings/models/refresh — Forces live discovery + free-tier probe of Top-10 models from Google AI Studio
 router.post('/models/refresh', async (req, res) => {
   try {
     const { GEMINI_WATERFALL } = require('../../scripts/engine/gemini-models');
     const { refreshDailyTop10 } = require('../../scripts/engine/model-discovery');
-    const pool = settingsHelper.getGeminiKeysPool ? settingsHelper.getGeminiKeysPool() : [];
-    const activeKeyObj = pool.find(k => k && k.is_active !== false && k.key);
-    const apiKey = req.body?.apiKey || activeKeyObj?.key || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
+    const activeKeys = settingsHelper.getActiveGeminiKeys();
+    const apiKey = req.body?.apiKey || activeKeys[0]?.key || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
+    if (!apiKey) {
+      return res.status(400).json({
+        success: false,
+        error: 'Add at least one active Google Gemini API key first to sync the latest free-tier models.'
+      });
+    }
     const result = await refreshDailyTop10({
       apiKey,
       forceRefresh: true,
+      verifyFreeTier: true,
+      resetBlacklist: true,
       seedModels: GEMINI_WATERFALL
     });
-    res.json({ success: true, ...result });
+    // Prune stale model IDs from llm_state.json so the refreshed waterfall stays spotless
+    try {
+      const activeKeyIds = new Set(settingsHelper.getGeminiKeyPool().map(k => k?.id).filter(Boolean));
+      const activeModelIds = new Set((result.models || []).map(m => m.modelId || m.id).filter(Boolean));
+      storageHygiene.pruneOrphanedStorage({ dataDir: getDataDir(), activeKeyIds, activeModelIds });
+    } catch (_) {}
+
+    res.json({
+      success: true,
+      refreshed: result.refreshed,
+      source: result.source,
+      verifiedFreeTier: Boolean(result.verifiedFreeTier),
+      probedCount: result.probedCount || 0,
+      updatedAt: result.updatedAt || null,
+      expiresAt: result.expiresAt || null,
+      reserveCount: Array.isArray(result.reserve) ? result.reserve.length : 0,
+      models: result.models || []
+    });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ success: false, error: secretsVault.redactSecretsInText(err.message) });
   }
 });
 

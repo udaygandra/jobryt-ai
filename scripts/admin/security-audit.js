@@ -33,9 +33,14 @@ function fail(msg) { console.error(`  ❌ ${msg}`); criticals++; }
 console.log('🔍 [1/7] Git tracked files...');
 try {
   const tracked = cp.execSync('git ls-files', { cwd: rootDir, encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
-  const bad = tracked.filter(f => f === '.env' || (f.startsWith('.env.') && !f.endsWith('.example')));
-  if (bad.length) fail(`Sensitive .env tracked in Git: ${bad.join(', ')}`);
-  else pass('No private .env files tracked in Git.');
+  const bad = tracked.filter(f =>
+    f === '.env' ||
+    (f.startsWith('.env.') && !f.endsWith('.example')) ||
+    f.endsWith('secrets.json') ||
+    f.endsWith('.vault.key')
+  );
+  if (bad.length) fail(`Sensitive secret files tracked in Git: ${bad.join(', ')}`);
+  else pass('No private .env or secrets vault files tracked in Git.');
 } catch (e) {
   warn(`Git check skipped: ${e.message}`);
 }
@@ -44,7 +49,7 @@ try {
 console.log('\n🔍 [2/7] .gitignore & .dockerignore...');
 for (const [file, reqs] of [
   ['.gitignore', ['.env', '.env.*', '!.env.example']],
-  ['.dockerignore', ['.env', 'data/profiles/', 'data/tracking/', 'data/config/settings.json']]
+  ['.dockerignore', ['.env', 'data/profiles/', 'data/tracking/', 'data/config/settings.json', 'data/config/secrets.json', 'data/config/.vault.key']]
 ]) {
   const full = path.join(rootDir, file);
   if (!fs.existsSync(full)) {

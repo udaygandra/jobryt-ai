@@ -1222,12 +1222,6 @@ router.post('/apply', async (req, res) => {
           })
         ]);
 
-        try {
-          fs.copyFileSync(docxPath, safeJoin(dataDir, docxFilename));
-          fs.copyFileSync(pdfPath, safeJoin(dataDir, pdfFilename));
-          fs.copyFileSync(docxCoverPath, safeJoin(dataDir, coverDocxFilename));
-          fs.copyFileSync(pdfCoverPath, safeJoin(dataDir, coverPdfFilename));
-        } catch (_) { }
       }
 
       // Reconcile gap lists across gapAnalysis, keywordCoverage, and appliedJob UI fields (mutually exclusive)

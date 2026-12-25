@@ -7,7 +7,8 @@ const express = require('express');
 const router = express.Router();
 const path = require('path');
 const fs = require('fs');
-const { getDataDir, readJsonFile, invalidateJsonFileCache } = require('../../scripts/core/common-utils');
+const os = require('os');
+const { getDataDir, readJsonFile, writeJsonFile, invalidateJsonFileCache } = require('../../scripts/core/common-utils');
 let _atomizeExperienceBullets = null;
 function getAtomizeExperienceBullets() {
   if (!_atomizeExperienceBullets) {
@@ -96,15 +97,7 @@ router.post('/', (req, res) => {
     }
 
     const profilePath = path.join(profilesDir, 'master-profile.json');
-    const backupPath = path.join(profilesDir, 'master-profile.backup.json');
-
-    // Create backup of previous profile
-    if (fs.existsSync(profilePath)) {
-      try { fs.copyFileSync(profilePath, backupPath); } catch (_) { }
-    }
-
-    fs.writeFileSync(profilePath, JSON.stringify(profileData, null, 2), 'utf8');
-    invalidateJsonFileCache(profilePath);
+    writeJsonFile(profilePath, profileData);
     res.json({ success: true, message: 'Master profile updated successfully', profile: profileData });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -316,8 +309,8 @@ router.post('/upload-resume', async (req, res) => {
 
   const cleanBaseName = filename ? path.basename(filename).replace(/[^a-zA-Z0-9._-]/g, '_') : `resume${ext}`;
   const safeName = cleanBaseName.toLowerCase().endsWith(ext) ? cleanBaseName : `${cleanBaseName}${ext}`;
-  const tempName = `upload-${Date.now()}-${safeName}`;
-  const tempPath = path.join(profilesDir, tempName);
+  const tempName = `jobryt-upload-${Date.now()}-${safeName}`;
+  const tempPath = path.join(os.tmpdir(), tempName);
 
   try {
     if (decodedBuf) {
