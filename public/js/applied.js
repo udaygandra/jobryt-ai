@@ -308,6 +308,9 @@ async function loadAppliedJobs(filterStatus = null, silent = false, preloadedApp
 
     applyAppliedFiltersAndSort(true);
   } catch (e) {
+    if (e && (e.name === 'AbortError' || /NetworkError when attempting to fetch|Load failed/i.test(String(e.message || '')))) {
+      return;
+    }
     console.error('loadAppliedJobs error:', e);
   }
 }
@@ -837,6 +840,9 @@ function renderAppliedCards(applied, container) {
       `;
     }).join('');
   } catch (e) {
+    if (e && (e.name === 'AbortError' || /NetworkError when attempting to fetch|Load failed/i.test(String(e.message || '')))) {
+      return;
+    }
     console.error('loadAppliedJobs error:', e);
   }
 }

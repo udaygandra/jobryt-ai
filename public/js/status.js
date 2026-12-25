@@ -139,6 +139,24 @@ function renderAppJourneyStepper(readiness) {
 }
 window.renderAppJourneyStepper = renderAppJourneyStepper;
 
+async function hardRecoverJobrytApp() {
+  try {
+    if (typeof caches !== 'undefined' && caches.keys) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k).catch(() => {})));
+    }
+  } catch (_) {}
+  try {
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r => r.unregister().catch(() => {})));
+    }
+  } catch (_) {}
+  const targetHash = window.location.hash || '#find-jobs';
+  window.location.replace(`/?recover=${Date.now()}${targetHash}`);
+}
+window.hardRecoverJobrytApp = hardRecoverJobrytApp;
+
 function reconcilePendingCountWithFeedDom(pendingCount) {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   if (!window._bootstrapComplete || !(Number(pendingCount) > 0)) return;
@@ -157,11 +175,20 @@ function reconcilePendingCountWithFeedDom(pendingCount) {
   if (typeof window.loadPendingJobs === 'function') {
     window.loadPendingJobs(true);
   } else {
+    // Auto-recover once if a stale Service Worker cache served an older script bundle
+    try {
+      const alreadyRecovered = sessionStorage.getItem('jobryt_sw_auto_recovered');
+      if (!alreadyRecovered) {
+        sessionStorage.setItem('jobryt_sw_auto_recovered', String(Date.now()));
+        hardRecoverJobrytApp();
+        return;
+      }
+    } catch (_) {}
     container.innerHTML = `
       <div class="glass-card rounded-2xl p-6 text-center max-w-xl mx-auto space-y-3 my-4 border border-[#2B3036]">
         <h3 class="text-sm font-bold text-[#E8E6E1]">Opportunities module requires a page refresh</h3>
         <p class="text-xs text-[#9AA0A6]">${Number(pendingCount)} pending opportunities are ready in your queue.</p>
-        <button type="button" onclick="window.location.reload()" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#D9A441] text-[#14161A] cursor-pointer">Reload Page</button>
+        <button type="button" onclick="hardRecoverJobrytApp()" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#D9A441] text-[#14161A] cursor-pointer">Clear Cache &amp; Reload</button>
       </div>
     `;
   }

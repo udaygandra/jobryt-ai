@@ -39,7 +39,8 @@ function buildPublicShellCache(publicDir) {
     hash.update(path.relative(publicDir, filePath).replace(/\\/g, '/'));
     hash.update(fs.readFileSync(filePath));
   }
-  const assetBuildHash = hash.digest('hex').slice(0, 12);
+  const bootSalt = BOOT_START_MS.toString(36).slice(-5);
+  const assetBuildHash = `${hash.digest('hex').slice(0, 12)}-${bootSalt}`;
 
   const rawIndexPath = path.join(publicDir, 'index.html');
   const rawIndexHtml = fs.existsSync(rawIndexPath) ? fs.readFileSync(rawIndexPath, 'utf8') : '';
@@ -204,9 +205,10 @@ function pruneRateBuckets(now = Date.now(), maxWindowMs = 15 * 60 * 1000) {
 const _ratePruneTimer = setInterval(() => pruneRateBuckets(), 5 * 60 * 1000);
 if (typeof _ratePruneTimer.unref === 'function') _ratePruneTimer.unref();
 
-function createRateLimiter(maxRequests, windowMs) {
+function createRateLimiter(maxRequests, windowMs, { methods = null } = {}) {
   return (req, res, next) => {
-    const key = `${req.ip || 'local'}:${req.baseUrl || req.path}`;
+    if (Array.isArray(methods) && !methods.includes(req.method)) return next();
+    const key = `${req.ip || 'local'}:${req.baseUrl || req.path}:${Array.isArray(methods) ? 'mut' : 'all'}`;
     const now = Date.now();
     if (rateBuckets.size >= MAX_RATE_BUCKET_KEYS && !rateBuckets.has(key)) {
       pruneRateBuckets(now, Math.max(windowMs, 60000));
@@ -311,7 +313,8 @@ app.use('/api', (req, res, next) => {
 // Route-scoped higher JSON body limit for resume uploads only; global JSON limit 1mb
 app.use('/api/profile/upload-resume', createRateLimiter(30, 60000), express.json({ limit: '8mb' }));
 app.use('/api/pipeline', createRateLimiter(60, 60000));
-app.use('/api/settings', createRateLimiter(120, 60000));
+app.use('/api/settings', createRateLimiter(120, 60000, { methods: ['POST', 'PUT', 'PATCH', 'DELETE'] }));
+app.use('/api/settings', createRateLimiter(600, 60000, { methods: ['GET'] }));
 app.use('/api/env', createRateLimiter(60, 60000));
 app.use(express.json({ limit: '1mb' }));
 
@@ -610,8 +613,7 @@ app.get(['/', '/index.html'], sendStampedIndexHtml);
 // Static asset delivery (public/ only — never expose runtime data/ directory)
 app.use((req, res, next) => {
   if (req.method === 'GET' && /^\/(?:js|css)\//.test(req.path)) {
-    const isImmutable = Boolean(req.query && req.query.h === shellAssets.assetBuildHash);
-    res.setHeader('Cache-Control', isImmutable ? 'public, max-age=31536000, immutable' : 'no-cache, must-revalidate');
+    res.setHeader('Cache-Control', 'no-cache, must-revalidate');
     const cached = shellAssets.fileCache && shellAssets.fileCache.get(req.path);
     if (cached) {
       res.setHeader('Content-Type', cached.ct);

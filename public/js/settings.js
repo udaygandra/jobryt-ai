@@ -1792,6 +1792,11 @@ function switchSettingsSection(sectionId, opts = {}) {
       window.history.replaceState(null, '', hash);
     }
   }
+
+  if (sectionId === 'llm' || sectionId === 'ai-connection') {
+    if (typeof loadGeminiKeyPool === 'function') loadGeminiKeyPool();
+    if (typeof loadGeminiModelsWaterfall === 'function') loadGeminiModelsWaterfall();
+  }
 }
 
 function navigateToSettingsSubmenu(sectionId) {

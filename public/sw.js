@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jobryt-pwa-__ASSET_BUILD_HASH__';
+const CACHE_NAME = 'jobryt-pwa-v2-__ASSET_BUILD_HASH__';
 const SHELL_ASSETS = [
   '/favicon.svg',
   '/manifest.webmanifest',
@@ -60,26 +60,8 @@ self.addEventListener('fetch', (event) => {
   // Other API GET requests: network-only
   if (url.pathname.startsWith('/api/')) return;
 
-  // Hash-stamped JS & CSS assets (?h=<sha256>): Cache-First for instant 0ms reloads
-  // (every deploy stamps a new ?h= hash in GET / HTML and rotates CACHE_NAME automatically).
-  const isHashedAsset = /\.(?:js|css)$/i.test(url.pathname) && url.searchParams.has('h');
-  if (isHashedAsset) {
-    event.respondWith(
-      caches.match(request).then((cached) => {
-        if (cached) return cached;
-        return fetch(request).then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => { });
-          }
-          return res;
-        });
-      })
-    );
-    return;
-  }
-
-  // HTML App Shell & unhashed JS/CSS: Network-First with Offline Cache Fallback (ensures fresh #jobryt-boot-data)
+  // HTML App Shell, JS, and CSS: ALWAYS Network-First with Offline Cache Fallback
+  // Prevents stale/poisoned JS bundles from ever trapping normal (F5) reloads.
   const isCodeOrShell = request.mode === 'navigate' ||
     url.pathname === '/' ||
     /\.(?:html|js|css)$/i.test(url.pathname);
