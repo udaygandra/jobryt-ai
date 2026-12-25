@@ -39,7 +39,11 @@ const {
   isExplicitlyNegativeRemote,
 } = require('../core/geo-helper');
 const { parseWorkModes, isRemoteOnly, acceptsLocalPresence, snapLinkedInDistance, kmToMiles, buildNormalizedBoardRequest } = require('./board-requests');
-const { normalizeBoardResponseItem } = require('./board-response-normalizer');
+const { normalizeBoardResponseItem: _normalizeBoardResponseItem } = require('./board-response-normalizer');
+function normalizeBoardResponseItem(boardId, raw = {}, requestMeta = {}) {
+  const winHrs = (typeof freshnessHours === 'number' && freshnessHours > 0) ? freshnessHours : null;
+  return _normalizeBoardResponseItem(boardId, raw, { freshnessWindowHours: winHrs, ...requestMeta });
+}
 const { computeCrossSourceDedupeKey, isExpiredOrReposted } = require('./job-normalizer');
 
 const dataDir = getDataDir();

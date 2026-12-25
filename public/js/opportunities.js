@@ -669,6 +669,16 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
         const rawStr = typeof raw === 'string' ? raw.trim() : '';
         const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(rawStr);
         let precision = job.posted_at_precision || null;
+
+        // Detect legacy pre-fix rows where `created` was fabricated at scan time (within 2 min of `created_at` / `scanned_at`)
+        if (!precision && rawStr && !isDateOnly) {
+          const rawMs = new Date(rawStr).getTime();
+          const scanMs = new Date(job.created_at || job.scanned_at || 0).getTime();
+          if (Number.isFinite(rawMs) && Number.isFinite(scanMs) && scanMs > 0 && Math.abs(rawMs - scanMs) < 120000) {
+            precision = 'window';
+          }
+        }
+
         if (!precision) {
           if (isDateOnly) precision = 'day';
           else if (rawStr) precision = 'exact';
@@ -681,7 +691,7 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
             return { precision, ts, rawStr, isDateOnly, ageHrs: (Date.now() - ts) / 3600000, windowHours: null };
           }
         }
-        const winHrs = Number(job.posted_at_window_hours || 0);
+        const winHrs = Number(job.posted_at_window_hours || window.currentSettings?.freshness_hours || 0);
         if (Number.isFinite(winHrs) && winHrs > 0) {
           return { precision: 'window', ts: null, ageHrs: null, windowHours: winHrs };
         }
@@ -691,9 +701,12 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
       function formatFreshnessWindowBound(hours) {
         const h = Number(hours);
         if (!Number.isFinite(h) || h <= 0) return '';
-        if (h < 24) return `≤ ${Math.round(h)}h`;
-        const days = Math.round(h / 24);
-        return `≤ ${days}d`;
+        if (h < 24) {
+          const rounded = Math.max(1, Math.round(h));
+          return rounded === 1 ? '≤ 1 hr' : `≤ ${rounded} hrs`;
+        }
+        const days = Math.max(1, Math.round(h / 24));
+        return days === 1 ? '≤ 1 day' : `≤ ${days} days`;
       }
 
       function formatJobPostedAge(job, { detailed = false } = {}) {
@@ -706,10 +719,10 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
           else if (mins < 60) rel = `${mins}m ago`;
           else {
             const hrs = Math.floor(mins / 60);
-            if (hrs < 24) rel = `${hrs}h ago`;
+            if (hrs < 24) rel = hrs === 1 ? '1 hr ago' : `${hrs} hrs ago`;
             else {
               const days = Math.floor(hrs / 24);
-              rel = days < 30 ? `${days}d ago` : `${Math.floor(days / 30)}mo ago`;
+              rel = days === 1 ? '1 day ago' : (days < 30 ? `${days} days ago` : `${Math.floor(days / 30)}mo ago`);
             }
           }
           if (!detailed) return rel;
@@ -726,7 +739,7 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
           const postedDay = new Date(info.ts);
           postedDay.setHours(0, 0, 0, 0);
           const diffDays = Math.max(0, Math.round((todayStart.getTime() - postedDay.getTime()) / 86400000));
-          const rel = diffDays === 0 ? 'Today' : (diffDays < 30 ? `${diffDays}d ago` : `${Math.floor(diffDays / 30)}mo ago`);
+          const rel = diffDays === 0 ? 'Today' : (diffDays === 1 ? '1 day ago' : (diffDays < 30 ? `${diffDays} days ago` : `${Math.floor(diffDays / 30)}mo ago`));
           if (!detailed) return rel;
           try {
             const dt = postedDay.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -737,7 +750,7 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
         }
         if (info.precision === 'window' && info.windowHours) {
           const bound = formatFreshnessWindowBound(info.windowHours);
-          return detailed ? `Posted ${bound} (freshness filter)` : bound;
+          return detailed ? `Posted ${bound}` : bound;
         }
         return detailed ? 'Posting date N/A' : '';
       }
@@ -1310,20 +1323,7 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
         const ageLabel = formatJobPostedAge(job, { detailed: false });
         const isSelected = String(window._selectedPendingJobId) === jobIdStr;
         const hasKnownContact = Array.isArray(job.known_contacts) && job.known_contacts.length > 0;
-        const earlyBadgeHtml = (() => {
-          const info = getHonestPostedInfo(job);
-          if (info.precision === 'exact' && Number.isFinite(info.ageHrs)) {
-            if (info.ageHrs >= 0 && info.ageHrs <= 2) {
-              return `<span class="jr-early-badge jr-early-badge-hot" data-early-applicant="hot" title="Posted under 2 hours ago — apply early!">Early Applicant</span>`;
-            }
-            if (info.ageHrs > 2 && info.ageHrs <= 6) {
-              return `<span class="jr-early-badge jr-early-badge-fresh" data-early-applicant="fresh" title="Posted within the last 6 hours">Fresh</span>`;
-            }
-          } else if (info.precision === 'window' && info.windowHours && info.windowHours <= 2) {
-            return `<span class="jr-early-badge jr-early-badge-hot" data-early-applicant="hot" title="Matched ≤ ${info.windowHours}h freshness window">Early Applicant</span>`;
-          }
-          return '';
-        })();
+        const earlyBadgeHtml = '';
 
         return `
           <div class="jr-row" role="option" tabindex="-1" aria-selected="${isSelected ? 'true' : 'false'}"
