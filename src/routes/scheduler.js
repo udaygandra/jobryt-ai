@@ -17,10 +17,10 @@ const INTERVAL_PRESETS = new Set(['FIRST_APPLICANT', '4H', 'HOURLY', 'WEEKDAYS']
 
 const schedulerState = {
   enabled: true,
-  preset: '5X',
-  schedule: '30 8,11,14,17,20 * * *',
-  custom_times: ['08:30', '11:30', '14:30', '17:30', '20:30'],
-  description: '5 times daily (8:30 AM, 11:30 AM, 2:30 PM, 5:30 PM, 8:30 PM)',
+  preset: '3X',
+  schedule: '30 8,13,17 * * *',
+  custom_times: ['08:30', '13:00', '17:30'],
+  description: 'Balanced (8:30 AM, 1:00 PM, 5:30 PM)',
   timezone: 'AUTO',
   timezoneExplicit: false,
   isRunning: false,

@@ -2035,7 +2035,7 @@ const SCHEDULER_PRESETS = {
   FIRST_APPLICANT: {
     cron: '*/30 8-19 * * 1-5',
     times: [],
-    label: 'First Applicant (Every 30 min, 8 AM–7 PM Mon–Fri)',
+    label: 'Early Applicant (Every 30 min, 8 AM–7 PM Mon–Fri)',
     desc: 'Scanning every 30 min during weekday hiring hours (8 AM – 7 PM)'
   },
   DAILY: {
@@ -2217,6 +2217,13 @@ function highlightActivePresetCard(preset) {
     card.classList.remove('border-[#D9A441]', 'ring-1', 'ring-[#D9A441]/30', 'jr-cadence-active');
     card.classList.add('border-[#2B3036]');
     card.setAttribute('aria-pressed', 'false');
+    const badge = card.querySelector('.sched-selected-badge');
+    if (badge) badge.classList.add('hidden');
+    const icon = card.querySelector('.sched-card-icon');
+    if (icon) {
+      icon.classList.remove('text-[#D9A441]');
+      icon.classList.add('text-[#9AA0A6]');
+    }
   });
   if (preset) {
     const activeCard = document.getElementById(`sched-card-${preset}`);
@@ -2224,6 +2231,13 @@ function highlightActivePresetCard(preset) {
       activeCard.classList.remove('border-[#2B3036]');
       activeCard.classList.add('border-[#D9A441]', 'ring-1', 'ring-[#D9A441]/30', 'jr-cadence-active');
       activeCard.setAttribute('aria-pressed', 'true');
+      const badge = activeCard.querySelector('.sched-selected-badge');
+      if (badge) badge.classList.remove('hidden');
+      const icon = activeCard.querySelector('.sched-card-icon');
+      if (icon) {
+        icon.classList.remove('text-[#9AA0A6]');
+        icon.classList.add('text-[#D9A441]');
+      }
     }
   }
 }
@@ -2376,10 +2390,10 @@ async function loadSchedulerSettings({ allowDuringSave = false } = {}) {
     } else if (data.preset && SCHEDULER_PRESETS[data.preset]?.times && SCHEDULER_PRESETS[data.preset].times.length > 0) {
       currentCustomTimes = [...SCHEDULER_PRESETS[data.preset].times];
     } else {
-      currentCustomTimes = ['08:30'];
+      currentCustomTimes = ['08:30', '13:00', '17:30'];
     }
 
-    let activePreset = data.preset || 'DAILY';
+    let activePreset = data.preset || '3X';
     if (data.schedule === '*/30 8-19 * * 1-5') {
       activePreset = 'FIRST_APPLICANT';
     } else if (data.schedule === '0 */4 * * *') {
@@ -3210,8 +3224,13 @@ function renderGeminiModelsWaterfall(payload) {
     }
   }
   if (updatedLabel) {
-    const reserveNote = payload?.reserveCount > 0 ? ` · +${payload.reserveCount} reserve fallback` : '';
-    updatedLabel.textContent = `${formatRelativeModelSyncTime(payload?.updatedAt)}${reserveNote}`;
+    const reserveNote = payload?.reserveCount > 0 ? ` · +${payload.reserveCount} reserve` : '';
+    let nextSyncNote = '';
+    if (payload?.expiresAt && Number(payload.expiresAt) > Date.now()) {
+      const remHrs = Math.max(1, Math.round((Number(payload.expiresAt) - Date.now()) / 3600000));
+      nextSyncNote = ` · Next auto-sync in ${remHrs}h`;
+    }
+    updatedLabel.textContent = `Auto-syncs daily · ${formatRelativeModelSyncTime(payload?.updatedAt)}${nextSyncNote}${reserveNote}`;
   }
 
   if (models.length === 0) {

@@ -123,9 +123,10 @@ function bootHydrateApiKeys() {
 const DEFAULT_SETTINGS = Object.freeze({
   freshness_hours: 72,
   score_threshold: 60,
-  cron_schedule: '30 8,11,14,17,20 * * *',
-  cron_description: '5 times daily (8:30 AM, 11:30 AM, 2:30 PM, 5:30 PM, 8:30 PM)',
-  custom_times: ['08:30', '11:30', '14:30', '17:30', '20:30'],
+  cron_preset: '3X',
+  cron_schedule: '30 8,13,17 * * *',
+  cron_description: 'Balanced (8:30 AM, 1:00 PM, 5:30 PM)',
+  custom_times: ['08:30', '13:00', '17:30'],
   work_type: 'Open to All',
   commute_radius_km: 50,
   country_scope: 'AUTO',
@@ -160,7 +161,7 @@ const DEFAULT_SETTINGS = Object.freeze({
 
 // ── Schedule Presets ────────────────────────────────────────────────────────
 const SCHEDULE_PRESETS = Object.freeze({
-  'FIRST_APPLICANT': { cron: '*/30 8-19 * * 1-5', desc: 'First Applicant (Every 30 min, 8 AM–7 PM Mon–Fri)', times: [] },
+  'FIRST_APPLICANT': { cron: '*/30 8-19 * * 1-5', desc: 'Early Applicant (Every 30 min, 8 AM–7 PM Mon–Fri)', times: [] },
   'DAILY':    { cron: '30 8 * * *',              desc: 'Daily Digest (8:30 AM)', times: ['08:30'] },
   'TWICE':    { cron: '30 8,17 * * *',           desc: 'Morning & Evening (8:30 AM & 5:30 PM)', times: ['08:30', '17:30'] },
   '3X':       { cron: '30 8,13,17 * * *',        desc: 'Balanced (8:30 AM, 1:00 PM, 5:30 PM)', times: ['08:30', '13:00', '17:30'] },

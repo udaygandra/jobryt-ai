@@ -946,7 +946,7 @@ router.post('/ai-keys', async (req, res) => {
     try {
       const { GEMINI_WATERFALL } = require('../../scripts/engine/gemini-models');
       const { ensureFreshLiveModels } = require('../../scripts/engine/model-discovery');
-      ensureFreshLiveModels({ seedModels: GEMINI_WATERFALL }).catch(() => { });
+      ensureFreshLiveModels({ seedModels: GEMINI_WATERFALL, verifyFreeTier: true, resetBlacklist: true }).catch(() => { });
     } catch (_) { }
 
     const maskedKey = cleanKey.length > 8 ? `${cleanKey.slice(0, 4)}...${cleanKey.slice(-4)}` : '••••••••';
@@ -1070,7 +1070,7 @@ router.put('/ai-keys/:id', async (req, res) => {
       try {
         const { GEMINI_WATERFALL } = require('../../scripts/engine/gemini-models');
         const { ensureFreshLiveModels } = require('../../scripts/engine/model-discovery');
-        ensureFreshLiveModels({ seedModels: GEMINI_WATERFALL }).catch(() => { });
+        ensureFreshLiveModels({ seedModels: GEMINI_WATERFALL, verifyFreeTier: true, resetBlacklist: true }).catch(() => { });
       } catch (_) { }
     }
 
@@ -1134,7 +1134,7 @@ router.post('/llm-key', async (req, res) => {
     try {
       const { GEMINI_WATERFALL } = require('../../scripts/engine/gemini-models');
       const { ensureFreshLiveModels } = require('../../scripts/engine/model-discovery');
-      ensureFreshLiveModels({ seedModels: GEMINI_WATERFALL }).catch(() => { });
+      ensureFreshLiveModels({ seedModels: GEMINI_WATERFALL, verifyFreeTier: true, resetBlacklist: true }).catch(() => { });
     } catch (_) { }
 
     const maskedKey = cleanKey.length > 8 ? `${cleanKey.slice(0, 6)}...${cleanKey.slice(-4)}` : '••••••••';

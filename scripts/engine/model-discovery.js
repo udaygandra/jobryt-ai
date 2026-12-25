@@ -16,6 +16,8 @@ const { readJsonFile, writeFileAtomicSync, invalidateJsonFileCache } = require('
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours daily refresh
 const EXCLUDED_FAMILY_RE = /\b(?:embedding|embed|imagen|veo|aqa|tts|audio|live|native-audio|robotics|computer-use|learnlm|vision-only|bison|gecko|deep-research|lyria|genie|nano-banana|image|transcribe|translate|decision|antigravity)\b/i;
 
+let _inflightRefreshPromise = null;
+
 function getLiveModelsCachePath() {
   const dataDir = process.env.DATA_DIR || path.join(__dirname, '..', '..', 'data');
   const cfgDir = path.join(dataDir, 'config');
@@ -352,43 +354,56 @@ async function refreshDailyTop10({
     };
   }
 
-  const rawModels = await fetchLiveModelsFromProvider(apiKey, fetchFn);
-  let blacklisted = (!resetBlacklist && Array.isArray(existing?.blacklisted)) ? [...existing.blacklisted] : [];
-  let { top10, reserve } = rankTop10Models(rawModels, blacklisted);
-  let probedCount = 0;
+  // Single-flight guard: share an active refresh instead of firing duplicate Google API probes
+  if (_inflightRefreshPromise) {
+    return await _inflightRefreshPromise;
+  }
 
-  if (verifyFreeTier && (top10.length > 0 || reserve.length > 0)) {
-    const combined = [...top10, ...reserve];
-    const probeRes = await probeFreeTierCandidates(combined, apiKey, fetchFn, { targetCount: 10 });
-    probedCount = probeRes.probedCount;
-    if (probeRes.verified.length > 0) {
-      top10 = probeRes.verified;
-      reserve = probeRes.reserve;
-      blacklisted = [...new Set([...blacklisted, ...probeRes.excluded])];
+  _inflightRefreshPromise = (async () => {
+    const rawModels = await fetchLiveModelsFromProvider(apiKey, fetchFn);
+    let blacklisted = (!resetBlacklist && Array.isArray(existing?.blacklisted)) ? [...existing.blacklisted] : [];
+    let { top10, reserve } = rankTop10Models(rawModels, blacklisted);
+    let probedCount = 0;
+
+    if (verifyFreeTier && (top10.length > 0 || reserve.length > 0)) {
+      const combined = [...top10, ...reserve];
+      const probeRes = await probeFreeTierCandidates(combined, apiKey, fetchFn, { targetCount: 10 });
+      probedCount = probeRes.probedCount;
+      if (probeRes.verified.length > 0) {
+        top10 = probeRes.verified;
+        reserve = probeRes.reserve;
+        blacklisted = [...new Set([...blacklisted, ...probeRes.excluded])];
+      }
     }
-  }
 
-  if (top10.length === 0) {
-    return {
-      refreshed: false,
-      source: 'seed_fallback',
-      models: getActiveWaterfall(seedModels),
-      reserve: []
+    if (top10.length === 0) {
+      return {
+        refreshed: false,
+        source: 'seed_fallback',
+        models: getActiveWaterfall(seedModels),
+        reserve: []
+      };
+    }
+
+    const payload = {
+      updatedAt: new Date(now).toISOString(),
+      expiresAt: now + CACHE_TTL_MS,
+      source: verifyFreeTier ? 'live_api_verified' : 'live_api',
+      verifiedFreeTier: Boolean(verifyFreeTier),
+      probedCount,
+      blacklisted,
+      models: top10,
+      reserve
     };
-  }
+    writeLiveModelsCache(payload);
+    return { refreshed: true, ...payload };
+  })();
 
-  const payload = {
-    updatedAt: new Date(now).toISOString(),
-    expiresAt: now + CACHE_TTL_MS,
-    source: verifyFreeTier ? 'live_api_verified' : 'live_api',
-    verifiedFreeTier: Boolean(verifyFreeTier),
-    probedCount,
-    blacklisted,
-    models: top10,
-    reserve
-  };
-  writeLiveModelsCache(payload);
-  return { refreshed: true, ...payload };
+  try {
+    return await _inflightRefreshPromise;
+  } finally {
+    _inflightRefreshPromise = null;
+  }
 }
 
 /**
@@ -429,8 +444,15 @@ function evictDeadModelAndReplace(modelId, seedModels = []) {
 /**
  * Safely ensures live-models-cache.json is populated and < 24h fresh using
  * the first active Gemini key in the encrypted vault or environment. Never throws.
+ * Defaults to full free-tier verification + blacklist reset whenever the 24h cache expires.
  */
-async function ensureFreshLiveModels({ forceRefresh = false, verifyFreeTier = false, seedModels = [], fetchFn = global.fetch } = {}) {
+async function ensureFreshLiveModels({
+  forceRefresh = false,
+  verifyFreeTier = true,
+  resetBlacklist = true,
+  seedModels = [],
+  fetchFn = global.fetch
+} = {}) {
   try {
     let apiKey = '';
     try {
@@ -446,7 +468,7 @@ async function ensureFreshLiveModels({ forceRefresh = false, verifyFreeTier = fa
       apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
     }
     if (!apiKey) return { refreshed: false, source: 'no_api_key', models: getActiveWaterfall(seedModels) };
-    return await refreshDailyTop10({ apiKey, forceRefresh, verifyFreeTier, fetchFn, seedModels });
+    return await refreshDailyTop10({ apiKey, forceRefresh, verifyFreeTier, resetBlacklist, fetchFn, seedModels });
   } catch (err) {
     return { refreshed: false, source: 'error', error: err.message, models: getActiveWaterfall(seedModels) };
   }

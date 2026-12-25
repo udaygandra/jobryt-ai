@@ -762,9 +762,11 @@ const server = app.listen(PORT, HOST, () => {
     } catch (_) { }
   });
 
-  // Autonomous daily live Gemini model discovery + storage orphan GC (startup + 24h refresh)
+  // Autonomous daily live Gemini model discovery + storage orphan GC
+  // Checks expiry every 1h (<1ms cache check) and calls Google AI Studio at most once every 24h when expired.
   const { GEMINI_WATERFALL } = require('./scripts/engine/gemini-models');
   const { ensureFreshLiveModels, CACHE_TTL_MS } = require('./scripts/engine/model-discovery');
+  const MODEL_EXPIRY_CHECK_MS = 60 * 60 * 1000;
   const runDailyHygiene = () => {
     try {
       const activeKeyIds = new Set(settingsHelper.getGeminiKeyPool().map(k => k?.id).filter(Boolean));
@@ -775,12 +777,19 @@ const server = app.listen(PORT, HOST, () => {
       }
     } catch (_) { }
   };
+  const runAutoModelSyncIfExpired = async () => {
+    try {
+      const res = await ensureFreshLiveModels({ seedModels: GEMINI_WATERFALL, verifyFreeTier: true, resetBlacklist: true });
+      if (res && res.refreshed) {
+        console.log(`[Model Discovery] Daily auto-sync updated Top ${res.models?.length || 0} free-tier Gemini models.`);
+        runDailyHygiene();
+      }
+    } catch (_) { }
+  };
   setImmediate(runDailyHygiene);
-  ensureFreshLiveModels({ seedModels: GEMINI_WATERFALL }).catch(() => { });
-  setInterval(() => {
-    runDailyHygiene();
-    ensureFreshLiveModels({ seedModels: GEMINI_WATERFALL }).catch(() => { });
-  }, CACHE_TTL_MS).unref();
+  runAutoModelSyncIfExpired();
+  setInterval(runAutoModelSyncIfExpired, MODEL_EXPIRY_CHECK_MS).unref();
+  setInterval(runDailyHygiene, CACHE_TTL_MS).unref();
 });
 server.setTimeout(300000);
 server.keepAliveTimeout = 65000;

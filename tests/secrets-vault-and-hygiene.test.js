@@ -238,3 +238,64 @@ test('Phase 226: Top-10 free Gemini discovery preserves Gemma sizes, uses x-goog
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('Phase 229: Automatic daily model sync skips fresh cache, auto-probes when >24h expired, and deduplicates concurrent calls', async () => {
+  const tmpDir = makeSandbox();
+  const prevDataDir = process.env.DATA_DIR;
+  const prevEnvKey = process.env.GEMINI_API_KEY;
+  process.env.DATA_DIR = tmpDir;
+  process.env.GEMINI_API_KEY = 'AIzaSyAutoDailySyncKey12345678901234567';
+
+  try {
+    const discovery = require('../scripts/engine/model-discovery');
+    let listCalls = 0;
+    const mockFetch = async (url) => {
+      if (url.includes('/models?pageSize=')) {
+        listCalls++;
+        await new Promise(r => setTimeout(r, 25));
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            models: [
+              { name: 'models/gemini-4-helium', supportedGenerationMethods: ['generateContent'] },
+              { name: 'models/gemini-3.8-flash', supportedGenerationMethods: ['generateContent'] }
+            ]
+          })
+        };
+      }
+      return { ok: true, status: 200, text: async () => '{}' };
+    };
+
+    // 1. Concurrent calls when cache missing -> single-flight guard executes models.list only ONCE
+    const [r1, r2] = await Promise.all([
+      discovery.ensureFreshLiveModels({ fetchFn: mockFetch }),
+      discovery.ensureFreshLiveModels({ fetchFn: mockFetch })
+    ]);
+    assert.strictEqual(listCalls, 1, 'Concurrent refreshes must share one single-flight request');
+    assert.strictEqual(r1.refreshed, true);
+    assert.strictEqual(r1.verifiedFreeTier, true);
+    assert.strictEqual(r2.models.length, 2);
+
+    // 2. Subsequent call within 24h -> returns immediately from cache (0 network calls)
+    const cachedRes = await discovery.ensureFreshLiveModels({ fetchFn: mockFetch });
+    assert.strictEqual(cachedRes.refreshed, false);
+    assert.strictEqual(cachedRes.source, 'cache');
+    assert.strictEqual(listCalls, 1, 'Fresh <24h cache must not call Google API');
+
+    // 3. Expire cache (>24h ago) -> automatically runs full free-tier verification again
+    const cachePath = discovery.getLiveModelsCachePath();
+    const expired = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
+    expired.expiresAt = Date.now() - 1000;
+    fs.writeFileSync(cachePath, JSON.stringify(expired, null, 2), 'utf8');
+
+    const dailyRes = await discovery.ensureFreshLiveModels({ fetchFn: mockFetch });
+    assert.strictEqual(dailyRes.refreshed, true);
+    assert.strictEqual(dailyRes.verifiedFreeTier, true);
+    assert.strictEqual(listCalls, 2, 'Expired >24h cache must automatically refresh once');
+  } finally {
+    if (prevDataDir !== undefined) process.env.DATA_DIR = prevDataDir; else delete process.env.DATA_DIR;
+    if (prevEnvKey !== undefined) process.env.GEMINI_API_KEY = prevEnvKey; else delete process.env.GEMINI_API_KEY;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

@@ -1458,18 +1458,18 @@
                     <span class="text-[11px] text-[#9AA0A6]">Auto-saves on selection</span>
                   </div>
                   <div class="grid grid-cols-1 md:grid-cols-3 gap-3" id="scheduler-preset-grid">
-                    <!-- Card 1: First Applicant -->
+                    <!-- Card 1: Early Applicant -->
                     <button type="button" onclick="selectSchedulerPreset('FIRST_APPLICANT')" id="sched-card-FIRST_APPLICANT"
                       class="sched-preset-card jr-cadence-card text-left p-4 rounded-xl border border-[#2B3036] bg-[#111317] cursor-pointer transition-all flex flex-col justify-between gap-2.5">
                       <div class="space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
                           <div class="flex items-center gap-2">
-                            <svg class="w-4 h-4 text-[#D9A441] shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
+                            <svg class="sched-card-icon w-4 h-4 text-[#9AA0A6] shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
                               <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
                             </svg>
-                            <span class="font-bold text-xs text-[#E8E6E1]">First Applicant</span>
+                            <span class="font-bold text-xs text-[#E8E6E1]">Early Applicant</span>
                           </div>
-                          <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#D9A441]/15 text-[#D9A441] border border-[#D9A441]/30">Recommended</span>
+                          <span class="sched-selected-badge hidden px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#D9A441]/15 text-[#D9A441] border border-[#D9A441]/30 shrink-0">✓ Selected</span>
                         </div>
                         <p class="text-[11px] text-[#9AA0A6] leading-relaxed">
                           Every 30 min during hiring hours (8 AM – 7 PM, Mon–Fri). Delta-only: only scores brand-new postings.
@@ -1478,15 +1478,18 @@
                       <div class="text-[10px] font-mono text-[#5FA8A0] font-semibold">Every 30 min · Weekdays</div>
                     </button>
 
-                    <!-- Card 2: Balanced (3x Daily) -->
-                    <button type="button" onclick="selectSchedulerPreset('3X')" id="sched-card-3X"
-                      class="sched-preset-card jr-cadence-card text-left p-4 rounded-xl border border-[#2B3036] bg-[#111317] cursor-pointer transition-all flex flex-col justify-between gap-2.5">
+                    <!-- Card 2: Balanced (3x Daily — Default) -->
+                    <button type="button" onclick="selectSchedulerPreset('3X')" id="sched-card-3X" aria-pressed="true"
+                      class="sched-preset-card jr-cadence-card jr-cadence-active text-left p-4 rounded-xl border border-[#D9A441] ring-1 ring-[#D9A441]/30 bg-[#111317] cursor-pointer transition-all flex flex-col justify-between gap-2.5">
                       <div class="space-y-1.5">
-                        <div class="flex items-center gap-2">
-                          <svg class="w-4 h-4 text-[#9AA0A6] shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                          </svg>
-                          <span class="font-bold text-xs text-[#E8E6E1]">Balanced</span>
+                        <div class="flex items-center justify-between gap-2">
+                          <div class="flex items-center gap-2">
+                            <svg class="sched-card-icon w-4 h-4 text-[#D9A441] shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <span class="font-bold text-xs text-[#E8E6E1]">Balanced</span>
+                          </div>
+                          <span class="sched-selected-badge px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#D9A441]/15 text-[#D9A441] border border-[#D9A441]/30 shrink-0">✓ Selected</span>
                         </div>
                         <p class="text-[11px] text-[#9AA0A6] leading-relaxed">
                           Three targeted sweeps at 8:30 AM, 1:00 PM, and 5:30 PM local time for morning, lunch, and end-of-day drops.
@@ -1499,11 +1502,14 @@
                     <button type="button" onclick="selectSchedulerPreset('DAILY')" id="sched-card-DAILY"
                       class="sched-preset-card jr-cadence-card text-left p-4 rounded-xl border border-[#2B3036] bg-[#111317] cursor-pointer transition-all flex flex-col justify-between gap-2.5">
                       <div class="space-y-1.5">
-                        <div class="flex items-center gap-2">
-                          <svg class="w-4 h-4 text-[#9AA0A6] shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-                          </svg>
-                          <span class="font-bold text-xs text-[#E8E6E1]">Daily Digest</span>
+                        <div class="flex items-center justify-between gap-2">
+                          <div class="flex items-center gap-2">
+                            <svg class="sched-card-icon w-4 h-4 text-[#9AA0A6] shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                            </svg>
+                            <span class="font-bold text-xs text-[#E8E6E1]">Daily Digest</span>
+                          </div>
+                          <span class="sched-selected-badge hidden px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#D9A441]/15 text-[#D9A441] border border-[#D9A441]/30 shrink-0">✓ Selected</span>
                         </div>
                         <p class="text-[11px] text-[#9AA0A6] leading-relaxed">
                           One calm morning roundup at 8:30 AM local time catching overnight listings across all enabled boards.
@@ -1646,7 +1652,7 @@
                         <!-- Slots rendered dynamically via JS -->
                       </div>
                     </div>
-                    <input type="hidden" id="sched-preset-select" value="FIRST_APPLICANT">
+                    <input type="hidden" id="sched-preset-select" value="3X">
                   </div>
                 </details>
               </div>
@@ -4095,7 +4101,7 @@
               <button type="button" onclick="selectWizardSchedulePreset('DAILY')" id="wizard-preset-DAILY"
                 class="p-3 rounded-lg border text-left transition-all border-[#D9A441] bg-[#D9A441]/10 cursor-pointer shadow-xs">
                 <div class="text-xs font-bold text-[#E8E6E1]">1x Daily Morning (8:30 AM) ⭐</div>
-                <div class="text-[11px] text-[#9AA0A6] mt-0.5">Scans every morning at 8:30 AM (Recommended)</div>
+                <div class="text-[11px] text-[#9AA0A6] mt-0.5">Scans every morning at 8:30 AM</div>
               </button>
               <button type="button" onclick="selectWizardSchedulePreset('TWICE')" id="wizard-preset-TWICE"
                 class="p-3 rounded-lg border text-left transition-all border-[#2B3036] bg-[#181B20] hover:border-[#3D444D] cursor-pointer">
