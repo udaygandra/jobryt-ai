@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [develop, main, prod-release]
+  pull_request:
+    branches: [main, prod-release]
+
+jobs:
+  verify:
+    name: Syntax, Tests, Security & Docker Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Frontend syntax & rendering gate
+        run: node scripts/admin/verify-frontend.js
+
+      - name: Backend syntax & router boot gate
+        run: node scripts/admin/verify-boot.js
+
+      - name: Run unit & integration tests
+        run: node --test tests/board-requests.test.js tests/scheduler-and-ats.test.js tests/secrets-vault-and-hygiene.test.js tests/security-and-acid.test.js tests/readiness-and-journey.test.js tests/production-hardening.test.js
+
+      - name: Empirical security & dependency audit
+        run: npm run audit:security
+
+      - name: Verify production Docker image build
+        run: docker build -t jobryt-ai-web:ci .

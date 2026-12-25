@@ -1,0 +1,6 @@
+#!/bin/sh
+# Fast pre-commit syntax, frontend, and backend boot preflight (<1.5s)
+set -e
+echo "[pre-commit] Running frontend & backend preflight checks..."
+node scripts/admin/verify-frontend.js
+node scripts/admin/verify-boot.js

@@ -85,6 +85,99 @@ function mapBoardWorkModeEnum(boardId = '', rawWorkMode = null) {
 }
 
 /**
+ * Parses relative posting-age strings (e.g. "45 minutes ago", "2 hours ago", "2 days ago",
+ * "1 week ago", "Just now") into { iso, precision: 'exact' | 'day' }.
+ */
+function parseRelativePostedTime(rawText, nowMs = Date.now()) {
+  if (!rawText || typeof rawText !== 'string') return null;
+  const s = rawText.replace(/\s+/g, ' ').trim().toLowerCase();
+  if (!s) return null;
+
+  if (/\b(?:just\s+now|moments?\s+ago|seconds?\s+ago)\b/.test(s)) {
+    return { iso: new Date(nowMs).toISOString(), precision: 'exact' };
+  }
+  const minM = s.match(/\b(\d+)\s*(?:min(?:ute)?s?|m)\s*ago\b/);
+  if (minM) {
+    const mins = Math.max(0, parseInt(minM[1], 10));
+    return { iso: new Date(nowMs - mins * 60 * 1000).toISOString(), precision: 'exact' };
+  }
+  const hrM = s.match(/\b(\d+)\s*(?:hour|hr)s?\s*ago\b/);
+  if (hrM) {
+    const hrs = Math.max(0, parseInt(hrM[1], 10));
+    return { iso: new Date(nowMs - hrs * 3600 * 1000).toISOString(), precision: 'exact' };
+  }
+  if (/\btoday\b/.test(s)) {
+    return { iso: new Date(nowMs).toISOString().slice(0, 10), precision: 'day' };
+  }
+  if (/\byesterday\b/.test(s)) {
+    return { iso: new Date(nowMs - 86400 * 1000).toISOString().slice(0, 10), precision: 'day' };
+  }
+  const dayM = s.match(/\b(\d+)\s*days?\s*ago\b/);
+  if (dayM) {
+    const days = Math.max(1, parseInt(dayM[1], 10));
+    return { iso: new Date(nowMs - days * 86400 * 1000).toISOString().slice(0, 10), precision: 'day' };
+  }
+  const wkM = s.match(/\b(\d+)\s*(?:week|wk)s?\s*ago\b/);
+  if (wkM) {
+    const weeks = Math.max(1, parseInt(wkM[1], 10));
+    return { iso: new Date(nowMs - weeks * 7 * 86400 * 1000).toISOString().slice(0, 10), precision: 'day' };
+  }
+  const moM = s.match(/\b(\d+)\s*(?:month|mo)s?\s*ago\b/);
+  if (moM) {
+    const months = Math.max(1, parseInt(moM[1], 10));
+    return { iso: new Date(nowMs - months * 30 * 86400 * 1000).toISOString().slice(0, 10), precision: 'day' };
+  }
+  return null;
+}
+
+/**
+ * Resolves honest 4-tier posting-time metadata for any normalized board item:
+ *   - 'exact': true sub-day ISO timestamp or sub-day relative age ("45 minutes ago", "2 hours ago")
+ *   - 'day': calendar-day date (YYYY-MM-DD) or day/week relative age ("2 days ago")
+ *   - 'window': no per-listing date, but board enforced a freshness filter (e.g. <= 72h -> "≤ 3d")
+ *   - 'unknown': no per-listing date and no server-side freshness filter active
+ */
+function resolveHonestPostedMetadata(raw = {}, requestMeta = {}, nowMs = Date.now()) {
+  const relParsed = parseRelativePostedTime(raw.posted_text || raw.postedText || '', nowMs);
+  if (relParsed && relParsed.precision === 'exact') {
+    return {
+      posted_at: relParsed.iso,
+      posted_at_precision: 'exact',
+      posted_at_window_hours: null
+    };
+  }
+
+  const rawDateStr = typeof raw.created === 'string' ? raw.created.trim() : (typeof raw.posted_at === 'string' ? raw.posted_at.trim() : '');
+  const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(rawDateStr);
+
+  if (rawDateStr && !isDateOnly) {
+    const parsedIso = parseHonestIsoDate(rawDateStr);
+    if (parsedIso) {
+      // Midnight-exact timestamps like "2026-12-23T00:00:00.000Z" from date-only sources treated as day if relParsed says day
+      if (relParsed && relParsed.precision === 'day') {
+        return { posted_at: relParsed.iso, posted_at_precision: 'day', posted_at_window_hours: null };
+      }
+      return { posted_at: parsedIso, posted_at_precision: 'exact', posted_at_window_hours: null };
+    }
+  }
+
+  if (relParsed && relParsed.precision === 'day') {
+    return { posted_at: relParsed.iso, posted_at_precision: 'day', posted_at_window_hours: null };
+  }
+
+  if (isDateOnly) {
+    return { posted_at: rawDateStr, posted_at_precision: 'day', posted_at_window_hours: null };
+  }
+
+  const winHrs = Number(raw.posted_at_window_hours ?? requestMeta.freshnessWindowHours ?? 0);
+  if (Number.isFinite(winHrs) && winHrs > 0) {
+    return { posted_at: null, posted_at_precision: 'window', posted_at_window_hours: winHrs };
+  }
+
+  return { posted_at: null, posted_at_precision: 'unknown', posted_at_window_hours: null };
+}
+
+/**
  * Normalizes a single raw listing from any board fetcher into a strict canonical DTO.
  *
  * @param {string} boardId - Canonical board key (e.g. 'adzuna', 'wttj', 'seek', 'linkedin')
@@ -132,12 +225,17 @@ function normalizeBoardResponseItem(boardId, raw = {}, requestMeta = {}) {
   // (NEVER promote noisy Tier-3 filter provenance into Tier-2 remote=true!)
   const verifiedRemote = resolved.mode === 'remote' && resolved.confidence !== 'board_filter_provenance';
 
+  const postedMeta = resolveHonestPostedMetadata(raw, requestMeta);
+
   return {
     id: String(raw.id || ''),
     title,
     company,
     location,
-    created: parseHonestIsoDate(raw.created),
+    created: postedMeta.posted_at,
+    posted_at: postedMeta.posted_at,
+    posted_at_precision: postedMeta.posted_at_precision,
+    posted_at_window_hours: postedMeta.posted_at_window_hours,
     remote: verifiedRemote,
     work_mode: structuredMode || (resolved.confidence === 'explicit_text' || resolved.confidence === 'remote_first_board' ? resolved.mode : ''),
     work_mode_from_filter: filterProvenance,
@@ -150,6 +248,8 @@ function normalizeBoardResponseItem(boardId, raw = {}, requestMeta = {}) {
 
 module.exports = {
   parseHonestIsoDate,
+  parseRelativePostedTime,
+  resolveHonestPostedMetadata,
   mapBoardWorkModeEnum,
   normalizeBoardResponseItem
 };

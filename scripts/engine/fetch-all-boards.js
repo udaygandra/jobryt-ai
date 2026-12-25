@@ -540,14 +540,17 @@ async function fetchCanadaJobBank() {
       } = require('./linkedin-guest-scraper');
 
       async function fetchLinkedInJobDetails(numId) {
-        if (!numId) return '';
+        if (!numId) return { description: '', postedText: null };
         try {
           const detail = await getLinkedInJobDetail(numId, { fetchFn: hostFetch });
-          if (detail && detail.description) {
-            return detail.description;
+          if (detail) {
+            return {
+              description: detail.description || '',
+              postedText: detail.postedText || null
+            };
           }
         } catch (_) { }
-        return '';
+        return { description: '', postedText: null };
       }
 
       /**
@@ -664,14 +667,18 @@ async function fetchCanadaJobBank() {
                 const compM = it.match(/<h4 class="base-search-card__subtitle">([\s\S]*?)<\/h4>/);
                 const locM = it.match(/<span class="job-search-card__location">([\s\S]*?)<\/span>/);
                 const linkM = it.match(/href="([^"]+jobs\/view\/[^"]+)"/);
-                const dateM = it.match(/<time datetime="([^"]+)"/);
+                const timeTagM = it.match(/<time\b[^>]*\bdatetime="([^"]+)"[^>]*>([\s\S]*?)<\/time>/i);
+                const dateAttrM = timeTagM || it.match(/<time\b[^>]*\bdatetime="([^"]+)"/i);
 
                 if (titleM && linkM) {
                   const rawTitle = titleM[1].trim();
                   const rawComp = compM ? compM[1].trim().replace(/<[^>]+>/g, '').trim() : 'LinkedIn Employer';
                   const rawLoc = locM ? locM[1].trim() : CTX.loc;
                   const rawUrl = linkM[1].split('?')[0];
-                  const rawDate = dateM ? dateM[1] : new Date().toISOString();
+                  const rawDate = dateAttrM ? dateAttrM[1].trim() : null;
+                  const rawPostedText = timeTagM && timeTagM[2]
+                    ? timeTagM[2].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+                    : null;
 
                   const numId = (rawUrl.match(/-([0-9]{5,})/i) || rawUrl.match(/\/([0-9]{5,})/i) || [])[1];
                   const cleanLiId = numId ? `li_${numId}` : `li_${crypto.createHash('md5').update(rawUrl).digest('hex').slice(0, 10)}`;
@@ -689,7 +696,7 @@ async function fetchCanadaJobBank() {
                   const isRemoteLi = !isNeg && isExplicitTitleOrLocRemote && !isHybridLi;
 
                   if (rawTitle && rawUrl) {
-                    candidates.push({ cleanLiId, numId, rawTitle, rawComp, rawLoc, rawUrl, rawDate, isRemoteLi });
+                    candidates.push({ cleanLiId, numId, rawTitle, rawComp, rawLoc, rawUrl, rawDate, rawPostedText, isRemoteLi });
                   }
                 }
               }
@@ -705,9 +712,12 @@ async function fetchCanadaJobBank() {
                   const c = toHydrate[liCursor++];
                   if (!c) break;
                   let fullDesc = '';
+                  let detailPostedText = null;
                   if (c.numId) {
                     try {
-                      fullDesc = await fetchLinkedInJobDetails(c.numId);
+                      const detailObj = await fetchLinkedInJobDetails(c.numId);
+                      fullDesc = detailObj?.description || '';
+                      detailPostedText = detailObj?.postedText || null;
                     } catch (_) { }
                     if (liCursor < toHydrate.length && !signal?.aborted) {
                       await new Promise(r => setTimeout(r, LI_HYDRATE_SPACING_MS));
@@ -726,10 +736,15 @@ async function fetchCanadaJobBank() {
                     apiRemote: Boolean(c.isRemoteLi),
                     work_mode_from_filter: filterWorkMode,
                     created: c.rawDate,
+                    posted_text: c.rawPostedText || detailPostedText || null,
                     description: fullDesc || `${cleanTitle} at ${cleanComp} in ${cleanLoc}`,
                     redirect_url: c.rawUrl,
                     source: 'LinkedIn Jobs'
-                  }, { filterProvenance: filterWorkMode, fallbackLocation: nationalLoc || effectiveLoc }));
+                  }, {
+                    filterProvenance: filterWorkMode,
+                    fallbackLocation: nationalLoc || effectiveLoc,
+                    freshnessWindowHours: freshnessHours > 0 ? freshnessHours : null
+                  }));
                   count++;
                 }
               });
@@ -905,7 +920,7 @@ async function fetchCanadaJobBank() {
                               location: rawLoc,
                               remote: Boolean(item.remote),
                               work_mode: item.remote ? 'remote' : '',
-                              created: item.created_at ? new Date(item.created_at * 1000).toISOString() : new Date().toISOString(),
+                              created: item.created_at ? new Date(item.created_at * 1000).toISOString() : null,
                               description: rawDesc,
                               redirect_url: rawUrl,
                               source: 'ArbeitNow'
@@ -947,12 +962,12 @@ async function fetchCanadaJobBank() {
                               work_mode: 'remote',
                               created: (() => {
                                 try {
-                                  if (!item.pubDate) return new Date().toISOString();
+                                  if (!item.pubDate) return null;
                                   return typeof item.pubDate === 'number'
                                     ? new Date(item.pubDate * 1000).toISOString()
                                     : new Date(item.pubDate).toISOString();
                                 } catch (_) {
-                                  return new Date().toISOString();
+                                  return null;
                                 }
                               })(),
                               description: rawDesc,
@@ -1005,7 +1020,7 @@ async function fetchCanadaJobBank() {
                               location: rawLoc,
                               remote: true,
                               work_mode: 'remote',
-                              created: item.publication_date || new Date().toISOString(),
+                              created: item.publication_date || null,
                               description: rawDesc,
                               redirect_url: rawUrl,
                               source: 'Remotive'
@@ -1102,7 +1117,7 @@ async function fetchCanadaJobBank() {
                           location: rawLoc,
                           remote: true,
                           work_mode: 'remote',
-                          created: item.pubDate || new Date().toISOString(),
+                          created: item.pubDate || null,
                           description: rawDesc,
                           redirect_url: rawUrl,
                           source: 'Jobicy'

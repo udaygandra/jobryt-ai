@@ -34,5 +34,6 @@ playwright-report/
 blob-report/
 
 # OS & editor files
+.vscode/
 .DS_Store
 Thumbs.db

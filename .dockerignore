@@ -5,6 +5,7 @@ npm-debug.log
 .env
 .env.*
 !.env.example
+.vscode/
 .agent
 .agents
 .gemini

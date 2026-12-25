@@ -188,3 +188,70 @@ test('FIRST_APPLICANT weekday 30m scheduler preset & opt-in notification setting
     try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (_) {}
   }
 });
+
+test('Phase 232: 4-tier honest posting-time metadata prevents false Early Applicant labels on older or dateless jobs', () => {
+  const { normalizeBoardResponseItem, parseRelativePostedTime } = require('../scripts/engine/board-response-normalizer');
+  const { parseJobDetail } = require('../scripts/engine/linkedin-guest-scraper');
+  const nowMs = Date.parse('2026-12-25T18:00:00.000Z');
+
+  // Tier 1: Sub-day exact LinkedIn posting ("45 minutes ago")
+  const t1 = parseRelativePostedTime('45 minutes ago', nowMs);
+  assert.equal(t1.precision, 'exact');
+  assert.equal(t1.iso, '2026-12-25T17:15:00.000Z');
+
+  const normExact = normalizeBoardResponseItem('linkedin', {
+    id: 'li_1',
+    title: 'Software Engineer',
+    company: 'Fidelity',
+    location: 'Toronto, ON',
+    created: '2026-12-25',
+    posted_text: '45 minutes ago',
+    source: 'LinkedIn Jobs'
+  }, { freshnessWindowHours: 72 });
+  assert.equal(normExact.posted_at_precision, 'exact');
+  assert.ok(normExact.posted_at.includes('T'));
+
+  // Tier 2: 2-day-old LinkedIn posting -> 'day' precision (never 'exact' / Early Applicant)
+  const normDay = normalizeBoardResponseItem('linkedin', {
+    id: 'li_2',
+    title: 'Software Developer',
+    company: 'Fidelity Canada',
+    location: 'Toronto, ON',
+    created: '2026-12-23',
+    posted_text: '2 days ago',
+    source: 'LinkedIn Jobs'
+  }, { freshnessWindowHours: 72 });
+  assert.equal(normDay.posted_at_precision, 'day');
+  assert.match(normDay.posted_at, /^\d{4}-\d{2}-\d{2}$/);
+
+  // Tier 3: Missing date on freshness-filtered board -> 'window' with user's 72h (≤ 3d) bound
+  const normWindow = normalizeBoardResponseItem('linkedin', {
+    id: 'li_3',
+    title: 'Backend Engineer',
+    company: 'Moneris',
+    location: 'Toronto, ON',
+    created: null,
+    posted_text: null,
+    source: 'LinkedIn Jobs'
+  }, { freshnessWindowHours: 72 });
+  assert.equal(normWindow.posted_at, null);
+  assert.equal(normWindow.posted_at_precision, 'window');
+  assert.equal(normWindow.posted_at_window_hours, 72);
+
+  // Tier 4: Missing date & no freshness filter -> 'unknown' (zero fabricated Date)
+  const normUnknown = normalizeBoardResponseItem('remotive', {
+    id: 'rem_1',
+    title: 'Full Stack Engineer',
+    company: 'Acme',
+    location: 'Remote',
+    created: null,
+    source: 'Remotive'
+  }, {});
+  assert.equal(normUnknown.posted_at, null);
+  assert.equal(normUnknown.posted_at_precision, 'unknown');
+  assert.equal(normUnknown.posted_at_window_hours, null);
+
+  // LinkedIn detail page posted-time-ago__text extraction
+  const detail = parseJobDetail('<h1 class="top-card-layout__title">Dev</h1><span class="posted-time-ago__text">2 days ago</span>', '4400874414');
+  assert.equal(detail.postedText, '2 days ago');
+});

@@ -299,10 +299,12 @@ function parseJobDetail(html, id) {
     criteria[clean(cm[1]).toLowerCase()] = clean(cm[2]);
   }
 
-  // Closed status detection
+  // Closed status detection & posted-time-ago text extraction
   const descStart = html.search(/class="(?:show-more-less-html__markup|description__text)/i);
   const topcard = descStart === -1 ? html : html.slice(0, descStart);
   const isActive = !/closed-job__flavor|no longer accepting applications/i.test(topcard);
+  const postedMatch = topcard.match(/class="[^"]*posted-time-ago__text[^"]*"[^>]*>([\s\S]*?)<\/span>/i);
+  const postedText = postedMatch ? clean(postedMatch[1]) || null : null;
 
   return {
     id,
@@ -311,6 +313,7 @@ function parseJobDetail(html, id) {
     companyUrl,
     location,
     date: null,
+    postedText,
     url: `https://www.linkedin.com/jobs/view/${id}`,
     description,
     seniority: criteria['seniority level'] || null,

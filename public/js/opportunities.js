@@ -615,6 +615,9 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
           job_url: job.job_url || job.redirect_url || job.url || '',
           scanned_at: job.scanned_at || job.created_at || '',
           created: job.created || '',
+          posted_at: job.posted_at || job.date_posted || job.created || null,
+          posted_at_precision: job.posted_at_precision || null,
+          posted_at_window_hours: job.posted_at_window_hours || null,
           is_remote: Boolean(job.is_remote || job.remote),
           work_mode: job.work_mode || '',
           distance_km: job.distance_km ?? null,
@@ -658,16 +661,90 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
       }
       window.renderMatchRingSvg = renderMatchRingSvg;
 
+      function getHonestPostedInfo(job) {
+        if (!job || typeof job !== 'object') {
+          return { precision: 'unknown', ts: null, ageHrs: null, windowHours: null };
+        }
+        const raw = job.posted_at || job.date_posted || job.created || null;
+        const rawStr = typeof raw === 'string' ? raw.trim() : '';
+        const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(rawStr);
+        let precision = job.posted_at_precision || null;
+        if (!precision) {
+          if (isDateOnly) precision = 'day';
+          else if (rawStr) precision = 'exact';
+          else if (Number(job.posted_at_window_hours) > 0) precision = 'window';
+          else precision = 'unknown';
+        }
+        if (precision === 'exact' || precision === 'day') {
+          const ts = rawStr ? new Date(isDateOnly ? `${rawStr}T00:00:00` : rawStr).getTime() : NaN;
+          if (Number.isFinite(ts) && ts > 0) {
+            return { precision, ts, rawStr, isDateOnly, ageHrs: (Date.now() - ts) / 3600000, windowHours: null };
+          }
+        }
+        const winHrs = Number(job.posted_at_window_hours || 0);
+        if (Number.isFinite(winHrs) && winHrs > 0) {
+          return { precision: 'window', ts: null, ageHrs: null, windowHours: winHrs };
+        }
+        return { precision: 'unknown', ts: null, ageHrs: null, windowHours: null };
+      }
+
+      function formatFreshnessWindowBound(hours) {
+        const h = Number(hours);
+        if (!Number.isFinite(h) || h <= 0) return '';
+        if (h < 24) return `≤ ${Math.round(h)}h`;
+        const days = Math.round(h / 24);
+        return `≤ ${days}d`;
+      }
+
+      function formatJobPostedAge(job, { detailed = false } = {}) {
+        const info = getHonestPostedInfo(job);
+        if (info.precision === 'exact' && Number.isFinite(info.ts)) {
+          const ms = Math.max(0, Date.now() - info.ts);
+          const mins = Math.floor(ms / 60000);
+          let rel = '';
+          if (mins < 1) rel = 'Just now';
+          else if (mins < 60) rel = `${mins}m ago`;
+          else {
+            const hrs = Math.floor(mins / 60);
+            if (hrs < 24) rel = `${hrs}h ago`;
+            else {
+              const days = Math.floor(hrs / 24);
+              rel = days < 30 ? `${days}d ago` : `${Math.floor(days / 30)}mo ago`;
+            }
+          }
+          if (!detailed) return rel;
+          try {
+            const dt = new Date(info.ts).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+            return `Posted ${dt} (${rel})`;
+          } catch (_) {
+            return `Posted ${rel}`;
+          }
+        }
+        if (info.precision === 'day' && Number.isFinite(info.ts)) {
+          const todayStart = new Date();
+          todayStart.setHours(0, 0, 0, 0);
+          const postedDay = new Date(info.ts);
+          postedDay.setHours(0, 0, 0, 0);
+          const diffDays = Math.max(0, Math.round((todayStart.getTime() - postedDay.getTime()) / 86400000));
+          const rel = diffDays === 0 ? 'Today' : (diffDays < 30 ? `${diffDays}d ago` : `${Math.floor(diffDays / 30)}mo ago`);
+          if (!detailed) return rel;
+          try {
+            const dt = postedDay.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+            return diffDays === 0 ? `Posted today (${dt})` : `Posted ${dt} (${rel})`;
+          } catch (_) {
+            return `Posted ${rel}`;
+          }
+        }
+        if (info.precision === 'window' && info.windowHours) {
+          const bound = formatFreshnessWindowBound(info.windowHours);
+          return detailed ? `Posted ${bound} (freshness filter)` : bound;
+        }
+        return detailed ? 'Posting date N/A' : '';
+      }
+
       function formatRelativeAge(isoStr) {
         if (!isoStr) return '';
-        const ms = Date.now() - new Date(isoStr).getTime();
-        if (!Number.isFinite(ms) || ms < 0) return '';
-        const hrs = Math.floor(ms / 3600000);
-        if (hrs < 1) return 'Just now';
-        if (hrs < 24) return `${hrs}h`;
-        const days = Math.floor(hrs / 24);
-        if (days < 30) return `${days}d`;
-        return `${Math.floor(days / 30)}mo`;
+        return formatJobPostedAge({ posted_at: isoStr }, { detailed: false });
       }
 
       window._selectedPendingJobId = null;
@@ -958,7 +1035,7 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
         const companyStr = String(job.company || 'Employer');
         const location = String(job.location || 'Remote / Hybrid');
         const sourceStr = resolveDisplaySource(job);
-        const ageLabel = formatRelativeAge(job.created_at || job.scanned_at || job.date_posted);
+        const ageLabel = formatJobPostedAge(job, { detailed: true });
         const jobUrl = String(job.job_url || job.redirect_url || job.apply_url || job.url || '');
         const safeExtUrl = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(jobUrl) : '';
         const rawDesc = String(job.description || job.snippet || job.details || job.summary || '');
@@ -1230,20 +1307,20 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
         const titleStr = cleanDisplayJobTitle(job.title);
         const location = String(job.location || 'Remote / Hybrid');
         const sourceBadge = resolveDisplaySource(job);
-        const ageLabel = formatRelativeAge(job.created_at || job.scanned_at || job.date_posted);
+        const ageLabel = formatJobPostedAge(job, { detailed: false });
         const isSelected = String(window._selectedPendingJobId) === jobIdStr;
         const hasKnownContact = Array.isArray(job.known_contacts) && job.known_contacts.length > 0;
         const earlyBadgeHtml = (() => {
-          const tsRaw = job.posted_at || job.date_posted || job.created_at || job.created || null;
-          if (!tsRaw) return '';
-          const ts = new Date(tsRaw).getTime();
-          if (!Number.isFinite(ts) || ts <= 0) return '';
-          const ageHrs = (Date.now() - ts) / 3600000;
-          if (ageHrs >= 0 && ageHrs <= 2) {
-            return `<span class="jr-early-badge jr-early-badge-hot" data-early-applicant="hot" title="Posted under 2 hours ago — apply early!">Early Applicant</span>`;
-          }
-          if (ageHrs > 2 && ageHrs <= 6) {
-            return `<span class="jr-early-badge jr-early-badge-fresh" data-early-applicant="fresh" title="Posted within the last 6 hours">Fresh</span>`;
+          const info = getHonestPostedInfo(job);
+          if (info.precision === 'exact' && Number.isFinite(info.ageHrs)) {
+            if (info.ageHrs >= 0 && info.ageHrs <= 2) {
+              return `<span class="jr-early-badge jr-early-badge-hot" data-early-applicant="hot" title="Posted under 2 hours ago — apply early!">Early Applicant</span>`;
+            }
+            if (info.ageHrs > 2 && info.ageHrs <= 6) {
+              return `<span class="jr-early-badge jr-early-badge-fresh" data-early-applicant="fresh" title="Posted within the last 6 hours">Fresh</span>`;
+            }
+          } else if (info.precision === 'window' && info.windowHours && info.windowHours <= 2) {
+            return `<span class="jr-early-badge jr-early-badge-hot" data-early-applicant="hot" title="Matched ≤ ${info.windowHours}h freshness window">Early Applicant</span>`;
           }
           return '';
         })();
@@ -1832,11 +1909,12 @@ async function hydrateJobDescription(jobId, { priority = false, forceRetry = fal
           // 2. Multi-Criterion Sorting
           filtered.sort((a, b) => {
             if (sortBy === 'early_applicant') {
-              const nowMs = Date.now();
-              const ageA = (nowMs - (new Date(a.posted_at || a.date_posted || a.created_at || a.created || 0).getTime() || 0)) / 3600000;
-              const ageB = (nowMs - (new Date(b.posted_at || b.date_posted || b.created_at || b.created || 0).getTime() || 0)) / 3600000;
-              const freshA = (ageA >= 0 && ageA <= 6) ? 1 : 0;
-              const freshB = (ageB >= 0 && ageB <= 6) ? 1 : 0;
+              const infoA = getHonestPostedInfo(a);
+              const infoB = getHonestPostedInfo(b);
+              const ageA = (infoA.precision === 'exact' && Number.isFinite(infoA.ageHrs)) ? infoA.ageHrs : (infoA.precision === 'day' && Number.isFinite(infoA.ageHrs) ? Math.max(24, infoA.ageHrs) : 9999);
+              const ageB = (infoB.precision === 'exact' && Number.isFinite(infoB.ageHrs)) ? infoB.ageHrs : (infoB.precision === 'day' && Number.isFinite(infoB.ageHrs) ? Math.max(24, infoB.ageHrs) : 9999);
+              const freshA = (infoA.precision === 'exact' && ageA >= 0 && ageA <= 6) ? 1 : 0;
+              const freshB = (infoB.precision === 'exact' && ageB >= 0 && ageB <= 6) ? 1 : 0;
               if (freshB !== freshA) return freshB - freshA;
               const scoreA = Number(a.score ?? a.match_score ?? a.overall_score) || 0;
               const scoreB = Number(b.score ?? b.match_score ?? b.overall_score) || 0;
